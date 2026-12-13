@@ -30,7 +30,11 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project architecture
-- Use the fixed TanStack file routes for the three public pages; screen and presentation modules live in src/components, because this stack does not support React Router or src/pages.
-- Keep sample CV and interview results as literal presentation data in dedicated components, so future processing can be added without coupling it to layout.
-- UI interactions only manage ephemeral display state; do not read files, record audio, compute scores or persist inputs, because processing is explicitly reserved for later developer pull requests.
+- Use the fixed TanStack file routes for the three public pages; screens live in src/components, because this stack does not support React Router or src/pages.
+- Rules live in src/lib as pure functions with tests (src/lib/cv for CV Check, src/lib/interview for Mock Interview); components only call them and show the result.
+- No AI calls and no server-side processing: a person's CV, job description and answers are handled in their browser only, and are never sent anywhere or stored.
+- Every score and feedback line must come from a rule that fired on the person's own text. Say when something could not be read instead of guessing.
+- Pages are server-rendered, so browser-only code (file reading, PDF and Word libraries, speech) is loaded inside effects or event handlers, never at module top level.
+- Sample results are shown only before a person runs a tool, and are always labelled as an example.
 - Use semantic design tokens in src/styles.css for the shared palette and sizing, so all screens retain one visual identity.
+- Every sample CV, name, company and contact detail in tests and examples is made up.

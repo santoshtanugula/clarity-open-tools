@@ -1,6 +1,8 @@
-# Current work
-- [x] Create shared layout and home screen.
-- [x] Create CV Check and Mock Interview screens with explicitly sample-only interactions.
-- [x] Verify three routes, mobile layout, focus and sample states; commit changes.
+# Roadmap
 
-Scope: no processing, speech, AI, accounts, persistence or backend. Acceptance: both cards open the correct tool; file selection only displays a filename; results always identify sample data; microphone changes visual states without recording; all screens fit 390px. Verify in the local preview and current build checks. Rollback is a source-only reversal.
+- [x] Shared layout, home screen and the two tool screens.
+- [x] Automatic checks on every pull request: lint, tests, build.
+- [ ] CV Check: read PDF and Word files in the browser, score each line, list what to fix first.
+- [ ] CV Check: job fit against a pasted job description, with corrections by the person.
+- [ ] Mock Interview: question bank by round, voice in and out, feedback on length, pace and filler words.
+- [ ] Later, if wanted: follow-up questions with a daily limit per visitor.
