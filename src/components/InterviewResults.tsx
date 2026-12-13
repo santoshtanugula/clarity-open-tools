@@ -1,6 +1,14 @@
-import { Check, MessageSquare } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowRight, Check, Copy, Info, MessageSquare, RotateCcw } from "lucide-react";
+
 import { SampleNotice } from "./PageHeading";
-const answers = [
+import type { FeedbackLine, OverallSummary } from "@/lib/interview/delivery";
+import { answersAsText, buildReport, formatDuration } from "@/lib/interview/report";
+import type { ReportItem } from "@/lib/interview/report";
+import type { RecordedAnswer } from "@/lib/interview/useInterview";
+
+/** Example results, shown only before the first interview. They are not about the reader. */
+const sampleAnswers = [
   {
     title: "Tell me about yourself",
     seconds: 68,
@@ -35,14 +43,44 @@ const answers = [
     ],
   },
 ];
-export function InterviewResults() {
+
+const TITLE_ID = "interview-results-title";
+
+export function InterviewResults({
+  answers,
+  current,
+  onPractiseAgain,
+}: {
+  /** The last finished interview, or `null` before the first one. */
+  answers: RecordedAnswer[] | null;
+  /** False once the person has gone on to practise again. */
+  current: boolean;
+  onPractiseAgain: () => void;
+}) {
   return (
-    <section id="interview-results" className="results-section">
+    <section id="interview-results" className="results-section" aria-labelledby={TITLE_ID}>
       <div className="section-title">
-        <h2>A little reflection goes a long way</h2>
-        <span className="sample-badge">EXAMPLE RESULTS</span>
+        <h2 id={TITLE_ID} tabIndex={-1}>
+          A little reflection goes a long way
+        </h2>
+        {answers === null && <span className="sample-badge">EXAMPLE RESULTS</span>}
       </div>
-      <SampleNotice />
+      {answers === null ? (
+        <SampleResults />
+      ) : (
+        <RealResults answers={answers} current={current} onPractiseAgain={onPractiseAgain} />
+      )}
+    </section>
+  );
+}
+
+function SampleResults() {
+  return (
+    <>
+      <SampleNotice>
+        This is an example of the feedback you will see. It is not about you. Start an interview
+        above to get your own.
+      </SampleNotice>
       <div className="summary-card interview-summary">
         <span className="tool-icon">
           <MessageSquare size={25} />
@@ -57,7 +95,7 @@ export function InterviewResults() {
         </div>
       </div>
       <div className="answer-results">
-        {answers.map((answer, i) => (
+        {sampleAnswers.map((answer, i) => (
           <article className="panel answer-card" key={answer.title}>
             <span className="eyebrow">ANSWER {i + 1}</span>
             <h3>{answer.title}</h3>
@@ -89,6 +127,237 @@ export function InterviewResults() {
           </article>
         ))}
       </div>
-    </section>
+    </>
+  );
+}
+
+function RealResults({
+  answers,
+  current,
+  onPractiseAgain,
+}: {
+  answers: RecordedAnswer[];
+  current: boolean;
+  onPractiseAgain: () => void;
+}) {
+  const report = useMemo(() => buildReport(answers), [answers]);
+  const [copyState, setCopyState] = useState<{
+    for: RecordedAnswer[];
+    result: "copied" | "manual";
+  }>();
+  // A copy message belongs to the results it was made from, not to a later practice.
+  const copied = copyState?.for === answers ? copyState.result : undefined;
+
+  const copy = async () => {
+    const text = answersAsText(report);
+    try {
+      if (!navigator.clipboard) throw new Error("no clipboard");
+      await navigator.clipboard.writeText(text);
+      setCopyState({ for: answers, result: "copied" });
+    } catch {
+      // No clipboard, or the browser refused: show the text so it can be copied by hand.
+      setCopyState({ for: answers, result: "manual" });
+    }
+  };
+
+  return (
+    <>
+      {!current && (
+        <div className="sample-notice">
+          <p>
+            These results are from your last practice. They will be replaced when you finish the
+            next one.
+          </p>
+        </div>
+      )}
+      <Summary summary={report.summary} />
+      <div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-2">
+        {report.items.map((item, i) => (
+          <AnswerCard item={item} number={i + 1} key={item.answer.question.id} />
+        ))}
+      </div>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <button type="button" className="button primary" onClick={onPractiseAgain}>
+          <RotateCcw size={16} /> Practise again
+        </button>
+        <button type="button" className="button secondary" onClick={copy}>
+          <Copy size={16} /> Copy my answers
+        </button>
+      </div>
+      <p role="status" className="input-hint">
+        {copied === "copied" && "Copied. You can paste your answers into your notes."}
+        {copied === "manual" &&
+          "Copying did not work in this browser. Select the text below and copy it."}
+      </p>
+      {copied === "manual" && (
+        <div className="typed-answer">
+          <label className="field-label" htmlFor="answers-as-text">
+            Your answers as text
+          </label>
+          <textarea
+            id="answers-as-text"
+            rows={8}
+            readOnly
+            value={answersAsText(report)}
+            onFocus={(event) => event.target.select()}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+function fillerList(summary: OverallSummary): string {
+  return summary.topFillers
+    .slice(0, 3)
+    .map((filler) => `'${filler.word}' ${filler.count}`)
+    .join(", ");
+}
+
+/** The totals in a sentence or two. Every figure comes straight from the summary. */
+function totalsText(summary: OverallSummary): string {
+  if (summary.answered === 0) {
+    return "No answers were recorded. Practise again, and answer out loud or by typing.";
+  }
+  const parts: string[] = [];
+  if (summary.spoken > 0 && summary.averageWordsPerMinute !== null) {
+    parts.push(
+      `You spoke for ${formatDuration(summary.totalSeconds)} in all, at about ${summary.averageWordsPerMinute} words a minute.`,
+    );
+    if (summary.typed > 0) {
+      parts.push(
+        summary.typed === 1
+          ? "1 answer was typed, so its pace is not measured."
+          : `${summary.typed} answers were typed, so their pace is not measured.`,
+      );
+    }
+  } else {
+    parts.push(
+      `Your answers were typed (${summary.totalWords} words in all), so pace is not measured.`,
+    );
+  }
+  parts.push(
+    summary.totalFillers === 0
+      ? "No filler words were found."
+      : `${summary.totalFillers} filler ${summary.totalFillers === 1 ? "word" : "words"} in all: ${fillerList(summary)}.`,
+  );
+  return parts.join(" ");
+}
+
+function Summary({ summary }: { summary: OverallSummary }) {
+  return (
+    <div className="summary-card interview-summary items-start!">
+      <span className="tool-icon">
+        <MessageSquare size={25} />
+      </span>
+      <div>
+        <p className="eyebrow">OVERALL SUMMARY</p>
+        <h3>
+          You answered {summary.answered} of {summary.questions}{" "}
+          {summary.questions === 1 ? "question" : "questions"}.
+        </h3>
+        <p className="muted">{totalsText(summary)}</p>
+        {summary.workOn.length > 0 && (
+          <>
+            <h4 className="field-label mt-4">To work on</h4>
+            <ul className="feedback-list">
+              {summary.workOn.map((point) => (
+                <li key={point.rule}>
+                  <ArrowRight size={14} />
+                  {point.text}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {summary.wentWell && (
+          <>
+            <h4 className="field-label mt-4">What went well</h4>
+            <ul className="feedback-list">
+              <li>
+                <Check size={14} />
+                {summary.wentWell.text}
+              </li>
+            </ul>
+          </>
+        )}
+        {summary.spoken > 0 && (
+          <p className="input-hint">
+            Filler words are counted from the transcript. Speech-to-text can leave out sounds like
+            “um”, so the true count may be higher.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const TONE_LABEL: Record<FeedbackLine["tone"], string> = {
+  good: "Went well: ",
+  improve: "To work on: ",
+  note: "Note: ",
+};
+
+function ToneIcon({ tone }: { tone: FeedbackLine["tone"] }) {
+  if (tone === "good") return <Check size={14} aria-hidden="true" />;
+  if (tone === "improve") return <ArrowRight size={14} aria-hidden="true" />;
+  return <Info size={14} aria-hidden="true" />;
+}
+
+function AnswerCard({ item, number }: { item: ReportItem; number: number }) {
+  const { answer, analysis } = item;
+  const answered = analysis.words > 0;
+  return (
+    <article className="panel answer-card">
+      <span className="eyebrow">ANSWER {number}</span>
+      <h3>{answer.question.text}</h3>
+      {answered && (
+        <div className="answer-metrics">
+          <div>
+            {analysis.seconds !== null ? (
+              <strong>
+                {Math.round(analysis.seconds)}
+                <small> sec</small>
+              </strong>
+            ) : (
+              <strong>
+                {analysis.words}
+                <small> words</small>
+              </strong>
+            )}
+            <span>Answer length</span>
+          </div>
+          <div>
+            <strong>{analysis.wordsPerMinute ?? "–"}</strong>
+            <span>
+              {analysis.wordsPerMinute === null
+                ? "Words per minute (not measured)"
+                : "Words per minute"}
+            </span>
+          </div>
+          <div>
+            <strong>{analysis.fillerTotal}</strong>
+            <span>Filler words</span>
+          </div>
+        </div>
+      )}
+      {answered && (
+        <div className="transcript-box">
+          <span className="mini-label">YOUR ANSWER</span>
+          <p className="break-words whitespace-pre-wrap">{answer.text}</p>
+        </div>
+      )}
+      <ul className="feedback-list">
+        {analysis.feedback.map((line) => (
+          <li key={line.rule}>
+            <ToneIcon tone={line.tone} />
+            <span className="sr-only">{TONE_LABEL[line.tone]}</span>
+            {line.text}
+          </li>
+        ))}
+      </ul>
+      <h4 className="field-label mt-5">What a good answer contains</h4>
+      <p className="muted">{answer.question.lookFor}</p>
+    </article>
   );
 }

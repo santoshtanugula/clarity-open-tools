@@ -1,9 +1,6 @@
-import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeading } from "@/components/PageHeading";
-import { InterviewSetup } from "@/components/InterviewSetup";
-import { InterviewSession } from "@/components/InterviewSession";
-import { InterviewResults } from "@/components/InterviewResults";
+import { InterviewTool } from "@/components/InterviewTool";
 export const Route = createFileRoute("/mock-interview")({
   head: () => ({
     meta: [
@@ -11,12 +8,13 @@ export const Route = createFileRoute("/mock-interview")({
       {
         name: "description",
         content:
-          "Preview interview practice for your next career move, with sample questions and feedback by Clarity Lane.",
+          "Practise interview answers out loud. Your browser asks the question and turns your answer into text, and you see your pace, filler words and what to work on. Free, by Clarity Lane.",
       },
       { property: "og:title", content: "Mock Interview — Clarity Open Tools" },
       {
         property: "og:description",
-        content: "A calm space to practise. Explore sample interview questions and feedback.",
+        content:
+          "A calm space to practise interview answers out loud, with plain feedback on how you came across.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -25,7 +23,6 @@ export const Route = createFileRoute("/mock-interview")({
   component: MockInterview,
 });
 function MockInterview() {
-  const [session, setSession] = useState({ count: 5, started: false, id: 0 });
   return (
     <div className="container tool-page">
       <PageHeading
@@ -33,14 +30,7 @@ function MockInterview() {
         title="Mock Interview"
         description="A calm space to practise out loud, reflect on your answers, and feel a little more prepared."
       />
-      <InterviewSetup
-        onStart={(count) => {
-          setSession({ count, started: true, id: session.id + 1 });
-          document.getElementById("interview-session")?.scrollIntoView({ behavior: "instant" });
-        }}
-      />
-      <InterviewSession key={session.id} count={session.count} started={session.started} />
-      <InterviewResults />
+      <InterviewTool />
     </div>
   );
 }

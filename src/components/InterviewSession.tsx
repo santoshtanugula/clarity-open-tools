@@ -1,99 +1,171 @@
-import { useState } from "react";
-import { Mic, Square, ArrowRight, Keyboard } from "lucide-react";
-import { SampleNotice } from "./PageHeading";
-const questions = [
-  "Tell me about yourself and what you’re looking for in your next role.",
-  "Tell me about a time you led a team through a difficult change.",
-  "How do you decide what to prioritise when everything feels urgent.",
-  "Describe a project you’re proud of. What was your contribution?",
-  "How do you handle a disagreement with a stakeholder?",
-  "Tell me about a setback and what you learned from it.",
-  "What would you focus on in your first 90 days?",
-  "What questions would you like to ask us?",
-];
-export function InterviewSession({ count, started }: { count: number; started: boolean }) {
-  const [question, setQuestion] = useState(0);
-  const [mic, setMic] = useState<0 | 1 | 2>(0);
-  const [typing, setTyping] = useState(false);
-  const [done, setDone] = useState(false);
-  const labels = ["Tap to answer", "Listening...", "Tap when done"];
+import { ArrowRight, Keyboard, Mic, Square, Volume2, VolumeX } from "lucide-react";
+
+import { UNSUPPORTED_MESSAGE } from "@/lib/interview/speech";
+import type { Interview } from "@/lib/interview/useInterview";
+
+/** Shown next to the microphone. The wording is deliberate: do not soften it. */
+const VOICE_NOTE =
+  "Your browser turns your voice into text. In Chrome, the audio goes to Google for that. Nothing is sent to us or saved.";
+const TYPING_NOTE = "Nothing you type is sent to us or saved.";
+
+export function InterviewSession({ interview }: { interview: Interview }) {
+  const { phase, question, questions, index, text, interim, settling, notice, muted } = interview;
+  const total = questions.length;
+  const listening = phase === "listening";
+  const typing = phase === "typing";
+  const inInterview = question !== null;
+  const canUseVoice = interview.voice !== "unavailable";
+  const hasText = text.trim().length > 0;
+  /** The answer can be edited once the microphone is off and the last words are in. */
+  const editable = (typing || phase === "answered") && !settling;
+  const lastQuestion = index + 1 === total;
+
+  const status = listening
+    ? "Listening..."
+    : settling
+      ? "Finishing your last words..."
+      : hasText
+        ? "Tap to add to your answer"
+        : "Tap to answer";
+
+  const eyebrow = inInterview
+    ? `QUESTION ${index + 1} OF ${total}`
+    : phase === "results"
+      ? "INTERVIEW COMPLETE"
+      : "YOUR INTERVIEW";
+
   return (
-    <section id="interview-session" className="panel interview-session">
+    <section id="interview-session" className="panel interview-session" aria-label="Your interview">
       <div className="section-title">
-        <span className="eyebrow">
-          {done ? "SAMPLE INTERVIEW COMPLETE" : `QUESTION ${question + 1} OF ${count}`}
-        </span>
-        <span className="sample-badge">PREVIEW</span>
+        <span className="eyebrow">{eyebrow}</span>
+        {interview.canSpeak && (
+          <button type="button" className="text-button" onClick={interview.toggleMute}>
+            {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+            {muted ? "Turn sound on" : "Turn sound off"}
+          </button>
+        )}
       </div>
-      <SampleNotice>
-        {started
-          ? "Sample interview started. Microphone states are visual only; no audio is recorded."
-          : "This is a sample interview screen. Start above to preview the experience. No audio is played or recorded."}
-      </SampleNotice>
-      <h2 className="current-question">{questions[question]}</h2>
-      <p className="muted question-hint">Take a breath. You don’t need a perfect answer.</p>
-      <div className="mic-control">
-        <button
-          className={`microphone ${mic ? "mic-active" : ""}`}
-          aria-label={labels[mic]}
-          onClick={() => setMic(mic === 0 ? 1 : mic === 1 ? 2 : 0)}
-        >
-          {mic === 2 ? <Square size={24} /> : <Mic size={30} />}
-        </button>
-        <strong aria-live="polite">{labels[mic]}</strong>
-        <small>Visual demo · microphone not connected</small>
+
+      <div aria-live="polite">
+        <h2 className="current-question">
+          {question?.text ??
+            (phase === "results"
+              ? "That was the last question."
+              : "Your first question will appear here.")}
+        </h2>
       </div>
-      <div className="transcript-box">
-        <span className="mini-label">LIVE TRANSCRIPT · SAMPLE</span>
-        <p>
-          “I’m a product manager with seven years of experience working with cross-functional teams.
-          In my current role, I helped simplify onboarding for our enterprise customers…”
-        </p>
+      <p className="muted question-hint">
+        {inInterview
+          ? "Take a breath. You don’t need a perfect answer."
+          : phase === "results"
+            ? "Your results are just below."
+            : "Choose your round above, then press “Start interview”."}
+      </p>
+
+      {inInterview && interview.canSpeak && !muted && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            className="text-button"
+            onClick={interview.hearAgain}
+            disabled={listening}
+          >
+            <Volume2 size={15} />
+            Hear the question again
+          </button>
+        </div>
+      )}
+
+      {inInterview && canUseVoice && !typing && (
+        <div className="mic-control">
+          <button
+            type="button"
+            className={`microphone ${listening ? "mic-active" : ""}`}
+            aria-label={listening ? "Tap when done" : status}
+            disabled={settling || interview.voice === "checking"}
+            onClick={listening ? interview.stopListening : interview.startListening}
+          >
+            {listening ? <Square size={24} /> : <Mic size={30} />}
+          </button>
+          <strong aria-live="polite">{status}</strong>
+          <small>{listening ? "Tap when done" : " "}</small>
+        </div>
+      )}
+
+      {phase !== "results" && !typing && (
+        <div className={`flex justify-center text-center ${inInterview ? "" : "mt-6"}`}>
+          <p className="muted max-w-[460px]">{canUseVoice ? VOICE_NOTE : UNSUPPORTED_MESSAGE}</p>
+        </div>
+      )}
+
+      <div role="status" className={notice ? "sample-notice mt-5" : undefined}>
+        {notice && <p>{notice}</p>}
       </div>
-      <button
-        className="text-button type-link"
-        onClick={() => setTyping(!typing)}
-        aria-expanded={typing}
-      >
-        <Keyboard size={15} />
-        {typing ? "Hide typed answer" : "Type instead"}
-      </button>
-      {typing && (
+
+      {inInterview && !editable && (
+        <div className="transcript-box mt-5">
+          <span className="mini-label">LIVE TRANSCRIPT</span>
+          {hasText || interim ? (
+            <p className="break-words">
+              {text}
+              {hasText && interim ? " " : ""}
+              {interim && <span className="italic opacity-70">{interim}</span>}
+            </p>
+          ) : (
+            <p>Your words will appear here as you speak.</p>
+          )}
+        </div>
+      )}
+
+      {inInterview && editable && (
         <div className="typed-answer">
           <label className="field-label" htmlFor="typed-answer">
             Your answer
           </label>
           <textarea
             id="typed-answer"
-            rows={4}
-            placeholder="Write your answer here. This stays in this preview and is not assessed."
+            rows={5}
+            value={text}
+            placeholder={typing ? "Write your answer here, as you would say it." : undefined}
+            onChange={(event) => interview.setText(event.target.value)}
           />
+          <p className="input-hint">
+            {phase === "answered" ? "Fix any words the browser misheard." : TYPING_NOTE}
+          </p>
         </div>
       )}
-      <div className="session-bottom">
-        <span>
-          {done ? "See the sample feedback below." : "One question at a time. At your own pace."}
-        </span>
-        <button
-          className="button secondary"
-          disabled={done}
-          onClick={() => {
-            if (question + 1 < count) setQuestion(question + 1);
-            else {
-              setDone(true);
-              document.getElementById("interview-results")?.scrollIntoView({ behavior: "instant" });
-            }
-            setMic(0);
-          }}
-        >
-          {done
-            ? "Preview complete"
-            : question + 1 === count
-              ? "See sample feedback"
-              : "Next question"}
-          <ArrowRight size={16} />
+
+      {inInterview && !typing && (
+        <button type="button" className="text-button type-link" onClick={interview.typeInstead}>
+          <Keyboard size={15} />
+          Type instead
         </button>
-      </div>
+      )}
+      {inInterview && typing && interview.voice === "available" && (
+        <button type="button" className="text-button type-link" onClick={interview.useMicrophone}>
+          <Mic size={15} />
+          Use the microphone
+        </button>
+      )}
+
+      {inInterview && (
+        <div className="session-bottom">
+          <span>
+            {listening
+              ? "Tap the microphone when you are done."
+              : "One question at a time. At your own pace."}
+          </span>
+          <button
+            type="button"
+            className="button secondary"
+            disabled={listening || settling}
+            onClick={interview.next}
+          >
+            {lastQuestion ? "See my results" : "Next question"}
+            <ArrowRight size={16} />
+          </button>
+        </div>
+      )}
     </section>
   );
 }

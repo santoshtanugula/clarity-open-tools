@@ -74,7 +74,13 @@ export interface InterviewState {
   /** Whether this browser can turn speech into text. "checking" until the page has loaded. */
   voice: "checking" | "available" | "unavailable";
   canSpeak: boolean;
+  /** The answers of the interview in progress. */
   answers: RecordedAnswer[];
+  /**
+   * The answers of the last interview that was finished, kept (in memory only) so the
+   * results stay on screen until the next practice is finished. `null` before the first.
+   */
+  finished: RecordedAnswer[] | null;
 }
 
 export interface InterviewControls {
@@ -109,10 +115,17 @@ const INITIAL_STATE: InterviewState = {
   voice: "checking",
   canSpeak: false,
   answers: [],
+  finished: null,
 };
 
 /** How long to wait for the browser's last words after "done" before carrying on anyway. */
 const SETTLE_TIMEOUT_MS = 3_000;
+
+/**
+ * Some browsers offer speech recognition but then neither hear anything nor report an
+ * error. After this long with no words, say that nothing has been heard yet.
+ */
+const SILENCE_NOTE_MS = 12_000;
 
 const joinText = (before: string, after: string) =>
   [before.trim(), after.trim()].filter(Boolean).join(" ");
@@ -136,6 +149,7 @@ function createInterviewMachine() {
   /** True once the person has edited the text after speaking. */
   let edited = false;
   let settleTimer: ReturnType<typeof setTimeout> | null = null;
+  let silenceTimer: ReturnType<typeof setTimeout> | null = null;
 
   const set = (changes: Partial<InterviewState>) => {
     state = { ...state, ...changes };
@@ -147,7 +161,13 @@ function createInterviewMachine() {
     settleTimer = null;
   };
 
+  const clearSilenceTimer = () => {
+    if (silenceTimer !== null) clearTimeout(silenceTimer);
+    silenceTimer = null;
+  };
+
   const stopClock = () => {
+    clearSilenceTimer();
     if (listeningSince !== null && adapters) spokenMs += adapters.now() - listeningSince;
     listeningSince = null;
   };
@@ -155,6 +175,7 @@ function createInterviewMachine() {
   const resetAnswer = () => {
     turn += 1;
     clearSettleTimer();
+    clearSilenceTimer();
     spokenMs = 0;
     listeningSince = null;
     textBefore = "";
@@ -224,6 +245,7 @@ function createInterviewMachine() {
           if (thisTurn !== turn) return;
           heardNow = countWords(finalText);
           const heardAnything = Boolean(finalText || interimText);
+          if (heardAnything) clearSilenceTimer();
           const noSpeechNote = state.notice === PROBLEM_MESSAGES["no-speech"];
           set({
             // Once the person has edited the words, later words from the browser are ignored.
@@ -249,6 +271,12 @@ function createInterviewMachine() {
       };
 
       set({ phase: "listening", interim: "", notice: null });
+      clearSilenceTimer();
+      silenceTimer = setTimeout(() => {
+        if (thisTurn === turn && state.phase === "listening") {
+          set({ notice: PROBLEM_MESSAGES["no-speech"] });
+        }
+      }, SILENCE_NOTE_MS);
       adapters.listener.start(handlers);
     },
 
@@ -306,7 +334,7 @@ function createInterviewMachine() {
       const nextIndex = state.index + 1;
       const nextQuestion = state.questions[nextIndex];
       if (!nextQuestion) {
-        set({ phase: "results", answers, text: "", interim: "", notice: null });
+        set({ phase: "results", answers, finished: answers, text: "", interim: "", notice: null });
         return;
       }
       set({
@@ -371,6 +399,7 @@ function createInterviewMachine() {
     disconnect() {
       turn += 1;
       clearSettleTimer();
+      clearSilenceTimer();
       adapters?.speaker.cancel();
       adapters?.listener.abort();
       adapters = null;

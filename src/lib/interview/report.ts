@@ -1,0 +1,64 @@
+/**
+ * Turns the recorded answers into the results shown on screen, and into plain text for
+ * the "Copy my answers" button. Everything is worked out in the browser.
+ */
+
+import { analyseAnswer, summarise, type AnswerAnalysis, type OverallSummary } from "./delivery";
+import type { RecordedAnswer } from "./useInterview";
+
+export interface ReportItem {
+  answer: RecordedAnswer;
+  analysis: AnswerAnalysis;
+}
+
+export interface InterviewReport {
+  items: ReportItem[];
+  summary: OverallSummary;
+}
+
+export function buildReport(answers: readonly RecordedAnswer[]): InterviewReport {
+  const items = answers.map((answer) => ({
+    answer,
+    analysis: analyseAnswer(answer.text, answer.seconds, answer.question.style),
+  }));
+  return { items, summary: summarise(items.map((item) => item.analysis)) };
+}
+
+/** "38 sec", "1 min", "3 min 12 sec". */
+export function formatDuration(seconds: number): string {
+  const whole = Math.round(seconds);
+  const minutes = Math.floor(whole / 60);
+  const rest = whole % 60;
+  if (minutes === 0) return `${rest} sec`;
+  return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} sec`;
+}
+
+const fillerWords = (count: number) => `${count} filler ${count === 1 ? "word" : "words"}`;
+
+/** One line of measurements for an answer, for the plain-text copy. */
+function measurements(analysis: AnswerAnalysis): string {
+  if (analysis.seconds === null || analysis.wordsPerMinute === null) {
+    return `Typed answer · ${analysis.words} words · ${fillerWords(analysis.fillerTotal)}`;
+  }
+  return [
+    formatDuration(analysis.seconds),
+    `${analysis.wordsPerMinute} words a minute`,
+    fillerWords(analysis.fillerTotal),
+  ].join(" · ");
+}
+
+/** The whole practice as plain text, for pasting into notes or a message. */
+export function answersAsText(report: InterviewReport): string {
+  const lines = ["My mock interview practice (Clarity Open Tools)", ""];
+  report.items.forEach(({ answer, analysis }, index) => {
+    lines.push(`${index + 1}. ${answer.question.text}`);
+    lines.push(`My answer: ${answer.text || "(no answer)"}`);
+    if (analysis.words > 0) {
+      lines.push(measurements(analysis));
+      for (const line of analysis.feedback) lines.push(`- ${line.text}`);
+    }
+    lines.push(`What a good answer contains: ${answer.question.lookFor}`);
+    lines.push("");
+  });
+  return lines.join("\n").trimEnd() + "\n";
+}
