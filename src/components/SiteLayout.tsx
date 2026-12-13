@@ -42,7 +42,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
         </section>
       )}
       <footer className="footer container">
-        <a href="#" className="github-link">
+        <a href="https://github.com/santoshtanugula/clarity-open-tools" className="github-link">
           <Github size={17} /> Star on GitHub <ArrowUpRight size={14} />
         </a>
         <a href="https://claritylane.me" className="made-by">
