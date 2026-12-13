@@ -15,7 +15,7 @@ export function ToolCard({ interview = false }: { interview?: boolean }) {
       <p className="tool-description">
         {interview
           ? "Practise out loud. The interviewer speaks, you answer, and you see how you came across."
-          : "Score every line of your CV and see if a job is worth applying to. Your CV stays in your browser."}
+          : "Score every line of your CV and see if a job is worth applying to. Your CV stays in your browser unless you choose an AI suggestion."}
       </p>
       <div className="card-illustration" aria-hidden="true">
         {interview ? (

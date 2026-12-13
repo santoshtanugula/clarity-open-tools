@@ -45,7 +45,16 @@ function Summary({ overall }: { overall: Overall }) {
   );
 }
 
-function Line({ line, position }: { line: ScoredLine; position: number }) {
+function Line({
+  line,
+  position,
+  action,
+}: {
+  line: ScoredLine;
+  position: number;
+  /** Extra controls under the line, such as the optional AI rewrite. */
+  action?: ReactNode;
+}) {
   return (
     <article className="cv-line">
       <div className="line-top">
@@ -71,6 +80,7 @@ function Line({ line, position }: { line: ScoredLine; position: number }) {
           {line.missing.length ? line.missing.join(" · ") : "Nothing. This line has it all."}
         </p>
       </div>
+      {action}
     </article>
   );
 }
@@ -148,9 +158,11 @@ interface CVResultsProps {
   /** The job-fit card for the person's own results. */
   fit?: ReactNode;
   headingRef?: Ref<HTMLHeadingElement>;
+  /** Extra controls under each of the person's own lines. Never shown on the example. */
+  lineAction?: ((line: ScoredLine) => ReactNode) | undefined;
 }
 
-export function CVResults({ review, fit, headingRef }: CVResultsProps) {
+export function CVResults({ review, fit, headingRef, lineAction }: CVResultsProps) {
   const [showAll, setShowAll] = useState(false);
   const sample = review === null;
   const shown = review ?? SAMPLE_REVIEW;
@@ -194,7 +206,12 @@ export function CVResults({ review, fit, headingRef }: CVResultsProps) {
         ) : (
           <div className="cv-lines">
             {visible.map(({ line, i }, position) => (
-              <Line key={i} line={line} position={position + 1} />
+              <Line
+                key={i}
+                line={line}
+                position={position + 1}
+                action={sample ? undefined : lineAction?.(line)}
+              />
             ))}
           </div>
         )}
