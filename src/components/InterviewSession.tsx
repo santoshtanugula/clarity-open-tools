@@ -171,29 +171,36 @@ export function InterviewSession({ interview }: { interview: Interview }) {
         </div>
       )}
 
-      {inInterview && !typing && (
-        <button type="button" className="text-button type-link" onClick={interview.typeInstead}>
-          <Keyboard size={15} />
-          Type instead
-        </button>
-      )}
-      {inInterview && typing && interview.voice === "available" && (
-        <button type="button" className="text-button type-link" onClick={interview.useMicrophone}>
-          <Mic size={15} />
-          Use the microphone
-        </button>
-      )}
-
-      {inInterview && followup && (
-        <button
-          type="button"
-          className="text-button type-link"
-          onClick={interview.skipFollowup}
-          disabled={settling}
-        >
-          <SkipForward size={15} aria-hidden="true" />
-          Skip the follow-up
-        </button>
+      {inInterview && (
+        <div className="flex flex-wrap items-center gap-x-6">
+          {!typing && (
+            <button type="button" className="text-button type-link" onClick={interview.typeInstead}>
+              <Keyboard size={15} />
+              Type instead
+            </button>
+          )}
+          {typing && interview.voice === "available" && (
+            <button
+              type="button"
+              className="text-button type-link"
+              onClick={interview.useMicrophone}
+            >
+              <Mic size={15} />
+              Use the microphone
+            </button>
+          )}
+          {followup && (
+            <button
+              type="button"
+              className="text-button type-link"
+              onClick={interview.skipFollowup}
+              disabled={settling}
+            >
+              <SkipForward size={15} aria-hidden="true" />
+              Skip the follow-up
+            </button>
+          )}
+        </div>
       )}
 
       {inInterview && (
