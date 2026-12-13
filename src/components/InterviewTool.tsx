@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 
+import { useAiClient, useAiEnabled } from "./ai/context";
 import { InterviewResults } from "./InterviewResults";
 import { InterviewSession } from "./InterviewSession";
 import { InterviewSetup } from "./InterviewSetup";
+import { askFollowup } from "@/lib/interview/ai-followup";
 import { useInterview, type InterviewAdapters } from "@/lib/interview/useInterview";
 
 /**
@@ -12,6 +14,8 @@ import { useInterview, type InterviewAdapters } from "@/lib/interview/useIntervi
 export function InterviewTool({ adapters }: { adapters?: Partial<InterviewAdapters> }) {
   const interview = useInterview(adapters);
   const { phase } = interview;
+  const client = useAiClient();
+  const aiEnabled = useAiEnabled();
 
   // When the last answer is in, bring the results into view and tell screen readers.
   useEffect(() => {
@@ -24,15 +28,21 @@ export function InterviewTool({ adapters }: { adapters?: Partial<InterviewAdapte
     <>
       <InterviewSetup
         inProgress={phase !== "setup" && phase !== "results"}
-        onStart={(config) => {
-          interview.start(config);
+        aiEnabled={aiEnabled}
+        onStart={({ aiFollowup, ...config }) => {
+          interview.start({
+            ...config,
+            askFollowup: aiFollowup ? (request) => askFollowup(client, request) : undefined,
+          });
           document.getElementById("interview-session")?.scrollIntoView?.({ behavior: "instant" });
         }}
       />
       <InterviewSession interview={interview} />
       <InterviewResults
         answers={interview.finished}
+        setup={interview.finishedSetup}
         current={phase === "results"}
+        aiEnabled={aiEnabled}
         onPractiseAgain={() => {
           interview.restart();
           document.getElementById("role-title")?.focus();

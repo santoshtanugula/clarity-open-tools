@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeading } from "@/components/PageHeading";
 import { InterviewTool } from "@/components/InterviewTool";
+import { AiProvider } from "@/components/ai/AiProvider";
+import { serverAiClient } from "@/lib/ai/client";
 export const Route = createFileRoute("/mock-interview")({
   head: () => ({
     meta: [
@@ -30,7 +32,9 @@ function MockInterview() {
         title="Mock Interview"
         description="A calm space to practise out loud, reflect on your answers, and feel a little more prepared."
       />
-      <InterviewTool />
+      <AiProvider client={serverAiClient}>
+        <InterviewTool />
+      </AiProvider>
     </div>
   );
 }

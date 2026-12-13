@@ -102,3 +102,23 @@ describe("answersAsText", () => {
     expect(text.startsWith("My mock interview practice")).toBe(true);
   });
 });
+
+describe("answersAsText with an AI follow-up", () => {
+  it("adds the follow-up and its answer under the answer it follows", () => {
+    const [first] = answers;
+    const withFollowup: RecordedAnswer[] = [
+      {
+        ...first!,
+        followup: {
+          question: "What did the team of 6 change first?",
+          text: "The cut-off.",
+          seconds: 5,
+        },
+      },
+    ];
+    const text = answersAsText(buildReport(withFollowup));
+    expect(text).toContain(
+      "Follow-up: What did the team of 6 change first?\nMy answer: The cut-off.\n",
+    );
+  });
+});
