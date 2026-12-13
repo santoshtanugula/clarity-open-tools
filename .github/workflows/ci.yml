@@ -29,3 +29,7 @@ jobs:
         run: bun run test
       - name: Build
         run: bun run build
+      - name: Check the browser bundle holds no AI secrets
+        run: bunx vitest run src/test/client-bundle.test.ts
+        env:
+          REQUIRE_CLIENT_BUILD: "1"
