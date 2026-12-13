@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeading } from "@/components/PageHeading";
-import { CVInput } from "@/components/CVInput";
-import { CVResults } from "@/components/CVResults";
+import { CVCheckTool } from "@/components/CVCheckTool";
 export const Route = createFileRoute("/cv-check")({
   head: () => ({
     meta: [
@@ -9,12 +8,13 @@ export const Route = createFileRoute("/cv-check")({
       {
         name: "description",
         content:
-          "Preview a private, line-by-line CV review and job-fit check. Free career tools by Clarity Lane.",
+          "A private, line-by-line CV review and job-fit check that runs in your browser. Your CV is never uploaded. Free career tools by Clarity Lane.",
       },
       { property: "og:title", content: "CV Check — Clarity Open Tools" },
       {
         property: "og:description",
-        content: "Make your experience and impact clearer. Explore the sample CV review.",
+        content:
+          "Make your experience and impact clearer. Your CV is read in your browser and never uploaded.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -30,8 +30,7 @@ function CVCheck() {
         title="CV Check"
         description="See what’s working in your CV, what’s missing, and whether a job is worth applying to."
       />
-      <CVInput />
-      <CVResults />
+      <CVCheckTool />
     </div>
   );
 }
