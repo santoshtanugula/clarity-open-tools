@@ -1398,14 +1398,20 @@ legend {
   color: var(--muted-foreground);
 }
 .question-hint .ai-label {
+  display: inline;
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
 }
+.question-hint .ai-label svg {
+  display: inline;
+  vertical-align: -2px;
+  margin-right: 4px;
+}
 .ai-block {
   margin-top: 18px;
   border: 1.5px dashed color-mix(in oklch, var(--primary) 35%, var(--border));
-  background: color-mix(in oklch, var(--soft-teal) 45%, var(--background));
+  background: color-mix(in srgb, var(--soft-teal) 50%, var(--background));
   border-radius: 12px;
   padding: 16px 18px;
   min-width: 0;
