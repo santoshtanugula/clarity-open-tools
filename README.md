@@ -2,10 +2,10 @@
 
 Free, open career tools for mid-career professionals in India, made by [Clarity Lane](https://claritylane.me). No sign-up.
 
-| Tool               | What it does                                                                                                             | Status                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
-| **CV Check**       | Scores every line of your CV, lists what to fix first, and checks your fit against a job description.                    | Screens built; scoring in progress            |
-| **Mock Interview** | Asks interview questions out loud, listens to your answer, and shows how you came across: length, pace and filler words. | Screens built; voice and feedback in progress |
+| Tool               | What it does                                                                                                             | Status                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| **CV Check**       | Scores every line of your CV, lists what to fix first, and checks your fit against a job description.                    | Working                                  |
+| **Mock Interview** | Asks interview questions out loud, listens to your answer, and shows how you came across: length, pace and filler words. | Working; voice tested only in simulation |
 
 ## How it works
 
