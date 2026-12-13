@@ -52,3 +52,7 @@ Bug reports and small fixes are welcome. Please keep to three rules:
 3. Every sample CV, name and company in tests must be made up.
 
 The screens were first laid out with [Lovable](https://lovable.dev); the project stays connected to it, so please do not rewrite history on `main`.
+
+## Licence
+
+[MIT](LICENSE). Use it, change it and share it; keep the copyright notice.
