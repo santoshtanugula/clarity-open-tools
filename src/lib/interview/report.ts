@@ -53,6 +53,10 @@ export function answersAsText(report: InterviewReport): string {
   report.items.forEach(({ answer, analysis }, index) => {
     lines.push(`${index + 1}. ${answer.question.text}`);
     lines.push(`My answer: ${answer.text || "(no answer)"}`);
+    if (answer.followup) {
+      lines.push(`Follow-up: ${answer.followup.question}`);
+      lines.push(`My answer: ${answer.followup.text || "(no answer)"}`);
+    }
     if (analysis.words > 0) {
       lines.push(measurements(analysis));
       for (const line of analysis.feedback) lines.push(`- ${line.text}`);

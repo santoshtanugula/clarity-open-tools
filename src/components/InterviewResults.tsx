@@ -1,10 +1,13 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, Check, Copy, Info, MessageSquare, RotateCcw } from "lucide-react";
 
+import { useAnswerReviews, type ReviewState } from "./ai/useAnswerReviews";
+import { AiReviewBlock, AiReviewOffer } from "./InterviewAiReview";
 import { SampleNotice } from "./PageHeading";
 import type { FeedbackLine, OverallSummary } from "@/lib/interview/delivery";
 import { answersAsText, buildReport, formatDuration } from "@/lib/interview/report";
 import type { ReportItem } from "@/lib/interview/report";
+import type { RoundId } from "@/lib/interview/questions";
 import type { RecordedAnswer } from "@/lib/interview/useInterview";
 
 /** Example results, shown only before the first interview. They are not about the reader. */
@@ -48,13 +51,19 @@ const TITLE_ID = "interview-results-title";
 
 export function InterviewResults({
   answers,
+  setup = null,
   current,
+  aiEnabled = false,
   onPractiseAgain,
 }: {
   /** The last finished interview, or `null` before the first one. */
   answers: RecordedAnswer[] | null;
+  /** The round and role of that interview, for the AI review. */
+  setup?: { round: RoundId; role: string } | null;
   /** False once the person has gone on to practise again. */
   current: boolean;
+  /** True when AI is switched on for the site. */
+  aiEnabled?: boolean;
   onPractiseAgain: () => void;
 }) {
   return (
@@ -68,7 +77,13 @@ export function InterviewResults({
       {answers === null ? (
         <SampleResults />
       ) : (
-        <RealResults answers={answers} current={current} onPractiseAgain={onPractiseAgain} />
+        <RealResults
+          answers={answers}
+          setup={setup}
+          current={current}
+          aiEnabled={aiEnabled}
+          onPractiseAgain={onPractiseAgain}
+        />
       )}
     </section>
   );
@@ -133,14 +148,19 @@ function SampleResults() {
 
 function RealResults({
   answers,
+  setup,
   current,
+  aiEnabled,
   onPractiseAgain,
 }: {
   answers: RecordedAnswer[];
+  setup: { round: RoundId; role: string } | null;
   current: boolean;
+  aiEnabled: boolean;
   onPractiseAgain: () => void;
 }) {
   const report = useMemo(() => buildReport(answers), [answers]);
+  const reviews = useAnswerReviews(answers, setup, aiEnabled);
   const [copyState, setCopyState] = useState<{
     for: RecordedAnswer[];
     result: "copied" | "manual";
@@ -171,9 +191,22 @@ function RealResults({
         </div>
       )}
       <Summary summary={report.summary} />
+      {reviews.offer && (
+        <AiReviewOffer
+          asking={reviews.asking}
+          onAsk={reviews.ask}
+          onAccept={reviews.accept}
+          onDecline={reviews.decline}
+        />
+      )}
       <div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-2">
         {report.items.map((item, i) => (
-          <AnswerCard item={item} number={i + 1} key={item.answer.question.id} />
+          <AnswerCard
+            item={item}
+            number={i + 1}
+            key={item.answer.question.id}
+            review={reviews.items[i]}
+          />
         ))}
       </div>
       <div className="mt-6 flex flex-wrap gap-3">
@@ -304,7 +337,16 @@ function ToneIcon({ tone }: { tone: FeedbackLine["tone"] }) {
   return <Info size={14} aria-hidden="true" />;
 }
 
-function AnswerCard({ item, number }: { item: ReportItem; number: number }) {
+function AnswerCard({
+  item,
+  number,
+  review,
+}: {
+  item: ReportItem;
+  number: number;
+  /** The AI review of this answer, when AI is on and the person agreed to it. */
+  review?: ReviewState | undefined;
+}) {
   const { answer, analysis } = item;
   const answered = analysis.words > 0;
   return (
@@ -347,6 +389,16 @@ function AnswerCard({ item, number }: { item: ReportItem; number: number }) {
           <p className="break-words whitespace-pre-wrap">{answer.text}</p>
         </div>
       )}
+      {answer.followup && (
+        <div className="transcript-box mt-3">
+          <span className="mini-label">AI FOLLOW-UP</span>
+          <p className="break-words font-medium text-foreground!">{answer.followup.question}</p>
+          <span className="mini-label mt-3 block">YOUR ANSWER</span>
+          <p className="break-words whitespace-pre-wrap">
+            {answer.followup.text || "You did not answer the follow-up."}
+          </p>
+        </div>
+      )}
       <ul className="feedback-list">
         {analysis.feedback.map((line) => (
           <li key={line.rule}>
@@ -358,6 +410,7 @@ function AnswerCard({ item, number }: { item: ReportItem; number: number }) {
       </ul>
       <h4 className="field-label mt-5">What a good answer contains</h4>
       <p className="muted">{answer.question.lookFor}</p>
+      {review && <AiReviewBlock state={review} />}
     </article>
   );
 }

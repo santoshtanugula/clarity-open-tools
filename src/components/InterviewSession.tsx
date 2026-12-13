@@ -1,4 +1,13 @@
-import { ArrowRight, Keyboard, Mic, Square, Volume2, VolumeX } from "lucide-react";
+import {
+  ArrowRight,
+  Keyboard,
+  Mic,
+  SkipForward,
+  Sparkles,
+  Square,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 
 import { UNSUPPORTED_MESSAGE } from "@/lib/interview/speech";
 import type { Interview } from "@/lib/interview/useInterview";
@@ -10,15 +19,21 @@ const TYPING_NOTE = "Nothing you type is sent to us or saved.";
 
 export function InterviewSession({ interview }: { interview: Interview }) {
   const { phase, question, questions, index, text, interim, settling, notice, muted } = interview;
+  const { followup } = interview;
   const total = questions.length;
   const listening = phase === "listening";
   const typing = phase === "typing";
-  const inInterview = question !== null;
+  const thinking = phase === "thinking";
+  /** A question is waiting for an answer (not while the follow-up is being fetched). */
+  const inInterview = question !== null && !thinking;
   const canUseVoice = interview.voice !== "unavailable";
   const hasText = text.trim().length > 0;
   /** The answer can be edited once the microphone is off and the last words are in. */
   const editable = (typing || phase === "answered") && !settling;
   const lastQuestion = index + 1 === total;
+  /** Pressing on leads to an AI follow-up rather than to a new question. */
+  const followupNext = interview.aiInterviewer && followup === null && hasText;
+  const nextLabel = followupNext ? "Continue" : lastQuestion ? "See my results" : "Next question";
 
   const status = listening
     ? "Listening..."
@@ -28,11 +43,13 @@ export function InterviewSession({ interview }: { interview: Interview }) {
         ? "Tap to add to your answer"
         : "Tap to answer";
 
-  const eyebrow = inInterview
-    ? `QUESTION ${index + 1} OF ${total}`
-    : phase === "results"
-      ? "INTERVIEW COMPLETE"
-      : "YOUR INTERVIEW";
+  const eyebrow = followup
+    ? `FOLLOW-UP · QUESTION ${index + 1} OF ${total}`
+    : question
+      ? `QUESTION ${index + 1} OF ${total}`
+      : phase === "results"
+        ? "INTERVIEW COMPLETE"
+        : "YOUR INTERVIEW";
 
   return (
     <section id="interview-session" className="panel interview-session" aria-label="Your interview">
@@ -48,19 +65,38 @@ export function InterviewSession({ interview }: { interview: Interview }) {
 
       <div aria-live="polite">
         <h2 className="current-question">
-          {question?.text ??
+          {followup ??
+            question?.text ??
             (phase === "results"
               ? "That was the last question."
               : "Your first question will appear here.")}
         </h2>
       </div>
       <p className="muted question-hint">
-        {inInterview
-          ? "Take a breath. You don’t need a perfect answer."
-          : phase === "results"
-            ? "Your results are just below."
-            : "Choose your round above, then press “Start interview”."}
+        {followup ? (
+          <span className="ai-label">
+            <Sparkles size={13} aria-hidden="true" /> A follow-up from the AI interviewer, on what
+            you said.
+          </span>
+        ) : question ? (
+          "Take a breath. You don’t need a perfect answer."
+        ) : phase === "results" ? (
+          "Your results are just below."
+        ) : (
+          "Choose your round above, then press “Start interview”."
+        )}
       </p>
+
+      {thinking && (
+        <div className="ai-thinking" role="status">
+          <span className="ai-dots" aria-hidden="true" />
+          <p>The interviewer is thinking of a follow-up on what you said…</p>
+          <button type="button" className="text-button" onClick={interview.skipFollowup}>
+            <SkipForward size={15} aria-hidden="true" />
+            Skip the follow-up
+          </button>
+        </div>
+      )}
 
       {inInterview && interview.canSpeak && !muted && (
         <div className="flex justify-center">
@@ -92,7 +128,7 @@ export function InterviewSession({ interview }: { interview: Interview }) {
         </div>
       )}
 
-      {phase !== "results" && !typing && (
+      {phase !== "results" && !typing && !thinking && (
         <div className={`flex justify-center text-center ${inInterview ? "" : "mt-6"}`}>
           <p className="muted max-w-[460px]">{canUseVoice ? VOICE_NOTE : UNSUPPORTED_MESSAGE}</p>
         </div>
@@ -148,6 +184,18 @@ export function InterviewSession({ interview }: { interview: Interview }) {
         </button>
       )}
 
+      {inInterview && followup && (
+        <button
+          type="button"
+          className="text-button type-link"
+          onClick={interview.skipFollowup}
+          disabled={settling}
+        >
+          <SkipForward size={15} aria-hidden="true" />
+          Skip the follow-up
+        </button>
+      )}
+
       {inInterview && (
         <div className="session-bottom">
           <span>
@@ -161,7 +209,7 @@ export function InterviewSession({ interview }: { interview: Interview }) {
             disabled={listening || settling}
             onClick={interview.next}
           >
-            {lastQuestion ? "See my results" : "Next question"}
+            {nextLabel}
             <ArrowRight size={16} />
           </button>
         </div>

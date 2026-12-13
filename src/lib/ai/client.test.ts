@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+
+import { AI_MESSAGES, disabledAiClient, messageFor, serverAiClient } from "./client";
+import { consentStore } from "./consent";
+import { AI_ERROR_CODES } from "./types";
+
+describe("plain messages for each error code", () => {
+  it("has a message for every code", () => {
+    for (const code of AI_ERROR_CODES) expect(messageFor(code)).toBeTruthy();
+  });
+
+  it("says the fixed rules still work when the AI is busy", () => {
+    expect(AI_MESSAGES.busy).toBe(
+      "The free AI is busy right now. The fixed-rule feedback above still works. Try again in a few minutes.",
+    );
+  });
+
+  it("says plainly when no private model is free", () => {
+    expect(AI_MESSAGES.no_private_model).toBe(
+      "No private AI model is free right now. Try again later.",
+    );
+  });
+
+  it("falls back to the generic message for an unknown code", () => {
+    expect(messageFor("something-new" as never)).toBe(AI_MESSAGES.failed);
+  });
+});
+
+describe("the clients", () => {
+  it("never throw: outside a server, every call becomes a plain failure", async () => {
+    // In tests there is no server to answer, so the server functions throw.
+    expect(await serverAiClient.rewrite({ line: "Led sales" })).toEqual({
+      ok: false,
+      code: "failed",
+    });
+    expect(await serverAiClient.status()).toBe(false);
+  });
+
+  it("with AI off, report not_configured and AI as off", async () => {
+    expect(await disabledAiClient.status()).toBe(false);
+    expect(
+      await disabledAiClient.followup({ round: "", role: "", question: "Q", answer: "A" }),
+    ).toEqual({
+      ok: false,
+      code: "not_configured",
+    });
+  });
+});
+
+describe("consent", () => {
+  it("is kept in memory for the visit only, and starts unknown", () => {
+    expect(consentStore.get()).toBe("unknown");
+    let calls = 0;
+    const stop = consentStore.subscribe(() => (calls += 1));
+    consentStore.set("granted");
+    consentStore.set("granted");
+    expect(consentStore.get()).toBe("granted");
+    expect(calls).toBe(1);
+    consentStore.reset();
+    expect(consentStore.get()).toBe("unknown");
+    stop();
+    expect(localStorage.length).toBe(0);
+    expect(document.cookie).toBe("");
+  });
+});

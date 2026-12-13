@@ -4,6 +4,10 @@
  *   setup → asking → listening → answered → (next question) → … → results
  *                  ↘ typing ↗
  *
+ * With the optional AI interviewer, a finished answer goes to "thinking" while a follow-up
+ * question is fetched; the follow-up is then asked and answered the same way, and kept
+ * with the answer it follows. If the AI fails, the interview simply goes on.
+ *
  * The machine holds the answers in memory only, for as long as the page is open. It does
  * not store or send them anywhere.
  *
@@ -34,10 +38,26 @@ export interface InterviewAdapters {
   rng: () => number;
 }
 
+/** What the AI interviewer is given to write a follow-up. */
+export interface FollowupRequest {
+  round: RoundId;
+  role: string;
+  question: string;
+  answer: string;
+}
+
+/** A follow-up question, or a plain message saying why there is none. */
+export type FollowupOutcome = { question: string } | { message: string };
+
 export interface InterviewConfig {
   role: string;
   round: RoundId;
   count: number;
+  /**
+   * Asks the AI interviewer for a follow-up. Only given when the person has turned the AI
+   * interviewer on and agreed to send their answers; otherwise there are no follow-ups.
+   */
+  askFollowup?: ((request: FollowupRequest) => Promise<FollowupOutcome>) | undefined;
 }
 
 export interface AskedQuestion {
@@ -53,9 +73,12 @@ export interface RecordedAnswer {
   text: string;
   /** Time the microphone was on. `null` when the answer was typed. */
   seconds: number | null;
+  /** The AI interviewer's follow-up question and the answer to it, when there was one. */
+  followup?: { question: string; text: string; seconds: number | null } | undefined;
 }
 
-export type Phase = "setup" | "asking" | "listening" | "typing" | "answered" | "results";
+export type Phase =
+  "setup" | "asking" | "listening" | "typing" | "answered" | "thinking" | "results";
 
 export interface InterviewState {
   phase: Phase;
@@ -81,6 +104,12 @@ export interface InterviewState {
    * results stay on screen until the next practice is finished. `null` before the first.
    */
   finished: RecordedAnswer[] | null;
+  /** The round and role of that finished interview. */
+  finishedSetup: { round: RoundId; role: string } | null;
+  /** True when this interview has the AI interviewer on. */
+  aiInterviewer: boolean;
+  /** The AI follow-up being asked now, or `null` while on a main question. */
+  followup: string | null;
 }
 
 export interface InterviewControls {
@@ -93,8 +122,10 @@ export interface InterviewControls {
   useMicrophone(): void;
   /** Types or edits the answer. */
   setText(text: string): void;
-  /** Saves the answer and moves to the next question, or to the results. */
+  /** Saves the answer and moves to the follow-up, the next question, or the results. */
   next(): void;
+  /** Leaves out the follow-up (while it loads or is being answered) and moves on. */
+  skipFollowup(): void;
   hearAgain(): void;
   toggleMute(): void;
   /** "Practise again": back to setup, with the answers forgotten. */
@@ -116,6 +147,9 @@ const INITIAL_STATE: InterviewState = {
   canSpeak: false,
   answers: [],
   finished: null,
+  finishedSetup: null,
+  aiInterviewer: false,
+  followup: null,
 };
 
 /** How long to wait for the browser's last words after "done" before carrying on anyway. */
@@ -150,6 +184,9 @@ function createInterviewMachine() {
   let edited = false;
   let settleTimer: ReturnType<typeof setTimeout> | null = null;
   let silenceTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The interview's setup, and the AI interviewer when it is on. */
+  let setup: { round: RoundId; role: string } = { round: "general", role: "" };
+  let askFollowup: InterviewConfig["askFollowup"];
 
   const set = (changes: Partial<InterviewState>) => {
     state = { ...state, ...changes };
@@ -199,12 +236,46 @@ function createInterviewMachine() {
     if (state.settling || state.interim) set({ settling: false, interim: "" });
   };
 
+  /**
+   * Goes to the next main question, or to the results after the last one. `notice` is a
+   * plain message to show with the next question, such as why there was no follow-up.
+   */
+  const moveOn = (answers: RecordedAnswer[], notice?: string) => {
+    const nextIndex = state.index + 1;
+    const nextQuestion = state.questions[nextIndex];
+    if (!nextQuestion) {
+      set({
+        phase: "results",
+        answers,
+        finished: answers,
+        finishedSetup: setup,
+        text: "",
+        interim: "",
+        notice: null,
+        followup: null,
+      });
+      return;
+    }
+    set({
+      phase: openingPhase(),
+      index: nextIndex,
+      answers,
+      text: "",
+      interim: "",
+      notice: notice ?? standingNotice(),
+      followup: null,
+    });
+    speak(nextQuestion.text);
+  };
+
   const controls: InterviewControls = {
     start(config) {
       if (state.phase === "listening" || state.settling) adapters?.listener.abort();
       adapters?.speaker.cancel();
       resetAnswer();
       preferTyping = false;
+      setup = { round: config.round, role: config.role.trim() };
+      askFollowup = config.askFollowup;
       const questions = pickQuestions(config.round, config.count, adapters?.rng).map(
         (question): AskedQuestion => ({
           id: question.id,
@@ -222,6 +293,8 @@ function createInterviewMachine() {
         settling: false,
         notice: standingNotice(),
         answers: [],
+        aiInterviewer: Boolean(askFollowup),
+        followup: null,
       });
       speak(questions[0]?.text);
     },
@@ -317,40 +390,58 @@ function createInterviewMachine() {
         return;
 
       const text = state.text.trim();
-      const answer: RecordedAnswer = {
-        question,
-        text,
-        seconds: secondsForPace({
-          heardWords: heardBefore + heardNow,
-          finalWords: countWords(text),
-          seconds: spokenMs / 1000,
-        }),
-      };
-      const answers = [...state.answers, answer];
-
+      const seconds = secondsForPace({
+        heardWords: heardBefore + heardNow,
+        finalWords: countWords(text),
+        seconds: spokenMs / 1000,
+      });
       adapters?.speaker.cancel();
       resetAnswer();
 
-      const nextIndex = state.index + 1;
-      const nextQuestion = state.questions[nextIndex];
-      if (!nextQuestion) {
-        set({ phase: "results", answers, finished: answers, text: "", interim: "", notice: null });
+      if (state.followup !== null) {
+        // The follow-up is kept with the answer it follows.
+        const answers = state.answers.map((answer, i) =>
+          i === state.answers.length - 1
+            ? { ...answer, followup: { question: state.followup ?? "", text, seconds } }
+            : answer,
+        );
+        moveOn(answers);
         return;
       }
-      set({
-        phase: openingPhase(),
-        index: nextIndex,
-        answers,
-        text: "",
-        interim: "",
-        notice: standingNotice(),
-      });
-      speak(nextQuestion.text);
+
+      const answers = [...state.answers, { question, text, seconds }];
+      if (!askFollowup || !text) {
+        moveOn(answers);
+        return;
+      }
+
+      const thisTurn = turn;
+      set({ phase: "thinking", answers, text: "", interim: "", notice: null });
+      const done = (outcome: FollowupOutcome) => {
+        if (thisTurn !== turn || state.phase !== "thinking") return;
+        if ("question" in outcome) {
+          set({ phase: openingPhase(), followup: outcome.question, notice: standingNotice() });
+          speak(outcome.question);
+        } else {
+          moveOn(state.answers, outcome.message);
+        }
+      };
+      askFollowup({ ...setup, question: question.text, answer: text }).then(done, () =>
+        done({ message: "The AI interviewer could not answer, so here is the next question." }),
+      );
+    },
+
+    skipFollowup() {
+      if (state.phase !== "thinking" && state.followup === null) return;
+      if (state.phase === "listening" || state.settling) adapters?.listener.abort();
+      adapters?.speaker.cancel();
+      resetAnswer();
+      moveOn(state.answers);
     },
 
     hearAgain() {
       if (state.phase === "asking" || state.phase === "typing" || state.phase === "answered") {
-        speak(state.questions[state.index]?.text);
+        speak(state.followup ?? state.questions[state.index]?.text);
       }
     },
 
@@ -365,6 +456,7 @@ function createInterviewMachine() {
       adapters?.speaker.cancel();
       resetAnswer();
       preferTyping = false;
+      askFollowup = undefined;
       set({
         phase: "setup",
         questions: [],
@@ -374,6 +466,8 @@ function createInterviewMachine() {
         settling: false,
         notice: null,
         answers: [],
+        aiInterviewer: false,
+        followup: null,
       });
     },
   };
