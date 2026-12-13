@@ -1,5 +1,5 @@
 import { ArrowUpRight, Check, Circle, CircleHelp, Minus } from "lucide-react";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { fitOutcome, type FitAnalysis, type Override, type RequirementResult } from "@/lib/cv/fit";
 
 interface CVFitProps {
@@ -10,6 +10,8 @@ interface CVFitProps {
   onOverride?: (id: string, value: Override | null) => void;
   sample?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
+  /** Extra controls at the foot of the card, such as the optional AI explanation. */
+  ai?: ReactNode;
 }
 
 const span = (months: number) => {
@@ -111,7 +113,14 @@ function Requirement({
  * The job-fit card: a verdict worked out by fixed rules from which of the
  * job's words appear in the CV, with every line open to correction.
  */
-export function CVFit({ analysis, overrides, onOverride, sample = false, headingRef }: CVFitProps) {
+export function CVFit({
+  analysis,
+  overrides,
+  onOverride,
+  sample = false,
+  headingRef,
+  ai,
+}: CVFitProps) {
   const outcome = fitOutcome(analysis, overrides);
   const must = analysis.requirements.filter((r) => r.kind === "must");
   const nice = analysis.requirements.filter((r) => r.kind === "nice");
@@ -209,6 +218,7 @@ export function CVFit({ analysis, overrides, onOverride, sample = false, heading
           </ul>
         </details>
       )}
+      {ai}
     </section>
   );
 }

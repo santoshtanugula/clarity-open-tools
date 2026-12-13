@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeading } from "@/components/PageHeading";
 import { CVCheckTool } from "@/components/CVCheckTool";
+import { AiProvider } from "@/components/ai/AiProvider";
+import { serverAiClient } from "@/lib/ai/client";
 export const Route = createFileRoute("/cv-check")({
   head: () => ({
     meta: [
@@ -30,7 +32,9 @@ function CVCheck() {
         title="CV Check"
         description="See what’s working in your CV, what’s missing, and whether a job is worth applying to."
       />
-      <CVCheckTool />
+      <AiProvider client={serverAiClient}>
+        <CVCheckTool />
+      </AiProvider>
     </div>
   );
 }

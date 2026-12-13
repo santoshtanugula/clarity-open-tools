@@ -1,19 +1,42 @@
 import { useEffect, useRef, useState } from "react";
+import { useAiEnabled } from "./ai/context";
+import { CVAiFit, CVAiLine } from "./CVAi";
 import { CVFit } from "./CVFit";
 import { CVInput, type FileState } from "./CVInput";
 import { CVResults } from "./CVResults";
-import { analyseFit, type FitAnalysis, type Override } from "@/lib/cv/fit";
+import type { FitExplainInput } from "@/lib/ai/types";
+import { analyseFit, fitOutcome, type FitAnalysis, type Override } from "@/lib/cv/fit";
 import { CvReadError, readCvFile } from "@/lib/cv/read-file";
 import { reviewCv, type CvReview } from "@/lib/cv/review";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** What the AI is given to explain the fit: the texts and the fixed-rule results. */
+function fitExplainInput(
+  cv: string,
+  job: string,
+  analysis: FitAnalysis,
+  overrides: Record<string, Override>,
+): FitExplainInput {
+  return {
+    cv,
+    job,
+    verdict: fitOutcome(analysis, overrides).verdict ?? "",
+    requirements: analysis.requirements.map((r) => ({
+      text: r.text,
+      kind: r.kind,
+      status: overrides[r.id] ?? r.status,
+    })),
+  };
+}
+
 /**
  * The CV Check tool: the input panels and the results under them.
  *
  * The CV is read and checked here, in the browser. Its text lives only in
- * this component's memory: it is not sent anywhere and not saved anywhere,
- * and it is gone when the page is closed or reloaded.
+ * this component's memory: it is not saved anywhere, and it is gone when the
+ * page is closed or reloaded. It is sent nowhere, unless AI is switched on for
+ * the site and the person asks for an AI suggestion and agrees to send it.
  */
 export function CVCheckTool() {
   const [cvText, setCvText] = useState("");
@@ -32,6 +55,7 @@ export function CVCheckTool() {
   const [resultsShown, setResultsShown] = useState(0);
   const latestRead = useRef(0);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
+  const aiEnabled = useAiEnabled();
 
   useEffect(() => {
     if (resultsShown === 0) return;
@@ -171,6 +195,17 @@ export function CVCheckTool() {
       <CVResults
         review={review}
         headingRef={resultsHeading}
+        lineAction={
+          aiEnabled && review
+            ? (line) => (
+                <CVAiLine
+                  key={line.text}
+                  text={line.text}
+                  role={review.parsed.roles.find((r) => r.bullets.includes(line.text))?.heading}
+                />
+              )
+            : undefined
+        }
         fit={
           fit && (
             <CVFit
@@ -178,6 +213,14 @@ export function CVCheckTool() {
               overrides={overrides}
               onOverride={handleOverride}
               headingRef={fitHeading}
+              ai={
+                aiEnabled && review && fit.analysis.requirements.length > 0 ? (
+                  <CVAiFit
+                    key={`${fitShown}-${resultsShown}`}
+                    input={() => fitExplainInput(review.text, fit.job, fit.analysis, overrides)}
+                  />
+                ) : undefined
+              }
             />
           )
         }

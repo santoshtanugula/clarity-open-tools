@@ -49,7 +49,7 @@ function Home() {
           <Check size={17} /> No sign-up
         </span>
         <span>
-          <LockKeyhole size={16} /> Your CV never leaves your browser
+          <LockKeyhole size={16} /> Your CV stays in your browser unless you choose AI
         </span>
         <span>
           <Github size={17} /> Open source on GitHub
