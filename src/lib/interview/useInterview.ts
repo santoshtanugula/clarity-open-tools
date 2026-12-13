@@ -1,0 +1,408 @@
+/**
+ * The Mock Interview as a small state machine:
+ *
+ *   setup → asking → listening → answered → (next question) → … → results
+ *                  ↘ typing ↗
+ *
+ * The machine holds the answers in memory only, for as long as the page is open. It does
+ * not store or send them anywhere.
+ *
+ * The browser's voice features are passed in as "adapters", so tests can drive the whole
+ * interview with stand-ins and no browser.
+ */
+
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+
+import { countWords, secondsForPace } from "./delivery";
+import { fillRole, pickQuestions, type AnswerStyle, type RoundId } from "./questions";
+import {
+  createListener,
+  createSpeaker,
+  PROBLEM_MESSAGES,
+  UNSUPPORTED_MESSAGE,
+  type Listener,
+  type ListenHandlers,
+  type Speaker,
+} from "./speech";
+
+export interface InterviewAdapters {
+  speaker: Speaker;
+  listener: Listener;
+  /** The time now, in milliseconds. */
+  now: () => number;
+  /** A random number from 0 up to, but not including, 1. */
+  rng: () => number;
+}
+
+export interface InterviewConfig {
+  role: string;
+  round: RoundId;
+  count: number;
+}
+
+export interface AskedQuestion {
+  id: string;
+  /** The question with the role title already filled in. */
+  text: string;
+  lookFor: string;
+  style: AnswerStyle;
+}
+
+export interface RecordedAnswer {
+  question: AskedQuestion;
+  text: string;
+  /** Time the microphone was on. `null` when the answer was typed. */
+  seconds: number | null;
+}
+
+export type Phase = "setup" | "asking" | "listening" | "typing" | "answered" | "results";
+
+export interface InterviewState {
+  phase: Phase;
+  questions: AskedQuestion[];
+  /** Which question is being asked, counting from 0. */
+  index: number;
+  /** The answer so far: the kept words of the transcript, or what was typed. */
+  text: string;
+  /** The browser's live guess at words still being spoken. Shown, never kept. */
+  interim: string;
+  /** True for a moment after "done", while the browser sends its last words. */
+  settling: boolean;
+  /** A plain message about voice, or `null`. */
+  notice: string | null;
+  muted: boolean;
+  /** Whether this browser can turn speech into text. "checking" until the page has loaded. */
+  voice: "checking" | "available" | "unavailable";
+  canSpeak: boolean;
+  answers: RecordedAnswer[];
+}
+
+export interface InterviewControls {
+  start(config: InterviewConfig): void;
+  /** First tap on the microphone. Also carries on an answer that was paused. */
+  startListening(): void;
+  /** "Tap when done". */
+  stopListening(): void;
+  typeInstead(): void;
+  useMicrophone(): void;
+  /** Types or edits the answer. */
+  setText(text: string): void;
+  /** Saves the answer and moves to the next question, or to the results. */
+  next(): void;
+  hearAgain(): void;
+  toggleMute(): void;
+  /** "Practise again": back to setup, with the answers forgotten. */
+  restart(): void;
+}
+
+export type Interview = InterviewState & InterviewControls & { question: AskedQuestion | null };
+
+const INITIAL_STATE: InterviewState = {
+  phase: "setup",
+  questions: [],
+  index: 0,
+  text: "",
+  interim: "",
+  settling: false,
+  notice: null,
+  muted: false,
+  voice: "checking",
+  canSpeak: false,
+  answers: [],
+};
+
+/** How long to wait for the browser's last words after "done" before carrying on anyway. */
+const SETTLE_TIMEOUT_MS = 3_000;
+
+const joinText = (before: string, after: string) =>
+  [before.trim(), after.trim()].filter(Boolean).join(" ");
+
+function createInterviewMachine() {
+  let state = INITIAL_STATE;
+  let adapters: InterviewAdapters | null = null;
+  const subscribers = new Set<() => void>();
+
+  // Working values for the answer in progress. None of these is shown on screen.
+  /** Goes up whenever the answer in progress changes hands, so late callbacks are ignored. */
+  let turn = 0;
+  let preferTyping = false;
+  let spokenMs = 0;
+  let listeningSince: number | null = null;
+  /** The answer text when the microphone was last switched on. */
+  let textBefore = "";
+  /** Words heard in earlier stretches of listening, and in the current one. */
+  let heardBefore = 0;
+  let heardNow = 0;
+  /** True once the person has edited the text after speaking. */
+  let edited = false;
+  let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const set = (changes: Partial<InterviewState>) => {
+    state = { ...state, ...changes };
+    for (const notify of subscribers) notify();
+  };
+
+  const clearSettleTimer = () => {
+    if (settleTimer !== null) clearTimeout(settleTimer);
+    settleTimer = null;
+  };
+
+  const stopClock = () => {
+    if (listeningSince !== null && adapters) spokenMs += adapters.now() - listeningSince;
+    listeningSince = null;
+  };
+
+  const resetAnswer = () => {
+    turn += 1;
+    clearSettleTimer();
+    spokenMs = 0;
+    listeningSince = null;
+    textBefore = "";
+    heardBefore = 0;
+    heardNow = 0;
+    edited = false;
+  };
+
+  const speak = (text: string | undefined) => {
+    if (text && !state.muted) adapters?.speaker.speak(text);
+  };
+
+  const openingPhase = (): Phase =>
+    state.voice === "unavailable" || preferTyping ? "typing" : "asking";
+
+  const standingNotice = () => (state.voice === "unavailable" ? UNSUPPORTED_MESSAGE : null);
+
+  const settled = (forTurn: number) => {
+    if (forTurn !== turn) return;
+    clearSettleTimer();
+    if (state.settling || state.interim) set({ settling: false, interim: "" });
+  };
+
+  const controls: InterviewControls = {
+    start(config) {
+      if (state.phase === "listening" || state.settling) adapters?.listener.abort();
+      adapters?.speaker.cancel();
+      resetAnswer();
+      preferTyping = false;
+      const questions = pickQuestions(config.round, config.count, adapters?.rng).map(
+        (question): AskedQuestion => ({
+          id: question.id,
+          text: fillRole(question.text, config.role),
+          lookFor: question.lookFor,
+          style: question.style,
+        }),
+      );
+      set({
+        phase: openingPhase(),
+        questions,
+        index: 0,
+        text: "",
+        interim: "",
+        settling: false,
+        notice: standingNotice(),
+        answers: [],
+      });
+      speak(questions[0]?.text);
+    },
+
+    startListening() {
+      if (!adapters || state.voice !== "available" || state.settling) return;
+      if (state.phase !== "asking" && state.phase !== "answered") return;
+
+      // Stop reading the question aloud, or the microphone would hear it.
+      adapters.speaker.cancel();
+      turn += 1;
+      const thisTurn = turn;
+      textBefore = state.text;
+      heardBefore += heardNow;
+      heardNow = 0;
+      edited = false;
+      listeningSince = adapters.now();
+
+      const handlers: ListenHandlers = {
+        onText(finalText, interimText) {
+          if (thisTurn !== turn) return;
+          heardNow = countWords(finalText);
+          const heardAnything = Boolean(finalText || interimText);
+          const noSpeechNote = state.notice === PROBLEM_MESSAGES["no-speech"];
+          set({
+            // Once the person has edited the words, later words from the browser are ignored.
+            text: edited ? state.text : joinText(textBefore, finalText),
+            interim: state.phase === "listening" ? interimText : "",
+            notice: heardAnything && noSpeechNote ? null : state.notice,
+          });
+        },
+        onProblem(problem) {
+          if (thisTurn !== turn) return;
+          if (problem === "no-speech") {
+            if (state.phase === "listening") set({ notice: PROBLEM_MESSAGES[problem] });
+            return;
+          }
+          // Voice has stopped. Keep what was heard and carry on by typing.
+          stopClock();
+          preferTyping = true;
+          set({ phase: "typing", interim: "", notice: PROBLEM_MESSAGES[problem] });
+        },
+        onEnd() {
+          settled(thisTurn);
+        },
+      };
+
+      set({ phase: "listening", interim: "", notice: null });
+      adapters.listener.start(handlers);
+    },
+
+    stopListening() {
+      if (state.phase !== "listening" || !adapters) return;
+      stopClock();
+      const thisTurn = turn;
+      clearSettleTimer();
+      settleTimer = setTimeout(() => settled(thisTurn), SETTLE_TIMEOUT_MS);
+      set({ phase: "answered", settling: true, notice: null });
+      adapters.listener.stop();
+    },
+
+    typeInstead() {
+      if (state.phase === "listening") controls.stopListening();
+      if (state.phase !== "asking" && state.phase !== "answered") return;
+      preferTyping = true;
+      set({ phase: "typing", notice: standingNotice() });
+    },
+
+    useMicrophone() {
+      if (state.phase !== "typing" || state.voice !== "available") return;
+      preferTyping = false;
+      set({ phase: state.text.trim() ? "answered" : "asking", notice: null });
+    },
+
+    setText(text) {
+      if (state.settling) return;
+      if (state.phase !== "typing" && state.phase !== "answered") return;
+      edited = true;
+      set({ text });
+    },
+
+    next() {
+      const question = state.questions[state.index];
+      if (!question || state.settling) return;
+      if (state.phase !== "asking" && state.phase !== "typing" && state.phase !== "answered")
+        return;
+
+      const text = state.text.trim();
+      const answer: RecordedAnswer = {
+        question,
+        text,
+        seconds: secondsForPace({
+          heardWords: heardBefore + heardNow,
+          finalWords: countWords(text),
+          seconds: spokenMs / 1000,
+        }),
+      };
+      const answers = [...state.answers, answer];
+
+      adapters?.speaker.cancel();
+      resetAnswer();
+
+      const nextIndex = state.index + 1;
+      const nextQuestion = state.questions[nextIndex];
+      if (!nextQuestion) {
+        set({ phase: "results", answers, text: "", interim: "", notice: null });
+        return;
+      }
+      set({
+        phase: openingPhase(),
+        index: nextIndex,
+        answers,
+        text: "",
+        interim: "",
+        notice: standingNotice(),
+      });
+      speak(nextQuestion.text);
+    },
+
+    hearAgain() {
+      if (state.phase === "asking" || state.phase === "typing" || state.phase === "answered") {
+        speak(state.questions[state.index]?.text);
+      }
+    },
+
+    toggleMute() {
+      const muted = !state.muted;
+      if (muted) adapters?.speaker.cancel();
+      set({ muted });
+    },
+
+    restart() {
+      if (state.phase === "listening" || state.settling) adapters?.listener.abort();
+      adapters?.speaker.cancel();
+      resetAnswer();
+      preferTyping = false;
+      set({
+        phase: "setup",
+        questions: [],
+        index: 0,
+        text: "",
+        interim: "",
+        settling: false,
+        notice: null,
+        answers: [],
+      });
+    },
+  };
+
+  return {
+    controls,
+    getState: () => state,
+    subscribe(notify: () => void) {
+      subscribers.add(notify);
+      return () => {
+        subscribers.delete(notify);
+      };
+    },
+    /** Called once the page is in the browser: only then can voice be looked for. */
+    connect(newAdapters: InterviewAdapters) {
+      adapters = newAdapters;
+      set({
+        voice: newAdapters.listener.supported ? "available" : "unavailable",
+        canSpeak: newAdapters.speaker.supported,
+      });
+    },
+    /** Called when the page is left: stop speaking and listening at once. */
+    disconnect() {
+      turn += 1;
+      clearSettleTimer();
+      adapters?.speaker.cancel();
+      adapters?.listener.abort();
+      adapters = null;
+    },
+  };
+}
+
+/**
+ * Runs a mock interview. With no arguments it uses the browser's own voice features;
+ * tests pass stand-ins instead.
+ */
+export function useInterview(adapters?: Partial<InterviewAdapters>): Interview {
+  const [machine] = useState(createInterviewMachine);
+  const given = useRef(adapters);
+
+  // Voice belongs to the browser, so it is only looked for after the page has loaded there,
+  // never while the page is being built on the server.
+  useEffect(() => {
+    machine.connect({
+      speaker: given.current?.speaker ?? createSpeaker(),
+      listener: given.current?.listener ?? createListener(),
+      now: given.current?.now ?? Date.now,
+      rng: given.current?.rng ?? Math.random,
+    });
+    return () => machine.disconnect();
+  }, [machine]);
+
+  const state = useSyncExternalStore(machine.subscribe, machine.getState, machine.getState);
+
+  return useMemo(() => {
+    const asking = state.phase !== "setup" && state.phase !== "results";
+    const question = asking ? (state.questions[state.index] ?? null) : null;
+    return { ...state, ...machine.controls, question };
+  }, [state, machine]);
+}
