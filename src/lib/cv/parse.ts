@@ -161,7 +161,7 @@ export function monthIndex(
  * symbols that PDF fonts turn bullets into, a lone "o", and "1." or "2)".
  */
 const BULLET_MARK =
-  /^(?:[•*·▪◦‣▸►■□●○◆◇❖➢➤✓✔→⁃∙‧»§\uE000-\uF8FF]\s{0,3}|[-–—]\s{0,3}(?=[A-Za-z₹$(])|o\s(?=[A-Z])|\(?\d{1,2}[.)]\s{1,3})(?=\S)/u;
+  /^(?:[•*·▪◦‣▸►■□●○◆◇❖➢➤✓✔→⁃∙‧»§\uE000-\uF8FF]\s{0,3}|[-–—](?:\s{1,3}|(?=[A-Za-z₹$(]))|o\s(?=[A-Z])|\(?\d{1,2}[.)]\s{1,3})(?=\S)/u;
 const LONE_BULLET = /^(?:[•*·▪◦‣▸►■□●○◆◇❖➢➤✓✔→⁃∙‧»§\uE000-\uF8FF–—-]|o)$/u;
 
 export const isBulletLine = (line: string) => BULLET_MARK.test(line);

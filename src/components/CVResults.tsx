@@ -1,7 +1,8 @@
 import { useState, type ReactNode, type Ref } from "react";
-import { Check, Circle, ArrowUpRight } from "lucide-react";
+import { Check, Circle } from "lucide-react";
 import { SampleNotice } from "./PageHeading";
-import { SAMPLE_REVIEW } from "./CVSample";
+import { CVFit } from "./CVFit";
+import { SAMPLE_FIT, SAMPLE_REVIEW } from "./CVSample";
 import type { CheckItem, Overall, ScoredLine } from "@/lib/cv/checks";
 import type { CvReview } from "@/lib/cv/review";
 
@@ -108,36 +109,11 @@ function FixItem({ item }: { item: CheckItem }) {
   );
 }
 
-/** The fit card from the original example. It is only ever shown with the sample. */
-function SampleFit() {
-  return (
-    <section className="panel fit-panel">
-      <p className="eyebrow">SAMPLE JOB FIT · PRODUCT MANAGER</p>
-      <h3>
-        Apply after one fix <ArrowUpRight size={20} />
-      </h3>
-      <p>Your experience matches most of the role. Make your product ownership more explicit.</p>
-      <div className="fit-list">
-        <p>
-          <Check size={15} />
-          <strong>Must-haves met</strong>
-        </p>
-        <span>Cross-functional leadership · 5+ years’ experience · Stakeholder management</span>
-        <p>
-          <Circle size={13} />
-          <strong>Missing</strong>
-        </p>
-        <span>Clear evidence of roadmap ownership</span>
-      </div>
-    </section>
-  );
-}
-
 function FitPrompt() {
   return (
-    <section className="panel fit-panel" aria-labelledby="fit-title">
+    <section className="panel fit-panel" aria-label="Job fit">
       <p className="eyebrow">JOB FIT</p>
-      <h3 id="fit-title">See how a job fits</h3>
+      <h3>See how a job fits</h3>
       <p>Paste a job description in step 2 above, then press “Check my fit”.</p>
     </section>
   );
@@ -249,7 +225,7 @@ export function CVResults({ review, fit, headingRef }: CVResultsProps) {
             </ul>
           )}
         </section>
-        {sample ? <SampleFit /> : (fit ?? <FitPrompt />)}
+        {sample ? <CVFit analysis={SAMPLE_FIT} overrides={{}} sample /> : (fit ?? <FitPrompt />)}
       </div>
     </section>
   );
