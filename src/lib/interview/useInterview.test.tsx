@@ -2,54 +2,21 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CLOSING_QUESTION } from "./questions";
-import { PROBLEM_MESSAGES, UNSUPPORTED_MESSAGE, type ListenHandlers } from "./speech";
+import { PROBLEM_MESSAGES, UNSUPPORTED_MESSAGE } from "./speech";
+import { fakeInterviewAdapters } from "./speech.fakes";
 import { useInterview, type InterviewAdapters } from "./useInterview";
 
 /** Stand-ins for the browser's voice, so the hook can be driven without a browser. */
 function fakeAdapters(options: { canListen?: boolean; canSpeak?: boolean } = {}) {
-  const speaker = {
-    supported: options.canSpeak ?? true,
-    said: [] as string[],
-    cancelled: 0,
-    speak(text: string) {
-      this.said.push(text);
-    },
-    cancel() {
-      this.cancelled += 1;
-    },
-  };
-  const listener = {
-    supported: options.canListen ?? true,
-    handlers: null as ListenHandlers | null,
-    starts: 0,
-    stops: 0,
-    aborts: 0,
-    start(handlers: ListenHandlers) {
-      this.handlers = handlers;
-      this.starts += 1;
-    },
-    stop() {
-      this.stops += 1;
-    },
-    abort() {
-      this.aborts += 1;
-      this.handlers = null;
-    },
-  };
-  const clock = { ms: 50_000 };
-  const adapters: InterviewAdapters = {
-    speaker,
-    listener,
-    now: () => clock.ms,
-    rng: () => 0.42,
-  };
+  const fakes = fakeInterviewAdapters(options);
+  const adapters: InterviewAdapters = fakes.adapters;
   /** Plays what the browser's speech-to-text would send. */
   const hear = (finalText: string, interimText = "") =>
-    act(() => listener.handlers?.onText(finalText, interimText));
+    act(() => fakes.listener.handlers?.onText(finalText, interimText));
   const wait = (seconds: number) => {
-    clock.ms += seconds * 1000;
+    fakes.clock.ms += seconds * 1000;
   };
-  return { adapters, speaker, listener, clock, hear, wait };
+  return { ...fakes, adapters, hear, wait };
 }
 
 function setup(options: { canListen?: boolean; canSpeak?: boolean } = {}) {
@@ -398,6 +365,7 @@ describe("useInterview: moving on", () => {
       "Second answer.",
       "Third answer.",
     ]);
+    expect(interview().finished).toBe(interview().answers);
     expect(interview().answers.map((answer) => answer.question.id)).toEqual(
       interview().questions.map((question) => question.id),
     );
@@ -419,6 +387,42 @@ describe("useInterview: moving on", () => {
     expect(interview().questions).toEqual([]);
     expect(interview().text).toBe("");
     expect(speaker.cancelled).toBeGreaterThan(cancelledBefore);
+  });
+
+  it("keeps the last finished practice to show until the next one is finished", () => {
+    const { interview } = setup();
+    expect(interview().finished).toBeNull();
+
+    const practise = (answer: string) => {
+      act(() => interview().start(config));
+      act(() => interview().typeInstead());
+      for (let i = 0; i < 3; i += 1) {
+        expect(interview().phase).toBe("typing");
+        act(() => interview().setText(`${answer} ${i + 1}`));
+        act(() => interview().next());
+      }
+    };
+
+    practise("First practice, answer");
+    const first = interview().finished;
+    expect(first?.map((answer) => answer.text)).toEqual([
+      "First practice, answer 1",
+      "First practice, answer 2",
+      "First practice, answer 3",
+    ]);
+
+    act(() => interview().restart());
+    expect(interview().finished).toBe(first);
+
+    act(() => interview().start(config));
+    act(() => interview().typeInstead());
+    act(() => interview().setText("A new answer"));
+    act(() => interview().next());
+    expect(interview().finished).toBe(first); // not replaced half-way through
+
+    act(() => interview().restart());
+    practise("Second practice, answer");
+    expect(interview().finished?.[0]?.text).toBe("Second practice, answer 1");
   });
 
   it("starts cleanly when Start is pressed in the middle of an interview", () => {
@@ -559,6 +563,51 @@ describe("useInterview: when voice goes wrong", () => {
 
     hear("Now I am speaking");
     expect(interview().notice).toBeNull();
+  });
+
+  it("says so when the browser stays silent: nothing heard and no error", () => {
+    vi.useFakeTimers();
+    try {
+      const { interview } = setup();
+      act(() => interview().start(config));
+      act(() => interview().startListening());
+      act(() => {
+        vi.advanceTimersByTime(9_000);
+      });
+      expect(interview().notice).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(4_000);
+      });
+      expect(interview().phase).toBe("listening");
+      expect(interview().notice).toBe(PROBLEM_MESSAGES["no-speech"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not show that note once words have been heard, or after 'done'", () => {
+    vi.useFakeTimers();
+    try {
+      const first = setup();
+      act(() => first.interview().start(config));
+      act(() => first.interview().startListening());
+      first.hear("", "i own");
+      act(() => {
+        vi.advanceTimersByTime(20_000);
+      });
+      expect(first.interview().notice).toBeNull();
+
+      const second = setup();
+      act(() => second.interview().start(config));
+      act(() => second.interview().startListening());
+      act(() => second.interview().stopListening());
+      act(() => {
+        vi.advanceTimersByTime(20_000);
+      });
+      expect(second.interview().notice).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("lets the person try the microphone again after a problem", () => {

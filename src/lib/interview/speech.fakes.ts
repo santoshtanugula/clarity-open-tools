@@ -4,6 +4,7 @@
  */
 
 import type {
+  ListenHandlers,
   RecognitionErrorEventLike,
   RecognitionEventLike,
   RecognitionLike,
@@ -123,4 +124,48 @@ export function fakeWindow(
   if (options.recognition === "standard") win.SpeechRecognition = FakeRecognition;
   if (options.recognition === "webkit") win.webkitSpeechRecognition = FakeRecognition;
   return win;
+}
+
+/**
+ * Stand-ins for everything the interview needs from the browser: a speaker and a listener
+ * that only write down what they were asked to do, a clock the test moves by hand, and a
+ * fixed random source.
+ */
+export function fakeInterviewAdapters(options: { canListen?: boolean; canSpeak?: boolean } = {}) {
+  const speaker = {
+    supported: options.canSpeak ?? true,
+    said: [] as string[],
+    cancelled: 0,
+    speak(text: string) {
+      this.said.push(text);
+    },
+    cancel() {
+      this.cancelled += 1;
+    },
+  };
+  const listener = {
+    supported: options.canListen ?? true,
+    handlers: null as ListenHandlers | null,
+    starts: 0,
+    stops: 0,
+    aborts: 0,
+    start(handlers: ListenHandlers) {
+      this.handlers = handlers;
+      this.starts += 1;
+    },
+    stop() {
+      this.stops += 1;
+    },
+    abort() {
+      this.aborts += 1;
+      this.handlers = null;
+    },
+  };
+  const clock = { ms: 50_000 };
+  return {
+    speaker,
+    listener,
+    clock,
+    adapters: { speaker, listener, now: () => clock.ms, rng: () => 0.42 },
+  };
 }
