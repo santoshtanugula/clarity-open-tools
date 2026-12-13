@@ -1,12 +1,61 @@
 import { useState } from "react";
 import { Upload, LockKeyhole, ArrowRight } from "lucide-react";
-export function CVInput() {
-  const [filename, setFilename] = useState("");
-  const [notice, setNotice] = useState("");
-  const showSample = () => {
-    setNotice("Sample preview only. Your input has not been read or assessed.");
-    document.getElementById("cv-results")?.scrollIntoView({ behavior: "instant", block: "start" });
-  };
+
+/** Where the uploaded file has got to. The file itself is never kept. */
+export type FileState =
+  | { status: "idle" }
+  | { status: "reading"; name: string }
+  | { status: "read"; name: string; pages: number | null }
+  | { status: "error"; name: string };
+
+interface CVInputProps {
+  cvText: string;
+  onCvText: (text: string) => void;
+  file: FileState;
+  onFile: (file: File) => void;
+  onCheck: () => void;
+  jobText: string;
+  onJobText: (text: string) => void;
+  onFit: () => void;
+  /** Shown as an alert under the CV step. Empty when all is well. */
+  cvError: string;
+  /** Shown as an alert under the job step. Empty when all is well. */
+  fitError: string;
+  /** A short progress message, announced politely to screen readers. */
+  status: string;
+}
+
+const alertClass =
+  "mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] leading-relaxed text-red-800";
+
+function fileHint(file: FileState): string {
+  if (file.status === "reading") return "Reading in your browser…";
+  if (file.status === "error")
+    return "We could not use this file. Choose another, or paste the text.";
+  if (file.status === "read") {
+    const pages =
+      file.pages === null ? "" : ` ${file.pages} ${file.pages === 1 ? "page" : "pages"}.`;
+    return `Read in your browser.${pages} Choose another file to replace it.`;
+  }
+  return "Drop a file here, or click to browse";
+}
+
+export function CVInput({
+  cvText,
+  onCvText,
+  file,
+  onFile,
+  onCheck,
+  jobText,
+  onJobText,
+  onFit,
+  cvError,
+  fitError,
+  status,
+}: CVInputProps) {
+  const [dragging, setDragging] = useState(false);
+  const reading = file.status === "reading";
+
   return (
     <>
       <div className="input-grid">
@@ -19,26 +68,34 @@ export function CVInput() {
             </div>
           </div>
           <label
-            className="drop-area"
-            onDragOver={(e) => e.preventDefault()}
+            className={`drop-area ${dragging ? "border-primary bg-[var(--soft-teal)]" : ""}`}
+            data-testid="cv-drop-area"
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
             onDrop={(e) => {
               e.preventDefault();
-              setFilename(e.dataTransfer.files[0]?.name ?? "");
+              setDragging(false);
+              const dropped = e.dataTransfer.files[0];
+              if (dropped) onFile(dropped);
             }}
           >
             <Upload size={26} />
-            <strong>{filename || "Upload your CV: PDF or Word"}</strong>
-            <span>
-              {filename
-                ? "Selected locally. File contents are not read."
-                : "Drop a file here, or click to browse"}
-            </span>
-            <small>PDF, DOC or DOCX</small>
+            <strong>{file.status === "idle" ? "Upload your CV: PDF or Word" : file.name}</strong>
+            <span>{fileHint(file)}</span>
+            <small>PDF or DOCX, up to 5 MB</small>
             <input
               aria-label="Upload your CV: PDF or Word"
               type="file"
               accept=".pdf,.doc,.docx"
-              onChange={(e) => setFilename(e.target.files?.[0]?.name ?? "")}
+              onChange={(e) => {
+                const chosen = e.target.files?.[0];
+                if (chosen) onFile(chosen);
+                // Clear the field so that choosing the same file again still counts as a change.
+                e.target.value = "";
+              }}
             />
           </label>
           <p className="privacy-note">
@@ -47,10 +104,28 @@ export function CVInput() {
           <label className="field-label" htmlFor="cv-text">
             or paste the text
           </label>
-          <textarea id="cv-text" placeholder="Paste the text from your CV here…" rows={5} />
-          <button className="button primary" onClick={showSample}>
+          <textarea
+            id="cv-text"
+            placeholder="Paste the text from your CV here…"
+            rows={5}
+            value={cvText}
+            onChange={(e) => onCvText(e.target.value)}
+            aria-describedby={file.status === "read" ? "cv-text-hint" : undefined}
+          />
+          {file.status === "read" && (
+            <p id="cv-text-hint" className="input-hint !mt-2">
+              This is the text we read from your file. Correct anything that looks wrong, then check
+              again.
+            </p>
+          )}
+          <button className="button primary" onClick={onCheck} disabled={reading}>
             Check my CV <ArrowRight size={16} />
           </button>
+          {cvError && (
+            <p role="alert" className={alertClass}>
+              {cvError}
+            </p>
+          )}
         </section>
         <section className="panel optional-panel">
           <div className="step-heading">
@@ -69,18 +144,24 @@ export function CVInput() {
             id="job-description"
             placeholder="Paste the role, responsibilities and must-haves…"
             rows={10}
+            value={jobText}
+            onChange={(e) => onJobText(e.target.value)}
           />
-          <button className="button secondary" onClick={showSample}>
+          <button className="button secondary" onClick={onFit} disabled={reading}>
             Check my fit <ArrowRight size={16} />
           </button>
+          {fitError && (
+            <p role="alert" className={alertClass}>
+              {fitError}
+            </p>
+          )}
           <p className="input-hint">
             Find out where your experience aligns, and what to make clearer.
           </p>
         </section>
       </div>
       <p className="action-notice" role="status">
-        {notice ||
-          "Layout preview: these buttons show sample results only. No files or text are processed."}
+        {status}
       </p>
     </>
   );
