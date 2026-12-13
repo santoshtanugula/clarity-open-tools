@@ -10,33 +10,53 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CvCheckRouteImport } from './routes/cv-check'
+import { Route as MockInterviewRouteImport } from './routes/mock-interview'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CvCheckRoute = CvCheckRouteImport.update({
+  id: '/cv-check',
+  path: '/cv-check',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MockInterviewRoute = MockInterviewRouteImport.update({
+  id: '/mock-interview',
+  path: '/mock-interview',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/cv-check': typeof CvCheckRoute
+  '/mock-interview': typeof MockInterviewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/cv-check': typeof CvCheckRoute
+  '/mock-interview': typeof MockInterviewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/cv-check': typeof CvCheckRoute
+  '/mock-interview': typeof MockInterviewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/cv-check' | '/mock-interview'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/cv-check' | '/mock-interview'
+  id: '__root__' | '/' | '/cv-check' | '/mock-interview'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CvCheckRoute: typeof CvCheckRoute
+  MockInterviewRoute: typeof MockInterviewRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +68,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cv-check': {
+      id: '/cv-check'
+      path: '/cv-check'
+      fullPath: '/cv-check'
+      preLoaderRoute: typeof CvCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mock-interview': {
+      id: '/mock-interview'
+      path: '/mock-interview'
+      fullPath: '/mock-interview'
+      preLoaderRoute: typeof MockInterviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CvCheckRoute: CvCheckRoute,
+  MockInterviewRoute: MockInterviewRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

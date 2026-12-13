@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project architecture
+- Use the fixed TanStack file routes for the three public pages; screen and presentation modules live in src/components, because this stack does not support React Router or src/pages.
+- Keep sample CV and interview results as literal presentation data in dedicated components, so future processing can be added without coupling it to layout.
+- UI interactions only manage ephemeral display state; do not read files, record audio, compute scores or persist inputs, because processing is explicitly reserved for later developer pull requests.
+- Use semantic design tokens in src/styles.css for the shared palette and sizing, so all screens retain one visual identity.
