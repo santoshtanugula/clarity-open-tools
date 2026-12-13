@@ -7,11 +7,40 @@ Free, open career tools for mid-career professionals in India, made by [Clarity 
 | **CV Check**       | Scores every line of your CV, lists what to fix first, and checks your fit against a job description.                    | Working                                  |
 | **Mock Interview** | Asks interview questions out loud, listens to your answer, and shows how you came across: length, pace and filler words. | Working; voice tested only in simulation |
 
+Both tools also have [optional AI features](#ai-features-optional): an interviewer who asks a follow-up on what you said, a review of each answer with a stronger version, two stronger versions of any CV line, and a plain explanation of your job fit.
+
 ## How it works
 
-- **Fixed rules, no AI.** Every score and every piece of feedback comes from a rule you can read in `src/lib/`. The same input always gives the same result.
-- **Your CV stays in your browser.** Files are read on your own device. Nothing is uploaded and nothing is stored.
+- **Fixed rules first.** Every score and every piece of fixed feedback comes from a rule you can read in `src/lib/`. The same input always gives the same result. This always works, with or without AI.
+- **Your CV stays in your browser.** Files are read on your own device. Nothing is uploaded and nothing is stored. The only exception is an AI feature you choose to use, after you agree to it (see below).
 - **Voice uses what your browser already has.** The interviewer's voice and the speech-to-text are the browser's own. In Chrome, the audio goes to Google to be turned into text; nothing is sent to this site.
+
+## AI features (optional)
+
+When the site has an OpenRouter key, the tools offer a few AI extras on top of the fixed rules:
+
+- **Mock Interview:** an AI interviewer that asks one follow-up question on something you said (shown and spoken, answered by voice or typing), and an AI review of each answer: a STAR checklist, what worked, what to improve, and a stronger 90-second version.
+- **CV Check:** "Make it stronger (AI)" on every line, with two stronger versions to copy, and "Explain my fit (AI)" on the job-fit card: a short summary, the gaps and how to show them, and CV lines tailored to the job.
+
+How they behave:
+
+- **You choose.** Before the first AI call of a visit, the page tells you that your text goes to a free AI model through OpenRouter, and asks "Use AI" or "No thanks". The answer is kept in memory only, so a reload asks again.
+- **Free models, private providers only.** Calls go from this site's server to free OpenRouter models, with automatic fallback between them (the list is `FREE_MODELS` in `src/lib/ai/openrouter.server.ts`). Every call sends `provider: { data_collection: "deny" }`, so OpenRouter only uses providers that do not store or train on your text. If none is free, you are told so; the setting is never loosened on its own. We do not save your text, and the server logs only the job, the model, the outcome and the time taken.
+- **The AI cannot add a number you didn't give.** After the model answers, code checks every number in its answer (digits, ₹/$/% amounts, crore, lakh, million and so on, and number words from "two" to "ninety-nine") against the numbers in your own text. A number that is not there is replaced with `[number]`, and the page says "We removed a number the AI made up." The prompts also ask for placeholders such as `[number of people]` instead of guesses, and these are highlighted for you to fill in. The guard is a pure function with its own tests: `src/lib/ai/guard.ts`. It checks the number, not what it is attached to; it leaves "one" and ordinals such as "first" alone; and it does not check names of companies, tools or degrees.
+- **Fixed rules always work.** If AI is not set up, busy or fails, the AI controls hide or say so in a line, and everything else works as before.
+- **The key never reaches the browser.** It is read only in server code (`*.server.ts`), and a test checks that the browser bundle holds none of it.
+
+### Use your own key
+
+1. Get a key at [openrouter.ai](https://openrouter.ai/keys). OpenRouter sets its own daily limits on free models.
+2. Copy `.env.example` to `.env` in the project folder and set `OPENROUTER_API_KEY=` to your key. `.env` is ignored by git; never commit it. When the dev server starts, TanStack Start loads `.env` (and `.env.local`) into the server's environment.
+3. Run `bun run dev`. The AI controls appear once the page has loaded.
+
+Without a key the site works with fixed rules only, and no AI control is shown.
+
+On a deployed site, set `OPENROUTER_API_KEY` as a server secret (on Lovable, in the project's Secrets). The server reads it from `process.env` or the Cloudflare worker's bindings. Two optional settings: `OPENROUTER_DATA_COLLECTION` (`deny` by default) and `OPENROUTER_BASE_URL` (only for testing against a local fake server).
+
+A basic limit of 30 AI calls per visitor per hour is kept in the server's memory. It resets whenever the worker restarts and is not shared between copies of the worker, so it is a guard against accidents, not a real usage limit.
 
 ## Run it
 
@@ -41,14 +70,15 @@ The same three checks run on every pull request.
 | `src/routes/`     | The three pages: home, CV Check, Mock Interview                     |
 | `src/components/` | Screens and shared layout                                           |
 | `src/lib/`        | The rules: CV reading and scoring, interview questions and feedback |
+| `src/lib/ai/`     | The optional AI: server functions, prompts, number guard, client    |
 | `src/test/`       | Test setup and routing test                                         |
 
 ## Contributing
 
 Bug reports and small fixes are welcome. Please keep to three rules:
 
-1. No AI calls and no server-side processing of a person's CV or answers.
-2. Feedback must come from a rule that fired on the person's own text. Nothing invented.
+1. AI only through the server functions in `src/lib/ai/`: optional, behind the person's consent, checked by the number guard, and never in place of the fixed rules. No other server-side processing of a person's CV or answers.
+2. Fixed feedback must come from a rule that fired on the person's own text. Nothing invented.
 3. Every sample CV, name and company in tests must be made up.
 
 The screens were first laid out with [Lovable](https://lovable.dev); the project stays connected to it, so please do not rewrite history on `main`.
