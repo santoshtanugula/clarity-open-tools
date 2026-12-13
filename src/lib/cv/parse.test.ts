@@ -373,6 +373,14 @@ Ran supply planning for 3 plants and 120 distributors.`);
     expect(roles[0]?.bullets).toEqual(["Grew sales by 12% in two years", "Hired 6 sales officers"]);
   });
 
+  it("reads a dash and a space as a bullet even before a number", () => {
+    expect(stripBullet("- 40 stores opened across the west")).toBe(
+      "40 stores opened across the west",
+    );
+    expect(stripBullet("-Led a team of 8")).toBe("Led a team of 8");
+    expect(stripBullet("-5% change in costs")).toBe("-5% change in costs");
+  });
+
   it("does not treat a number such as 1.2 crore as a bullet mark", () => {
     expect(stripBullet("1.2 crore saved in a year")).toBe("1.2 crore saved in a year");
     expect(stripBullet("1. Saved 1.2 crore in a year")).toBe("Saved 1.2 crore in a year");

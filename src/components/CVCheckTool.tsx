@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { CVFit } from "./CVFit";
 import { CVInput, type FileState } from "./CVInput";
 import { CVResults } from "./CVResults";
+import { analyseFit, type FitAnalysis, type Override } from "@/lib/cv/fit";
 import { CvReadError, readCvFile } from "@/lib/cv/read-file";
 import { reviewCv, type CvReview } from "@/lib/cv/review";
 
@@ -21,6 +23,11 @@ export function CVCheckTool() {
   const [cvError, setCvError] = useState("");
   const [fitError, setFitError] = useState("");
   const [status, setStatus] = useState("");
+  /** The job description that was checked, and how it compared with the CV. */
+  const [fit, setFit] = useState<{ job: string; analysis: FitAnalysis } | null>(null);
+  const [overrides, setOverrides] = useState<Record<string, Override>>({});
+  const [fitShown, setFitShown] = useState(0);
+  const fitHeading = useRef<HTMLHeadingElement>(null);
   /** Goes up each time fresh results are ready, to bring them into view. */
   const [resultsShown, setResultsShown] = useState(0);
   const latestRead = useRef(0);
@@ -33,27 +40,37 @@ export function CVCheckTool() {
     heading?.closest("section")?.scrollIntoView?.({ block: "start" });
   }, [resultsShown]);
 
-  /** Checks the text and shows the results. Returns false if it could not. */
-  const runCheck = (text: string, pages: number | null, lead = ""): boolean => {
+  useEffect(() => {
+    if (fitShown === 0) return;
+    const heading = fitHeading.current;
+    heading?.focus({ preventScroll: true });
+    heading?.closest("section")?.scrollIntoView?.({ block: "start" });
+  }, [fitShown]);
+
+  /** Checks the text and shows the results. Returns the review, or null if it could not. */
+  const runCheck = (text: string, pages: number | null, lead = ""): CvReview | null => {
     try {
       const next = reviewCv(text, pages);
+      // A job that was already compared is compared again with the newly checked CV.
+      if (fit) setFit({ job: fit.job, analysis: analyseFit(fit.job, next.parsed, next.text) });
       const from = next.parsed.roles.length
         ? ` from ${count(next.parsed.roles.length, "role", "roles")}`
         : "";
       setReview(next);
       setCvError("");
+      setFitError("");
       setStatus(
         `${lead}Checked ${count(next.lines.length, "line", "lines")}${from}. Your results are below.`,
       );
       setResultsShown((n) => n + 1);
-      return true;
+      return next;
     } catch {
       // The message is fixed on purpose: nothing from the CV is ever put into an error.
       setStatus("");
       setCvError(
         "Something went wrong while checking this text. Nothing was sent anywhere. Try pasting the text again.",
       );
-      return false;
+      return null;
     }
   };
 
@@ -97,7 +114,43 @@ export function CVCheckTool() {
   };
 
   const handleFit = () => {
-    setFitError("The job fit check is not switched on yet.");
+    if (!review && !cvText.trim()) {
+      setFitError("Check your CV first: upload it or paste the text in step 1.");
+      return;
+    }
+    if (!jobText.trim()) {
+      setFitError("Paste a job description first.");
+      return;
+    }
+    // Fit needs a checked CV. If the text is there but has not been checked yet, check it now.
+    const checked = review ?? runCheck(cvText, file.status === "read" ? file.pages : null);
+    if (!checked) return;
+    try {
+      const analysis = analyseFit(jobText, checked.parsed, checked.text);
+      const lines = analysis.requirements.length;
+      setFit({ job: jobText, analysis });
+      setOverrides({});
+      setFitError("");
+      setStatus(
+        lines
+          ? `Checked your CV against ${count(lines, "line", "lines")} from the job description. Your fit is below.`
+          : "We could not find any requirement lines in this job description.",
+      );
+      setFitShown((n) => n + 1);
+    } catch {
+      setFitError(
+        "Something went wrong while checking this job description. Nothing was sent anywhere.",
+      );
+    }
+  };
+
+  const handleOverride = (id: string, value: Override | null) => {
+    setOverrides((current) => {
+      const next = { ...current };
+      if (value === null) delete next[id];
+      else next[id] = value;
+      return next;
+    });
   };
 
   return (
@@ -115,7 +168,20 @@ export function CVCheckTool() {
         fitError={fitError}
         status={status}
       />
-      <CVResults review={review} headingRef={resultsHeading} />
+      <CVResults
+        review={review}
+        headingRef={resultsHeading}
+        fit={
+          fit && (
+            <CVFit
+              analysis={fit.analysis}
+              overrides={overrides}
+              onOverride={handleOverride}
+              headingRef={fitHeading}
+            />
+          )
+        }
+      />
     </>
   );
 }

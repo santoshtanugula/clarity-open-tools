@@ -317,3 +317,226 @@ describe("privacy", () => {
     vi.unstubAllGlobals();
   });
 });
+
+// A made-up job. The CV above shows three of its four must-haves.
+const JOB_TEXT = `Operations Head, Fabrikam Stores
+
+Requirements
+- 5+ years of experience in retail
+- Experience leading a team
+- Customer complaints and escalations
+- Experience with Salesforce dashboards
+
+Nice to have
+- Supervisor training`;
+
+const jobBox = () =>
+  screen.getByLabelText("Paste a job description to check your fit") as HTMLTextAreaElement;
+const fitButton = () => screen.getByRole("button", { name: /check my fit/i });
+const fitCard = () => within(screen.getByRole("region", { name: /job fit/i }));
+const verdict = () => fitCard().getByTestId("fit-verdict").textContent;
+
+function checkFit(job = JOB_TEXT, cv = CV_TEXT) {
+  fireEvent.change(cvBox(), { target: { value: cv } });
+  fireEvent.change(jobBox(), { target: { value: job } });
+  fireEvent.click(fitButton());
+}
+
+describe("job fit", () => {
+  it("asks for the CV first when there is none", () => {
+    render(<CVCheckTool />);
+    fireEvent.change(jobBox(), { target: { value: JOB_TEXT } });
+    fireEvent.click(fitButton());
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Check your CV first: upload it or paste the text in step 1.",
+    );
+    expect(screen.getByText("EXAMPLE RESULTS")).toBeInTheDocument();
+  });
+
+  it("stops asking for the CV once a CV has been checked", () => {
+    render(<CVCheckTool />);
+    fireEvent.click(fitButton());
+    expect(screen.getByRole("alert")).toHaveTextContent("Check your CV first");
+    fireEvent.change(cvBox(), { target: { value: CV_TEXT } });
+    fireEvent.click(screen.getByRole("button", { name: "Check my CV" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("asks for the job description when the box is empty", () => {
+    render(<CVCheckTool />);
+    fireEvent.change(cvBox(), { target: { value: CV_TEXT } });
+    fireEvent.click(fitButton());
+    expect(screen.getByRole("alert")).toHaveTextContent("Paste a job description first.");
+  });
+
+  it("shows the example fit card, labelled as a sample and without toggles, before any check", () => {
+    render(<CVCheckTool />);
+    const sample = within(screen.getByRole("region", { name: /sample job fit/i }));
+    expect(sample.getByText(/SAMPLE JOB FIT/)).toBeInTheDocument();
+    expect(sample.getByTestId("fit-verdict")).toHaveTextContent("Apply after one fix");
+    expect(sample.queryByRole("button", { name: "I have this" })).not.toBeInTheDocument();
+  });
+
+  it("checks the CV too if that has not been done, then shows the verdict and counts", () => {
+    render(<CVCheckTool />);
+    checkFit();
+    expect(screen.queryByText("EXAMPLE RESULTS")).not.toBeInTheDocument();
+    expect(results().getAllByRole("article")).toHaveLength(5);
+    // 3 of 4 must-haves and 1 of 1 nice-to-have: 52.5 + 30 = 82.5, shown as 83.
+    expect(verdict()).toBe("Apply after one fix");
+    expect(fitCard().getByText(/Must-haves met: 3 of 4/)).toBeInTheDocument();
+    expect(fitCard().getByText(/Nice-to-haves met: 1 of 1/)).toBeInTheDocument();
+    expect(fitCard().getByTestId("fit-score")).toHaveTextContent("83");
+    expect(
+      fitCard().getByText(/One thing to close first: “Experience with Salesforce dashboards”/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Checked your CV against 5 lines from the job description.",
+    );
+  });
+
+  it("says plainly that it is a word-level check", () => {
+    render(<CVCheckTool />);
+    checkFit();
+    expect(
+      fitCard().getByText(
+        "This is a word-level check: it looks for the job's words in your CV. Mark anything it missed.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("shows, for each requirement, the words it found and did not find", () => {
+    render(<CVCheckTool />);
+    checkFit();
+    const missing = within(
+      fitCard().getByText("Experience with Salesforce dashboards").closest("li") as HTMLElement,
+    );
+    expect(missing.getByText(/Not found: salesforce, dashboards/)).toBeInTheDocument();
+    const met = within(
+      fitCard().getByText("Customer complaints and escalations").closest("li") as HTMLElement,
+    );
+    expect(met.getByText(/Found: customer complaints, escalations/)).toBeInTheDocument();
+    const years = within(
+      fitCard().getByText("5+ years of experience in retail").closest("li") as HTMLElement,
+    );
+    expect(
+      years.getByText(/Asks for 5 years\. Your role dates add up to about 1\d years/),
+    ).toBeInTheDocument();
+  });
+
+  it("gives every must-have the two toggles, and the verdict follows them at once", () => {
+    render(<CVCheckTool />);
+    checkFit();
+    const musts = within(fitCard().getByRole("list", { name: "Must-haves" }));
+    expect(musts.getAllByRole("button", { name: "I have this" })).toHaveLength(4);
+    expect(musts.getAllByRole("button", { name: "Doesn't apply" })).toHaveLength(4);
+
+    const missing = within(
+      musts.getByText("Experience with Salesforce dashboards").closest("li") as HTMLElement,
+    );
+    const have = missing.getByRole("button", { name: "I have this" });
+    expect(have).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(have);
+    expect(have).toHaveAttribute("aria-pressed", "true");
+    expect(verdict()).toBe("Apply now");
+    expect(fitCard().getByText(/Must-haves met: 4 of 4/)).toBeInTheDocument();
+    expect(fitCard().getByTestId("fit-score")).toHaveTextContent("100");
+
+    // Pressing it again takes the correction back.
+    fireEvent.click(have);
+    expect(have).toHaveAttribute("aria-pressed", "false");
+    expect(verdict()).toBe("Apply after one fix");
+
+    // "Doesn't apply" takes the line out of the count.
+    fireEvent.click(missing.getByRole("button", { name: "Doesn't apply" }));
+    expect(verdict()).toBe("Apply now");
+    expect(fitCard().getByText(/Must-haves met: 3 of 3/)).toBeInTheDocument();
+  });
+
+  it("can turn a met must-have off again with 'Doesn't apply' and worsen nothing else", () => {
+    render(<CVCheckTool />);
+    checkFit();
+    const musts = within(fitCard().getByRole("list", { name: "Must-haves" }));
+    const met = within(musts.getByText("Experience leading a team").closest("li") as HTMLElement);
+    fireEvent.click(met.getByRole("button", { name: "Doesn't apply" }));
+    // 2 of 3 must-haves and 1 of 1 nice-to-have: 46.7 + 30 = 76.7, shown as 77.
+    expect(fitCard().getByText(/Must-haves met: 2 of 3/)).toBeInTheDocument();
+    expect(fitCard().getByTestId("fit-score")).toHaveTextContent("77");
+    expect(verdict()).toBe("Apply after one fix");
+  });
+
+  it("moves from 'Not this one' upwards as the person marks what the check missed", () => {
+    const hardJob = `Requirements
+- Aerospace welding certification
+- Fluent Japanese
+- Offshore drilling permits
+- Retail store operations`;
+    render(<CVCheckTool />);
+    checkFit(hardJob, `${CV_TEXT}\n• Ran store operations for the retail arm.`);
+    expect(verdict()).toBe("Not this one");
+    const musts = within(fitCard().getByRole("list", { name: "Must-haves" }));
+    const haves = musts.getAllByRole("button", { name: "I have this" });
+    fireEvent.click(haves[0] as HTMLElement);
+    expect(verdict()).toBe("Stretch");
+    fireEvent.click(haves[1] as HTMLElement);
+    expect(verdict()).toBe("Apply after one fix");
+    fireEvent.click(haves[2] as HTMLElement);
+    expect(verdict()).toBe("Apply now");
+  });
+
+  it("says so when the job description has no clear requirements section", () => {
+    render(<CVCheckTool />);
+    checkFit(
+      "We need someone great.\nYou must have run retail stores.\nA minimum of 5 years in retail.",
+    );
+    expect(fitCard().getByText(/had no clear requirements section/)).toBeInTheDocument();
+    expect(fitCard().getByText(/Must-haves met: 2 of 2/)).toBeInTheDocument();
+  });
+
+  it("says so when it cannot find any requirement lines", () => {
+    render(<CVCheckTool />);
+    checkFit("Hello there.\nThanks for reading.");
+    expect(fitCard().queryByTestId("fit-verdict")).not.toBeInTheDocument();
+    expect(fitCard().getByText(/could not find any requirement lines/i)).toBeInTheDocument();
+  });
+
+  it("says it could not check the years when the role dates cannot be read", () => {
+    render(<CVCheckTool />);
+    const undated = CV_TEXT.replace("    Apr 2019 – Present", "").replace(
+      "    Jun 2014 – Mar 2019",
+      "",
+    );
+    checkFit(JOB_TEXT, undated);
+    const years = within(
+      fitCard().getByText("5+ years of experience in retail").closest("li") as HTMLElement,
+    );
+    expect(
+      years.getByText(/We could not read your role dates, so we could not check this/),
+    ).toBeInTheDocument();
+    expect(years.getByText("Could not check")).toBeInTheDocument();
+    expect(fitCard().getByText(/Must-haves met: 2 of 4/)).toBeInTheDocument();
+  });
+
+  it("checks the fit again when the CV is checked again", () => {
+    render(<CVCheckTool />);
+    checkFit();
+    expect(fitCard().getByText(/Must-haves met: 3 of 4/)).toBeInTheDocument();
+    pasteAndCheck(`${CV_TEXT}\n• Built Salesforce dashboards for 40 stores.`);
+    expect(fitCard().getByText(/Must-haves met: 4 of 4/)).toBeInTheDocument();
+    expect(verdict()).toBe("Apply now");
+  });
+
+  it("sends nothing anywhere and stores nothing while checking the fit", () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const xhrOpen = vi.spyOn(XMLHttpRequest.prototype, "open");
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    render(<CVCheckTool />);
+    checkFit();
+    expect(verdict()).toBe("Apply after one fix");
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(xhrOpen).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});
