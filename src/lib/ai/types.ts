@@ -24,7 +24,16 @@ export type AiResult<T> =
       /** True when the number guard removed a number the model made up. */
       adjusted: boolean;
     }
-  | { ok: false; code: AiErrorCode };
+  | {
+      ok: false;
+      code: AiErrorCode;
+      /**
+       * For `bad_output`: why the answer could not be used, such as `cut_off` or
+       * `wrong_shape: summary: At most 90 words`. For fixing the site; it never holds text
+       * from the person or the model.
+       */
+      why?: string;
+    };
 
 /** Size caps, in characters. Longer text is refused with `too_long`, never cut silently. */
 export const AI_LIMITS = {

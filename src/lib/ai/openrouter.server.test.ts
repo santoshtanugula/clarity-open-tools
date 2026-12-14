@@ -86,6 +86,9 @@ describe("the request sent to OpenRouter", () => {
     expect(body.model).toBeUndefined();
     expect(body.provider).toEqual({ data_collection: "deny" });
     expect(body.response_format).toEqual({ type: "json_object" });
+    // Room for a model that thinks before it answers, and a hint to keep the thinking short.
+    expect(body.max_tokens).toBe(4_000);
+    expect(body.reasoning).toEqual({ effort: "low", exclude: true });
     expect(body.messages[1].content).toContain("I led a team of 12");
   });
 
@@ -193,16 +196,62 @@ describe("checking the model's answer", () => {
     expect(await run("interview_followup", FOLLOWUP_INPUT, d)).toEqual({
       ok: false,
       code: "bad_output",
+      why: "no_json",
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("treats a follow-up longer than 30 words as the wrong shape", async () => {
+  it("treats a follow-up longer than 30 words as the wrong shape, and says where", async () => {
     const long = Array.from({ length: 31 }, () => "word").join(" ");
-    const { deps: d } = deps([ok({ followup: long }), ok({ followup: long })]);
+    const { deps: d, logs } = deps([ok({ followup: long }), ok({ followup: long })]);
     expect(await run("interview_followup", FOLLOWUP_INPUT, d)).toEqual({
       ok: false,
       code: "bad_output",
+      why: "wrong_shape: followup: At most 30 words",
+    });
+    expect(logs[0]).toMatchObject({
+      status: "bad_output",
+      why: "wrong_shape: followup: At most 30 words",
+    });
+  });
+
+  it("says the answer was cut off when the model ran out of room before answering", async () => {
+    const cut = () =>
+      new Response(
+        JSON.stringify({
+          model: FREE_MODELS[0],
+          choices: [{ message: { content: "" }, finish_reason: "length" }],
+        }),
+        { status: 200 },
+      );
+    const { deps: d, fetchMock } = deps([cut(), cut()]);
+    expect(await run("interview_followup", FOLLOWUP_INPUT, d)).toEqual({
+      ok: false,
+      code: "bad_output",
+      why: "cut_off",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("says the answer was cut off when the JSON stops part way", async () => {
+    const half = () =>
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '{"followup": "What' }, finish_reason: "length" }],
+        }),
+        { status: 200 },
+      );
+    const { deps: d } = deps([half(), half()]);
+    expect(await run("interview_followup", FOLLOWUP_INPUT, d)).toMatchObject({ why: "cut_off" });
+  });
+
+  it("never puts the person's words in the reason", async () => {
+    const { deps: d } = deps([ok({ followup: 42 }), ok({ followup: ["Pune plant"] })]);
+    const result = await run("interview_followup", FOLLOWUP_INPUT, d);
+    expect(JSON.stringify(result)).not.toContain("Pune");
+    expect(result).toMatchObject({
+      code: "bad_output",
+      why: expect.stringMatching(/^wrong_shape: followup: /),
     });
   });
 
