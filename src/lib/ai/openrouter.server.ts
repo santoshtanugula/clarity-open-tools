@@ -11,7 +11,7 @@
  */
 import { collectNumbers, createGuard } from "./guard";
 import { PROMPTS, type ChatMessage } from "./prompts";
-import { INPUT_SCHEMAS, OUTPUT_SCHEMAS, parseModelJson } from "./schemas";
+import { INPUT_SCHEMAS, OUTPUT_SCHEMAS, modelJsonObjects } from "./schemas";
 import type { AiServerEnv } from "./env.server";
 import type { RateLimiter } from "./limits.server";
 import type { AiErrorCode, AiJob, AiJobTypes, AiResult } from "./types";
@@ -282,8 +282,12 @@ export async function runJob<J extends AiJob>(
       return finish({ ok: false, code: call.code }, call.http ? { http: call.http } : {});
     }
     model = call.model;
-    const checked = schema.safeParse(parseModelJson(call.content));
-    if (!checked.success) continue;
+    // The last object in the reply that has the right shape: a draft or a note can come first or after.
+    const checked = modelJsonObjects(call.content)
+      .map((value) => schema.safeParse(value))
+      .filter((result) => result.success)
+      .at(-1);
+    if (!checked?.success) continue;
     const guarded = GUARDS[job](checked.data as AiJobTypes[J]["output"], input);
     return finish({ ok: true, data: guarded.data, adjusted: guarded.removed > 0 });
   }

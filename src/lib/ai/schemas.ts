@@ -57,9 +57,21 @@ export function countWords(value: string): number {
   return value.split(/\s+/).filter(Boolean).length;
 }
 
-/** Keeps the first `max` items rather than failing when a model gives one too many. */
+/**
+ * A list from a model: keeps the items that have the right shape, up to `max`, rather
+ * than failing the whole answer for one bad or extra item. A missing list is empty.
+ */
 const upTo = <T extends z.ZodType>(item: T, max: number) =>
-  z.array(item).transform((items) => items.slice(0, max));
+  z
+    .preprocess((value) => value ?? [], z.array(z.unknown()))
+    .transform((items) =>
+      items
+        .flatMap((value) => {
+          const checked = item.safeParse(value);
+          return checked.success ? [checked.data as z.output<T>] : [];
+        })
+        .slice(0, max),
+    );
 
 export const OUTPUT_SCHEMAS = {
   interview_followup: z.object({ followup: sentence(30) }),
@@ -92,16 +104,53 @@ export const OUTPUT_SCHEMAS = {
 } satisfies Record<AiJob, z.ZodType>;
 
 /**
- * Pulls the JSON object out of a model's reply. Some models wrap it in a code fence or
- * add a line before it, even when asked not to. Returns `undefined` when there is none.
+ * Pulls the JSON object out of a model's reply. Some models wrap it in a code fence, add a
+ * line before or after it, show their thinking first, or give a draft before the answer,
+ * even when asked not to. Takes the last complete object. Returns `undefined` when there
+ * is none.
  */
 export function parseModelJson(content: string): unknown {
-  const unfenced = content.replace(/```(?:json)?/gi, "");
-  const start = unfenced.indexOf("{");
-  const end = unfenced.lastIndexOf("}");
-  if (start === -1 || end <= start) return undefined;
+  return modelJsonObjects(content).at(-1);
+}
+
+/** Every complete JSON object in a model's reply, in order. */
+export function modelJsonObjects(content: string): unknown[] {
+  const text = content.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/```(?:json)?/gi, "");
+  const found: unknown[] = [];
+  let from = text.indexOf("{");
+  while (from !== -1) {
+    const end = objectEnd(text, from);
+    const parsed = end === -1 ? undefined : tryParse(text.slice(from, end + 1));
+    if (parsed !== undefined) {
+      found.push(parsed);
+      from = text.indexOf("{", end + 1);
+    } else {
+      from = text.indexOf("{", from + 1);
+    }
+  }
+  return found;
+}
+
+/** Where the object that starts at `start` ends, skipping braces inside strings; -1 if it never does. */
+function objectEnd(text: string, start: number): number {
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < text.length; i += 1) {
+    const char = text[i];
+    if (inString) {
+      if (char === "\\") i += 1;
+      else if (char === '"') inString = false;
+    } else if (char === '"') inString = true;
+    else if (char === "{") depth += 1;
+    else if (char === "}" && --depth === 0) return i;
+  }
+  return -1;
+}
+
+function tryParse(json: string): unknown {
   try {
-    return JSON.parse(unfenced.slice(start, end + 1));
+    const value: unknown = JSON.parse(json);
+    return value && typeof value === "object" && !Array.isArray(value) ? value : undefined;
   } catch {
     return undefined;
   }

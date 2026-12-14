@@ -211,6 +211,19 @@ describe("checking the model's answer", () => {
     expect(await run("interview_followup", FOLLOWUP_INPUT, d)).toMatchObject({ ok: true });
   });
 
+  it("uses the answer, not a note after it, and skips a model's thinking", async () => {
+    const { deps: d, fetchMock } = deps([
+      ok(
+        '<think>The shape is {"followup": ...}</think>{"followup": "What changed?"}\nNote: {"x": 1}',
+      ),
+    ]);
+    expect(await run("interview_followup", FOLLOWUP_INPUT, d)).toMatchObject({
+      ok: true,
+      data: { followup: "What changed?" },
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("asks once more when the reply has no content", async () => {
     const { deps: d } = deps([
       new Response(JSON.stringify({ choices: [{ message: { content: "" } }] }), { status: 200 }),
