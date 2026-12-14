@@ -88,14 +88,47 @@ export function canListen(win: SpeechWindow | undefined = browserWindow()): bool
 
 const INDIAN_ENGLISH = "en-IN";
 
-/** Chooses an English (India) voice when there is one, otherwise any English voice. */
+/** Voices that sound clearly better: Edge's online voices, and Apple's downloaded ones. */
+const NATURAL = /\b(natural|neural|premium|enhanced|online)\b/i;
+/** Chrome's own voices, which sound better than most voices built into the system. */
+const GOOGLE = /^google\b/i;
+/**
+ * Apple's joke and robot voices, and its older Eloquence voices. They are English, so a
+ * plain "first English voice" rule can land on one of them.
+ */
+const NOVELTY =
+  /^(albert|bad news|bahh|bells|boing|bubbles|cellos|fred|good news|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
+
+function voiceScore(voice: VoiceLike, lang: string): number {
+  const quality = NOVELTY.test(voice.name)
+    ? 0
+    : NATURAL.test(voice.name)
+      ? 3
+      : GOOGLE.test(voice.name)
+        ? 2
+        : 1;
+  const accent = lang === "en-in" ? 2 : lang === "en-gb" || lang === "en-us" ? 1 : 0;
+  return quality * 10 + accent;
+}
+
+/**
+ * Chooses the most natural-sounding English voice the device has: a natural or downloaded
+ * voice first, then Chrome's Google voices, then the rest, never a novelty voice while there
+ * is another. Within each kind, English (India) comes first. Ties keep the browser's order.
+ */
 export function pickVoice(voices: readonly VoiceLike[]): VoiceLike | null {
-  const lang = (voice: VoiceLike) => voice.lang.replace("_", "-").toLowerCase();
-  return (
-    voices.find((voice) => lang(voice) === "en-in") ??
-    voices.find((voice) => lang(voice) === "en" || lang(voice).startsWith("en-")) ??
-    null
-  );
+  let best: VoiceLike | null = null;
+  let bestScore = -1;
+  for (const voice of voices) {
+    const lang = voice.lang.replace("_", "-").toLowerCase();
+    if (lang !== "en" && !lang.startsWith("en-")) continue;
+    const score = voiceScore(voice, lang);
+    if (score > bestScore) {
+      best = voice;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 export interface Speaker {
@@ -130,7 +163,9 @@ export function createSpeaker(win: SpeechWindow | undefined = browserWindow()): 
         // Voices can load a moment after the page does, so look each time.
         const voice = pickVoice(synthesis.getVoices());
         if (voice) utterance.voice = voice;
-        utterance.lang = INDIAN_ENGLISH;
+        // The chosen voice's own language: some Android browsers pick the voice by language
+        // and would ignore the choice otherwise.
+        utterance.lang = voice?.lang.replace("_", "-") ?? INDIAN_ENGLISH;
         synthesis.speak(utterance);
       } catch {
         // Hearing the question is a help, not a need: the question is always on screen.

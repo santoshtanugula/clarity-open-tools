@@ -52,6 +52,58 @@ describe("pickVoice", () => {
     expect(pickVoice([voice("French", "fr-FR"), voice("Plain", "en")])?.name).toBe("Plain");
   });
 
+  it("prefers a natural-sounding voice over a basic one, even in another English", () => {
+    const voices = [
+      voice("Rishi", "en-IN"),
+      voice("Samantha (Enhanced)", "en-US"),
+      voice("Google US English", "en-US"),
+    ];
+    expect(pickVoice(voices)?.name).toBe("Samantha (Enhanced)");
+  });
+
+  it("takes an Indian English natural voice first when there is one", () => {
+    const voices = [
+      voice("Microsoft Aria Online (Natural) - English (United States)", "en-US"),
+      voice("Microsoft Neerja Online (Natural) - English (India)", "en-IN"),
+      voice("Microsoft Ravi - English (India)", "en-IN"),
+    ];
+    expect(pickVoice(voices)?.name).toBe("Microsoft Neerja Online (Natural) - English (India)");
+  });
+
+  it("prefers Chrome's Google voices over the basic ones", () => {
+    const voices = [
+      voice("Fred", "en-US"),
+      voice("Daniel", "en-GB"),
+      voice("Google UK English Female", "en-GB"),
+    ];
+    expect(pickVoice(voices)?.name).toBe("Google UK English Female");
+  });
+
+  it("never picks a novelty or robot voice while a real one exists", () => {
+    const novelty = [
+      "Albert",
+      "Bad News",
+      "Bubbles",
+      "Fred",
+      "Junior",
+      "Ralph",
+      "Zarvox",
+      "Whisper",
+      "Eddy (English (US))",
+      "Grandpa (English (UK))",
+    ];
+    const voices = [...novelty.map((name) => voice(name, "en-US")), voice("Karen", "en-AU")];
+    expect(pickVoice(voices)?.name).toBe("Karen");
+  });
+
+  it("still speaks with a novelty voice rather than none at all", () => {
+    expect(pickVoice([voice("Zarvox", "en-US")])?.name).toBe("Zarvox");
+  });
+
+  it("keeps the order the browser gives within the same kind of voice", () => {
+    expect(pickVoice([voice("Rishi", "en-IN"), voice("Veena", "en-IN")])?.name).toBe("Rishi");
+  });
+
   it("returns nothing when there is no English voice", () => {
     expect(pickVoice([voice("Hindi", "hi-IN")])).toBeNull();
     expect(pickVoice([])).toBeNull();
@@ -70,6 +122,16 @@ describe("the speaker", () => {
     expect(synthesis.spoken[0]?.text).toBe("Tell me about yourself.");
     expect(synthesis.spoken[0]?.voice?.name).toBe("India");
     expect(synthesis.spoken[0]?.lang).toBe("en-IN");
+  });
+
+  it("asks for the chosen voice's own language, so the browser keeps that voice", () => {
+    const synthesis = new FakeSynthesis([
+      voice("Rishi", "en-IN"),
+      voice("Google UK English Female", "en_GB"),
+    ]);
+    createSpeaker(fakeWindow({ synthesis })).speak("Hello.");
+    expect(synthesis.spoken[0]?.voice?.name).toBe("Google UK English Female");
+    expect(synthesis.spoken[0]?.lang).toBe("en-GB");
   });
 
   it("asks for en-IN when the voices have not loaded yet", () => {
