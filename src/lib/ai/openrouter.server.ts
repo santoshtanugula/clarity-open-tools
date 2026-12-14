@@ -52,11 +52,14 @@ export interface LogEntry {
   ms: number;
   attempts: number;
   adjusted?: boolean;
+  /** Why an answer could not be used; see `AiResult`. */
+  why?: string;
 }
 
 type CallResult =
-  | { ok: true; content: string; model: string | null }
-  | { ok: false; code: AiErrorCode; http?: number };
+  /** `cutOff`: the model stopped because it ran out of room, so the content may be partial. */
+  | { ok: true; content: string; model: string | null; cutOff: boolean }
+  | { ok: false; code: AiErrorCode; http?: number; why?: string };
 
 /** Words OpenRouter uses when no endpoint is left after the privacy filter. */
 const NO_ENDPOINT = /no endpoints? (found|available)|data policy|data_collection|privacy/i;
@@ -91,6 +94,10 @@ function errorStatus(body: unknown): number | undefined {
     }
   }
   return undefined;
+}
+
+function finishReason(body: unknown): unknown {
+  return (body as { choices?: { finish_reason?: unknown }[] })?.choices?.[0]?.finish_reason;
 }
 
 function messageContent(body: unknown): string | undefined {
@@ -130,8 +137,10 @@ export async function callOpenRouter(
         provider: { data_collection: env.dataCollection },
         response_format: { type: "json_object" },
         temperature: 0.4,
-        max_tokens: 1_500,
-        reasoning: { exclude: true },
+        // Some free models think before they answer, and the thinking counts towards
+        // max_tokens: with too little room the answer is cut off or never starts.
+        max_tokens: 4_000,
+        reasoning: { effort: "low", exclude: true },
       }),
     });
 
@@ -150,16 +159,20 @@ export async function callOpenRouter(
     try {
       body = await response.json();
     } catch {
-      return { ok: false, code: "bad_output", http: response.status };
+      return { ok: false, code: "bad_output", http: response.status, why: "unreadable" };
     }
     // OpenRouter can answer 200 with an error inside, when a provider fails mid-way.
     const inner = errorStatus(body);
     if (inner) return { ok: false, code: codeForStatus(inner, errorMessage(body)), http: inner };
 
+    const cutOff = finishReason(body) === "length";
     const content = messageContent(body);
-    if (!content) return { ok: false, code: "bad_output", http: response.status };
+    if (!content) {
+      const why = cutOff ? "cut_off" : "no_content";
+      return { ok: false, code: "bad_output", http: response.status, why };
+    }
     const model = (body as { model?: unknown }).model;
-    return { ok: true, content, model: typeof model === "string" ? model : null };
+    return { ok: true, content, model: typeof model === "string" ? model : null, cutOff };
   } catch {
     // A timeout means the free models are slow or overloaded; anything else is a failure.
     return controller.signal.aborted ? { ok: false, code: "busy" } : { ok: false, code: "failed" };
@@ -254,7 +267,7 @@ export async function runJob<J extends AiJob>(
       ms: now() - started,
       attempts,
       ...extra,
-      ...(result.ok ? { adjusted: result.adjusted } : {}),
+      ...(result.ok ? { adjusted: result.adjusted } : result.why ? { why: result.why } : {}),
     };
     (deps.log ?? defaultLog)(entry);
     return result;
@@ -273,25 +286,43 @@ export async function runJob<J extends AiJob>(
 
   const messages = PROMPTS[job](input);
   const schema = OUTPUT_SCHEMAS[job];
+  let why: string | undefined;
   while (attempts < MAX_ATTEMPTS) {
     attempts += 1;
     const call = await callOpenRouter(messages, deps.env, deps.fetch, deps.timeoutMs);
     if (!call.ok) {
       // Only a malformed answer is worth asking again for; busy or refused will not change.
-      if (call.code === "bad_output" && attempts < MAX_ATTEMPTS) continue;
-      return finish({ ok: false, code: call.code }, call.http ? { http: call.http } : {});
+      if (call.code === "bad_output") {
+        why = call.why;
+        if (attempts < MAX_ATTEMPTS) continue;
+      }
+      const failure = {
+        ok: false as const,
+        code: call.code,
+        ...(call.why ? { why: call.why } : {}),
+      };
+      return finish(failure, call.http ? { http: call.http } : {});
     }
     model = call.model;
     // The last object in the reply that has the right shape: a draft or a note can come first or after.
-    const checked = modelJsonObjects(call.content)
-      .map((value) => schema.safeParse(value))
-      .filter((result) => result.success)
-      .at(-1);
-    if (!checked?.success) continue;
+    const results = modelJsonObjects(call.content).map((value) => schema.safeParse(value));
+    const checked = results.filter((result) => result.success).at(-1);
+    if (!checked?.success) {
+      const last = results.at(-1);
+      why = call.cutOff ? "cut_off" : last ? `wrong_shape: ${firstIssue(last.error)}` : "no_json";
+      continue;
+    }
     const guarded = GUARDS[job](checked.data as AiJobTypes[J]["output"], input);
     return finish({ ok: true, data: guarded.data, adjusted: guarded.removed > 0 });
   }
-  return finish({ ok: false, code: "bad_output" });
+  return finish({ ok: false, code: "bad_output", ...(why ? { why } : {}) });
+}
+
+/** Where an answer went wrong, by field name and rule only: no values from the answer. */
+function firstIssue(error: { issues: { path: PropertyKey[]; message: string }[] } | undefined) {
+  const issue = error?.issues[0];
+  if (!issue) return "unknown";
+  return `${issue.path.map(String).join(".") || "(top)"}: ${issue.message}`;
 }
 
 /** One line per call, with no text from the person in it. */
