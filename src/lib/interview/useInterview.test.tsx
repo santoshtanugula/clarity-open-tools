@@ -54,6 +54,8 @@ describe("useInterview: starting", () => {
     );
     expect(interview().questions.at(-1)?.id).toBe(CLOSING_QUESTION.id);
     expect(speaker.said).toEqual([interview().question?.text]);
+    // The natural-voice recording of the same question, which says "this role".
+    expect(speaker.recordings).toEqual([`/voice/${interview().question?.id}.mp3`]);
   });
 
   it("says 'this role' when no role was typed", () => {

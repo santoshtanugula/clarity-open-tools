@@ -146,6 +146,8 @@ describe("the AI interviewer", () => {
     expect(session().getByRole("heading", { name: FOLLOWUP })).toBeInTheDocument();
     expect(session().getByText(/A follow-up from the AI interviewer/)).toBeInTheDocument();
     expect(fakes.speaker.said.at(-1)).toBe(FOLLOWUP);
+    // The follow-up is written by the AI as the interview goes, so it has no recording.
+    expect(fakes.speaker.recordings.at(-1)).toBeUndefined();
 
     // It is answered the same way as any question.
     typeAnswer("We changed the die settings first.");

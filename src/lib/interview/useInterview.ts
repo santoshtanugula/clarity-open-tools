@@ -28,6 +28,7 @@ import {
   type ListenHandlers,
   type Speaker,
 } from "./speech";
+import { VOICE_CLIPS } from "./voice-clips";
 
 export interface InterviewAdapters {
   speaker: Speaker;
@@ -66,6 +67,14 @@ export interface AskedQuestion {
   text: string;
   lookFor: string;
   style: AnswerStyle;
+}
+
+/**
+ * The address of the natural-voice recording of a main question, or `undefined` when it
+ * has none. Questions that name the role are recorded saying "this role".
+ */
+export function recordingFor(questionId: string): string | undefined {
+  return Object.hasOwn(VOICE_CLIPS, questionId) ? `/voice/${questionId}.mp3` : undefined;
 }
 
 export interface RecordedAnswer {
@@ -221,8 +230,13 @@ function createInterviewMachine() {
     edited = false;
   };
 
-  const speak = (text: string | undefined) => {
-    if (text && !state.muted) adapters?.speaker.speak(text);
+  const speak = (text: string | undefined, recording?: string) => {
+    if (text && !state.muted) adapters?.speaker.speak(text, recording);
+  };
+
+  /** Says a main question, with its natural-voice recording when there is one. */
+  const speakQuestion = (question: AskedQuestion | undefined) => {
+    if (question) speak(question.text, recordingFor(question.id));
   };
 
   const openingPhase = (): Phase =>
@@ -265,7 +279,7 @@ function createInterviewMachine() {
       notice: notice ?? standingNotice(),
       followup: null,
     });
-    speak(nextQuestion.text);
+    speakQuestion(nextQuestion);
   };
 
   const controls: InterviewControls = {
@@ -296,7 +310,7 @@ function createInterviewMachine() {
         aiInterviewer: Boolean(askFollowup),
         followup: null,
       });
-      speak(questions[0]?.text);
+      speakQuestion(questions[0]);
     },
 
     startListening() {
@@ -441,7 +455,8 @@ function createInterviewMachine() {
 
     hearAgain() {
       if (state.phase === "asking" || state.phase === "typing" || state.phase === "answered") {
-        speak(state.followup ?? state.questions[state.index]?.text);
+        if (state.followup) speak(state.followup);
+        else speakQuestion(state.questions[state.index]);
       }
     },
 

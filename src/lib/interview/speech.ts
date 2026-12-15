@@ -56,7 +56,15 @@ export interface RecognitionLike {
   abort(): void;
 }
 
+/** The small part of an HTML audio element that this file needs. */
+export interface AudioLike {
+  onerror: (() => void) | null;
+  play(): Promise<void> | void;
+  pause(): void;
+}
+
 export interface SpeechWindow {
+  Audio?: new (src: string) => AudioLike;
   speechSynthesis?: SynthesisLike;
   SpeechSynthesisUtterance?: new (text: string) => UtteranceLike;
   SpeechRecognition?: new () => RecognitionLike;
@@ -74,9 +82,9 @@ function recognitionConstructor(win: SpeechWindow | undefined) {
 
 // ── Feature detection ───────────────────────────────────────────────────────────
 
-/** Can this browser say text aloud? Always false on the server. */
+/** Can this browser say text aloud, with its own voice or a recording? Always false on the server. */
 export function canSpeak(win: SpeechWindow | undefined = browserWindow()): boolean {
-  return Boolean(win?.speechSynthesis && win.SpeechSynthesisUtterance);
+  return Boolean((win?.speechSynthesis && win.SpeechSynthesisUtterance) || win?.Audio);
 }
 
 /** Can this browser turn speech into text? Always false on the server. */
@@ -133,8 +141,12 @@ export function pickVoice(voices: readonly VoiceLike[]): VoiceLike | null {
 
 export interface Speaker {
   readonly supported: boolean;
-  /** Says the text aloud, stopping anything it was already saying. */
-  speak(text: string): void;
+  /**
+   * Says the text aloud, stopping anything it was already saying. When `recording` is given
+   * (the address of a natural-voice recording of the same words), that is played instead,
+   * and the browser's own voice is used only if the recording cannot play.
+   */
+  speak(text: string, recording?: string): void;
   /** Stops speaking. */
   cancel(): void;
 }
@@ -142,38 +154,104 @@ export interface Speaker {
 export function createSpeaker(win: SpeechWindow | undefined = browserWindow()): Speaker {
   const synthesis = win?.speechSynthesis;
   const Utterance = win?.SpeechSynthesisUtterance;
-  if (!synthesis || !Utterance) {
+  const Player = win?.Audio;
+  const canSynthesise = Boolean(synthesis && Utterance);
+  if (!canSynthesise && !Player) {
     return { supported: false, speak: () => {}, cancel: () => {} };
   }
-  try {
-    // Browsers load their voices in the background. Asking now means they are usually
-    // ready by the time the first question is spoken.
-    synthesis.getVoices();
-  } catch {
-    // The voices will be looked up again when speaking.
+  if (synthesis) {
+    try {
+      // Browsers load their voices in the background. Asking now means they are usually
+      // ready by the time the first question is spoken.
+      synthesis.getVoices();
+    } catch {
+      // The voices will be looked up again when speaking.
+    }
   }
-  return {
-    supported: true,
-    speak(text) {
-      try {
-        // Only interrupt when something is being said: in some browsers a cancel straight
-        // before speaking can swallow the new sentence.
-        if (synthesis.speaking !== false || synthesis.pending === true) synthesis.cancel();
-        const utterance = new Utterance(text);
-        // Voices can load a moment after the page does, so look each time.
-        const voice = pickVoice(synthesis.getVoices());
-        if (voice) utterance.voice = voice;
-        // The chosen voice's own language: some Android browsers pick the voice by language
-        // and would ignore the choice otherwise.
-        utterance.lang = voice?.lang.replace("_", "-") ?? INDIAN_ENGLISH;
-        synthesis.speak(utterance);
-      } catch {
-        // Hearing the question is a help, not a need: the question is always on screen.
-      }
-    },
-    cancel() {
+
+  /** The recording playing now, if any. */
+  let playing: AudioLike | null = null;
+
+  const stopRecording = () => {
+    const audio = playing;
+    playing = null;
+    if (!audio) return;
+    audio.onerror = null;
+    try {
+      audio.pause();
+    } catch {
+      // It had already stopped.
+    }
+  };
+
+  const synthesise = (text: string) => {
+    if (!synthesis || !Utterance) return;
+    try {
+      // Only interrupt when something is being said: in some browsers a cancel straight
+      // before speaking can swallow the new sentence.
+      if (synthesis.speaking !== false || synthesis.pending === true) synthesis.cancel();
+      const utterance = new Utterance(text);
+      // Voices can load a moment after the page does, so look each time.
+      const voice = pickVoice(synthesis.getVoices());
+      if (voice) utterance.voice = voice;
+      // The chosen voice's own language: some Android browsers pick the voice by language
+      // and would ignore the choice otherwise.
+      utterance.lang = voice?.lang.replace("_", "-") ?? INDIAN_ENGLISH;
+      synthesis.speak(utterance);
+    } catch {
+      // Hearing the question is a help, not a need: the question is always on screen.
+    }
+  };
+
+  const playRecording = (text: string, recording: string) => {
+    if (synthesis && (synthesis.speaking !== false || synthesis.pending === true)) {
       try {
         synthesis.cancel();
+      } catch {
+        // Nothing to stop.
+      }
+    }
+    let audio: AudioLike;
+    try {
+      audio = new Player!(recording);
+    } catch {
+      synthesise(text);
+      return;
+    }
+    playing = audio;
+    // If the recording cannot load or play (offline, blocked), say it with the browser's
+    // own voice instead, unless something else has been asked for since.
+    const fallBack = () => {
+      if (playing !== audio) return;
+      playing = null;
+      synthesise(text);
+    };
+    audio.onerror = fallBack;
+    try {
+      const started = audio.play();
+      if (started && typeof started.catch === "function") {
+        started.catch((error: unknown) => {
+          // A pause before the recording started is not a failure.
+          if ((error as { name?: string } | null)?.name === "AbortError") return;
+          fallBack();
+        });
+      }
+    } catch {
+      fallBack();
+    }
+  };
+
+  return {
+    supported: true,
+    speak(text, recording) {
+      stopRecording();
+      if (recording && Player) playRecording(text, recording);
+      else synthesise(text);
+    },
+    cancel() {
+      stopRecording();
+      try {
+        synthesis?.cancel();
       } catch {
         // Nothing to stop.
       }
