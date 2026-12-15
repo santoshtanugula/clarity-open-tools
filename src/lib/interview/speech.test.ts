@@ -9,21 +9,23 @@ import {
   type ListenHandlers,
   type ListenProblem,
 } from "./speech";
-import { FakeRecognition, FakeSynthesis, fakeWindow } from "./speech.fakes";
+import { FakeAudio, FakeRecognition, FakeSynthesis, fakeWindow } from "./speech.fakes";
 
 const voice = (name: string, lang: string) => ({ name, lang });
 
 describe("feature detection", () => {
   it("says no when there is no window, as on the server", () => {
-    expect(canSpeak(undefined)).toBe(false);
+    // `undefined` means "use the real window", which in jsdom exists; the server case,
+    // with no window at all, is covered in speech.server.test.ts.
     expect(canListen(undefined)).toBe(false);
   });
 
   it("says no in a browser without the speech features", () => {
     expect(canSpeak(fakeWindow())).toBe(false);
     expect(canListen(fakeWindow())).toBe(false);
-    // jsdom, which the tests run in, has neither.
-    expect(canSpeak()).toBe(false);
+    // jsdom, which the tests run in, cannot listen. It has an audio element, which is
+    // enough to play the natural-voice recordings.
+    expect(canSpeak()).toBe(true);
     expect(canListen()).toBe(false);
   });
 
@@ -476,5 +478,84 @@ describe("the listener", () => {
     expect(spy).toHaveBeenCalled();
     voiceIn.abort();
     spy.mockRestore();
+  });
+});
+
+describe("the speaker with a natural-voice recording", () => {
+  beforeEach(() => FakeAudio.reset());
+
+  it("plays the recording instead of the browser's voice", () => {
+    const synthesis = new FakeSynthesis([voice("India", "en-IN")]);
+    const speaker = createSpeaker(fakeWindow({ synthesis, audio: true }));
+    speaker.speak("Tell me about yourself.", "/voice/general-opener.mp3");
+    expect(FakeAudio.made.map((audio) => audio.src)).toEqual(["/voice/general-opener.mp3"]);
+    expect(synthesis.spoken).toHaveLength(0);
+  });
+
+  it("uses the browser's voice when the recording fails to load", () => {
+    const synthesis = new FakeSynthesis([voice("India", "en-IN")]);
+    const speaker = createSpeaker(fakeWindow({ synthesis, audio: true }));
+    speaker.speak("Tell me about yourself.", "/voice/general-opener.mp3");
+    FakeAudio.made[0]?.onerror?.();
+    expect(synthesis.spoken.map((utterance) => utterance.text)).toEqual([
+      "Tell me about yourself.",
+    ]);
+  });
+
+  it("uses the browser's voice when the browser refuses to play the recording", async () => {
+    FakeAudio.fail = "reject";
+    const synthesis = new FakeSynthesis([voice("India", "en-IN")]);
+    createSpeaker(fakeWindow({ synthesis, audio: true })).speak("Hello.", "/voice/x.mp3");
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(synthesis.spoken).toHaveLength(1);
+  });
+
+  it("uses the browser's voice when playing throws", () => {
+    FakeAudio.fail = "throw";
+    const synthesis = new FakeSynthesis([voice("India", "en-IN")]);
+    createSpeaker(fakeWindow({ synthesis, audio: true })).speak("Hello.", "/voice/x.mp3");
+    expect(synthesis.spoken).toHaveLength(1);
+  });
+
+  it("stays quiet when the recording was stopped before it began", async () => {
+    FakeAudio.fail = "abort";
+    const synthesis = new FakeSynthesis([voice("India", "en-IN")]);
+    createSpeaker(fakeWindow({ synthesis, audio: true })).speak("Hello.", "/voice/x.mp3");
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(synthesis.spoken).toHaveLength(0);
+  });
+
+  it("stops the recording when cancelled or when something else is said", () => {
+    const synthesis = new FakeSynthesis([voice("India", "en-IN")]);
+    const speaker = createSpeaker(fakeWindow({ synthesis, audio: true }));
+    speaker.speak("First.", "/voice/a.mp3");
+    speaker.speak("A follow-up with no recording.");
+    expect(FakeAudio.made[0]?.paused).toBe(true);
+    expect(synthesis.spoken.map((utterance) => utterance.text)).toEqual([
+      "A follow-up with no recording.",
+    ]);
+    speaker.speak("Next.", "/voice/b.mp3");
+    speaker.cancel();
+    expect(FakeAudio.made[1]?.paused).toBe(true);
+  });
+
+  it("does not fall back to the browser's voice for a recording that was replaced", () => {
+    const synthesis = new FakeSynthesis([voice("India", "en-IN")]);
+    const speaker = createSpeaker(fakeWindow({ synthesis, audio: true }));
+    speaker.speak("First.", "/voice/a.mp3");
+    const first = FakeAudio.made[0];
+    const failLate = first?.onerror;
+    speaker.speak("Second.", "/voice/b.mp3");
+    failLate?.();
+    expect(synthesis.spoken).toHaveLength(0);
+  });
+
+  it("can speak with recordings alone, where the browser has no voice of its own", () => {
+    const speaker = createSpeaker(fakeWindow({ audio: true }));
+    expect(speaker.supported).toBe(true);
+    speaker.speak("Hello.", "/voice/x.mp3");
+    expect(FakeAudio.made).toHaveLength(1);
   });
 });

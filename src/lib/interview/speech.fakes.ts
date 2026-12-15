@@ -112,11 +112,41 @@ export class FakeSynthesis {
   }
 }
 
+/** A pretend audio element. `fail` decides how playing goes wrong, if it does. */
+export class FakeAudio {
+  static made: FakeAudio[] = [];
+  static fail: "none" | "reject" | "abort" | "throw" = "none";
+  onerror: (() => void) | null = null;
+  paused = false;
+  constructor(public src: string) {
+    FakeAudio.made.push(this);
+  }
+  play(): Promise<void> {
+    if (FakeAudio.fail === "throw") throw new Error("cannot play");
+    if (FakeAudio.fail === "reject") return Promise.reject(new Error("NotAllowedError"));
+    if (FakeAudio.fail === "abort")
+      return Promise.reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+    return Promise.resolve();
+  }
+  pause() {
+    this.paused = true;
+  }
+  static reset() {
+    FakeAudio.made = [];
+    FakeAudio.fail = "none";
+  }
+}
+
 /** A pretend browser window with speech features switched on or off. */
 export function fakeWindow(
-  options: { synthesis?: FakeSynthesis; recognition?: "standard" | "webkit" | "none" } = {},
+  options: {
+    synthesis?: FakeSynthesis;
+    recognition?: "standard" | "webkit" | "none";
+    audio?: boolean;
+  } = {},
 ): SpeechWindow {
   const win: SpeechWindow = {};
+  if (options.audio) win.Audio = FakeAudio;
   if (options.synthesis) {
     win.speechSynthesis = options.synthesis;
     win.SpeechSynthesisUtterance = FakeUtterance;
@@ -135,9 +165,12 @@ export function fakeInterviewAdapters(options: { canListen?: boolean; canSpeak?:
   const speaker = {
     supported: options.canSpeak ?? true,
     said: [] as string[],
+    /** The recording given with each thing said, or `undefined` when there was none. */
+    recordings: [] as (string | undefined)[],
     cancelled: 0,
-    speak(text: string) {
+    speak(text: string, recording?: string) {
       this.said.push(text);
+      this.recordings.push(recording);
     },
     cancel() {
       this.cancelled += 1;
