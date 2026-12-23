@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Download, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { PLACEHOLDER } from "@/lib/ai/placeholders";
 import { overallSummary, scoreLines, STRONG_LINE, type ScoredLine } from "@/lib/cv/checks";
 import {
@@ -10,7 +10,6 @@ import {
   draftToText,
   editLine,
   editRole,
-  fileNameFor,
   leftOut,
   removeLine,
   scoredLines,
@@ -19,106 +18,8 @@ import {
   type DraftLine,
 } from "@/lib/cv/draft";
 import type { CvReview } from "@/lib/cv/review";
-
-const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
-
-/** Text that is typed straight on to the page and grows with what is in it. */
-function PaperText({
-  value,
-  label,
-  className = "",
-  placeholder,
-  field,
-  onChange,
-  onFocus,
-  onEnter,
-  onEmptyBackspace,
-}: {
-  value: string;
-  label: string;
-  className?: string;
-  placeholder?: string;
-  /** Marks the box of one line, so that it can be found and focused. */
-  field?: string;
-  onChange: (value: string) => void;
-  onFocus?: () => void;
-  onEnter?: () => void;
-  onEmptyBackspace?: () => void;
-}) {
-  const box = useRef<HTMLTextAreaElement>(null);
-  useIsoLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const fit = () => {
-      el.style.height = "0";
-      el.style.height = `${el.scrollHeight}px`;
-    };
-    fit();
-    if (typeof ResizeObserver === "undefined") return;
-    let width = el.clientWidth;
-    const watch = new ResizeObserver(() => {
-      if (el.clientWidth === width) return;
-      width = el.clientWidth;
-      fit();
-    });
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [value]);
-  return (
-    <textarea
-      ref={box}
-      rows={1}
-      className={`paper-text ${className}`}
-      aria-label={label}
-      placeholder={placeholder}
-      data-line={field}
-      value={value}
-      onChange={(e) => onChange(e.target.value.replace(/\n+/g, " "))}
-      onFocus={onFocus}
-      onKeyDown={(e) => {
-        if (e.nativeEvent.isComposing) return;
-        if (e.key === "Enter") {
-          e.preventDefault();
-          onEnter?.();
-        } else if (e.key === "Backspace" && !value && onEmptyBackspace) {
-          e.preventDefault();
-          onEmptyBackspace();
-        }
-      }}
-    />
-  );
-}
-
-type Saving = { state: "idle" | "working" } | { state: "saved" | "failed"; message: string };
-
-function save(bytes: Uint8Array, name: string, type: string) {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
-/** Makes the file here in the browser. The writers are loaded the first time they are needed. */
-async function download(draft: CvDraft, kind: "docx" | "pdf"): Promise<string> {
-  const name = `${fileNameFor(draft)}.${kind}`;
-  if (import.meta.env.SSR) return name;
-  if (kind === "docx") {
-    const { draftToDocx } = await import("@/lib/cv/export-docx");
-    save(
-      draftToDocx(draft),
-      name,
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    );
-  } else {
-    const { draftToPdf, loadFonts } = await import("@/lib/cv/export-pdf");
-    save(await draftToPdf(draft, await loadFonts()), name, "application/pdf");
-  }
-  return name;
-}
+import { DownloadBar } from "./DownloadButtons";
+import { PaperText } from "./PaperText";
 
 /**
  * The person's CV on a clean one-column page: edit any line, watch its score, and download
@@ -140,7 +41,6 @@ export function CleanCv({
   const panel = useRef<HTMLElement>(null);
   const [active, setActive] = useState<string | null>(null);
   const [focusNext, setFocusNext] = useState<string | null>(null);
-  const [saving, setSaving] = useState<Saving>({ state: "idle" });
   const nextId = useRef(0);
 
   // The draft as it was before any edit, for what was tidied and what may be missing.
@@ -181,29 +81,11 @@ export function CleanCv({
     setFocusNext(null);
   }, [focusNext, draft]);
 
-  const change = (next: CvDraft) => {
-    onDraft(next);
-    if (saving.state !== "idle") setSaving({ state: "idle" });
-  };
+  const change = onDraft;
   const addAfter = (id: string) => {
     const newId = `n${Date.now()}-${(nextId.current += 1)}`;
     change(addLineAfter(draft, id, newId));
     setFocusNext(newId);
-  };
-
-  const onDownload = async (kind: "docx" | "pdf") => {
-    setSaving({ state: "working" });
-    try {
-      const name = await download(draft, kind);
-      setSaving({ state: "saved", message: `${name} is in your downloads.` });
-    } catch (error) {
-      // Only our own fixed message is shown: nothing from the CV is ever put into an error.
-      const known = error instanceof Error && error.name === "PdfLettersError";
-      setSaving({
-        state: "failed",
-        message: known ? error.message : "That did not work. Try again, or pick the other format.",
-      });
-    }
   };
 
   const lineRow = (line: DraftLine) => {
@@ -276,7 +158,7 @@ export function CleanCv({
         )}
       </div>
 
-      <div className="clean-bar">
+      <DownloadBar page={draft} what="CV">
         <p className="clean-score" aria-live="polite">
           {beforeScore !== null && nowScore !== null ? (
             <>
@@ -297,33 +179,7 @@ export function CleanCv({
             <small>Too few bullets to score</small>
           )}
         </p>
-        <div className="clean-downloads">
-          <button
-            type="button"
-            className="button secondary"
-            disabled={saving.state === "working"}
-            onClick={() => void onDownload("docx")}
-          >
-            <Download size={15} aria-hidden="true" /> Word
-            <span className="sr-only"> file: download</span>
-          </button>
-          <button
-            type="button"
-            className="button primary"
-            disabled={saving.state === "working"}
-            onClick={() => void onDownload("pdf")}
-          >
-            <Download size={15} aria-hidden="true" /> PDF
-            <span className="sr-only"> file: download</span>
-          </button>
-        </div>
-      </div>
-      <p
-        aria-live="polite"
-        className={`clean-status${saving.state === "failed" ? " is-error" : ""}`}
-      >
-        {"message" in saving && saving.message}
-      </p>
+      </DownloadBar>
 
       {toFill > 0 && (
         <p className="clean-warning">

@@ -38,8 +38,15 @@ function documentXml(whole: CvDraft): string {
   const contact = draft.contact.filter(Boolean).join("  |  ");
   if (contact) body.push(paragraph("Contact", run(contact)));
   for (const section of draft.sections) {
-    body.push(paragraph("Heading1", run(section.heading)));
-    section.lines.forEach(line);
+    if (section.heading) {
+      body.push(paragraph("Heading1", run(section.heading)));
+      section.lines.forEach(line);
+    } else {
+      // A letter: paragraphs with space between them, and nothing above them.
+      section.lines.forEach((l, i) =>
+        i === 0 && !l.bullet ? body.push(paragraph("BodyText", run(l.text))) : line(l),
+      );
+    }
     for (const role of section.roles) {
       const dates = role.dates ? `<w:r><w:tab/></w:r>${run(role.dates)}` : "";
       body.push(paragraph("Heading2", run(role.heading) + dates));
@@ -63,6 +70,7 @@ const STYLES = `${HEAD}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rF
   style("Title", "Title", '<w:spacing w:after="20"/>', `<w:b/>${size(20)}`),
   style("Subtitle", "Subtitle", '<w:spacing w:after="20"/>', size(12)),
   style("Contact", "Contact", '<w:spacing w:after="80"/>', size(10)),
+  style("BodyText", "Body Text", '<w:spacing w:before="160" w:after="60"/>', ""),
   style(
     "Heading1",
     "heading 1",

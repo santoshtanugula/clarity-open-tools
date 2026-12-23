@@ -188,6 +188,8 @@ interface CVResultsProps {
   robot?: ReactNode;
   /** The clean CV to edit and download. */
   clean?: ReactNode;
+  /** The cover letter for the job. */
+  letter?: ReactNode;
   /** Scores over time, and the picture to share. */
   progress?: ReactNode;
   /** True when these are the results of the built-in made-up CV. */
@@ -205,6 +207,7 @@ export function CVResults({
   robot,
   clean,
   tailor,
+  letter,
   progress,
   madeUp = false,
   headingRef,
@@ -250,6 +253,7 @@ export function CVResults({
             robot ? ["robot-view", "Robot view"] : null,
             tailor ? ["tailor", "Tailor"] : null,
             clean ? ["clean-cv", "Clean CV"] : null,
+            letter ? ["cover-letter", "Letter"] : null,
             progress ? ["cv-progress", "Progress"] : null,
           ]}
         />
@@ -315,6 +319,7 @@ export function CVResults({
       {!sample && robot}
       {!sample && tailor}
       {!sample && clean}
+      {!sample && letter}
       {!sample && progress}
       {!sample && <StarPrompt />}
     </section>

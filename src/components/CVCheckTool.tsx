@@ -15,6 +15,8 @@ import { analyseFit, fitOutcome, type FitAnalysis, type Override } from "@/lib/c
 import { DEMO_CV, DEMO_JOB, isMadeUp } from "@/lib/cv/demo";
 import { buildDraft, draftToText, editLine, scoredLines, type CvDraft } from "@/lib/cv/draft";
 import { undoAll, type Tailored } from "@/lib/cv/tailor";
+import type { LetterChoices } from "@/lib/cv/letter";
+import { CoverLetter } from "./CoverLetter";
 import { TailorCv } from "./TailorCv";
 import { matchKeywords } from "@/lib/cv/keywords";
 import { CvReadError, readCvFile } from "@/lib/cv/read-file";
@@ -73,6 +75,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
   const [overrides, setOverrides] = useState<Record<string, Override>>(before.overrides);
   const [tailored, setTailored] = useState<Tailored | null>(before.tailored);
   const [base, setBase] = useState(before.base);
+  const [letter, setLetter] = useState<LetterChoices>(before.letter);
   const [fitShown, setFitShown] = useState(0);
   const fitHeading = useRef<HTMLHeadingElement>(null);
   /** Goes up each time fresh results are ready, to bring them into view. */
@@ -94,8 +97,9 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       draft,
       tailored,
       base,
+      letter,
     });
-  }, [cvText, file, jobText, review, fit, overrides, layout, draft, tailored, base]);
+  }, [cvText, file, jobText, review, fit, overrides, layout, draft, tailored, base, letter]);
 
   const keywords = useMemo(
     () => (fit && review ? matchKeywords(fit.job, fit.analysis, review.text) : null),
@@ -129,6 +133,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
     setDraft(fresh);
     setTailored(null);
     setBase({ draft: fresh, tailored: null });
+    setLetter({});
   };
 
   /** Checks the text and shows the results. Returns the review, or null if it could not. */
@@ -285,6 +290,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       }
       const analysis = analyseFit(jobText, checked.parsed, checked.text);
       const lines = analysis.requirements.length;
+      if (fit?.job !== jobText) setLetter({});
       setFit({ job: jobText, analysis });
       setOverrides({});
       setFitError("");
@@ -379,6 +385,11 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
               onCheck={handleCheckDraft}
             />
           )
+        }
+        letter={
+          draft && fit && fit.analysis.requirements.length > 0 ? (
+            <CoverLetter draft={draft} job={fit.job} choices={letter} onChoices={setLetter} />
+          ) : undefined
         }
         progress={
           review?.overall.kind === "scored" && !isMadeUp(review.text) && shareFacts ? (

@@ -11,6 +11,7 @@ import { useSyncExternalStore } from "react";
 import type { CvDraft } from "@/lib/cv/draft";
 import type { FitAnalysis, Override } from "@/lib/cv/fit";
 import type { CvReview } from "@/lib/cv/review";
+import type { LetterChoices } from "@/lib/cv/letter";
 import type { Tailored } from "@/lib/cv/tailor";
 import type { FileLayout } from "@/lib/cv/robot";
 
@@ -30,6 +31,8 @@ export interface CareerSession {
   tailored: Tailored | null;
   /** The clean CV as it was when it was last checked, for "Undo all edits". */
   base: { draft: CvDraft; tailored: Tailored | null } | null;
+  /** What the person chose and typed for the cover letter. */
+  letter: LetterChoices;
   /** True once an interview built from this CV has been finished. */
   practised: boolean;
 }
@@ -45,6 +48,7 @@ const EMPTY: CareerSession = {
   overrides: {},
   tailored: null,
   base: null,
+  letter: {},
   practised: false,
 };
 

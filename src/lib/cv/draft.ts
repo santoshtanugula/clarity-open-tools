@@ -15,6 +15,7 @@ import {
   joinWrapped,
   LINKEDIN,
   looksLikeTitle,
+  monthIndex,
   phoneIn,
   stripBullet,
   usualWrapWidth,
@@ -402,6 +403,31 @@ export const addSummary = (draft: CvDraft): CvDraft =>
         ],
       };
 
+const NOT_A_JOB = /\b(?:career break|sabbatical|maternity|parental leave|gap)\b/i;
+export const isJob = (role: { heading: string }) =>
+  Boolean(role.heading.trim()) && !NOT_A_JOB.test(role.heading);
+
+/**
+ * The job that ended last, by its dates, wherever it stands in the CV. Null when there are
+ * several and the dates of one cannot be read, because then nobody can say which it is.
+ */
+export function latestRole(draft: CvDraft, now: Date): DraftRole | null {
+  const roles = (draft.sections.find((s) => s.kind === "experience")?.roles ?? []).filter(isJob);
+  if (roles.length < 2) return roles[0] ?? null;
+  const dated = roles.map((role) => {
+    const range = findDateRange(role.dates);
+    return {
+      role,
+      start: monthIndex(range?.start, now, "start"),
+      end: monthIndex(range?.end, now, "end"),
+    };
+  });
+  if (dated.some((d) => d.start === null || d.end === null)) return null;
+  // A stable sort: of two alike, the one the person put first.
+  dated.sort((a, b) => (b.end ?? 0) - (a.end ?? 0) || (b.start ?? 0) - (a.start ?? 0));
+  return dated[0]?.role ?? null;
+}
+
 /** The draft as it is printed: no empty lines, and no heading with nothing under it. */
 export function printable(draft: CvDraft): CvDraft {
   const tidy = mapLines(draft, (lines) =>
@@ -462,7 +488,7 @@ export function draftChanges(cv: ParsedCv, original: string, draft: CvDraft): st
 }
 
 /** "Kavya Raman" gives "Kavya-Raman-CV". */
-export const fileNameFor = (draft: CvDraft) => {
+export const fileNameFor = (draft: CvDraft, what = "CV") => {
   const name = draft.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
-  return name ? `${name}-CV` : "My-CV";
+  return name ? `${name}-${what}` : `My-${what}`;
 };
