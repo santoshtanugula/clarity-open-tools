@@ -12,10 +12,12 @@ import { JobKeywords } from "./JobKeywords";
 import { PractiseBand } from "./PractiseBand";
 import type { FitExplainInput } from "@/lib/ai/types";
 import { analyseFit, fitOutcome, type FitAnalysis, type Override } from "@/lib/cv/fit";
-import { DEMO_CV, DEMO_JOB, isMadeUp } from "@/lib/cv/demo";
+import { DEMO_CV, DEMO_JOB, DEMO_OTHER_JOBS, isMadeUp } from "@/lib/cv/demo";
 import { buildDraft, draftToText, editLine, scoredLines, type CvDraft } from "@/lib/cv/draft";
 import { undoAll, type Tailored } from "@/lib/cv/tailor";
 import type { LetterChoices } from "@/lib/cv/letter";
+import { withJob, type Corrections } from "@/lib/cv/compare-jobs";
+import { CompareJobs } from "./CompareJobs";
 import { CoverLetter } from "./CoverLetter";
 import { TailorCv } from "./TailorCv";
 import { matchKeywords } from "@/lib/cv/keywords";
@@ -28,6 +30,8 @@ import { cvFacts } from "@/lib/share-card";
 import { sessionStore } from "@/lib/session";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+const NO_CORRECTIONS: Record<string, Override> = {};
 
 /** What the AI is given to explain the fit: the texts and the fixed-rule results. */
 function fitExplainInput(
@@ -72,10 +76,13 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
   const [status, setStatus] = useState("");
   /** The job description that was checked, and how it compared with the CV. */
   const [fit, setFit] = useState<{ job: string; analysis: FitAnalysis } | null>(before.fit);
-  const [overrides, setOverrides] = useState<Record<string, Override>>(before.overrides);
+  /** For each job, the lines the person has corrected. */
+  const [corrections, setCorrections] = useState<Corrections>(before.corrections);
+  const overrides = (fit && corrections[fit.job]) ?? NO_CORRECTIONS;
   const [tailored, setTailored] = useState<Tailored | null>(before.tailored);
   const [base, setBase] = useState(before.base);
   const [letter, setLetter] = useState<LetterChoices>(before.letter);
+  const [jobs, setJobs] = useState(before.jobs);
   const [fitShown, setFitShown] = useState(0);
   const fitHeading = useRef<HTMLHeadingElement>(null);
   /** Goes up each time fresh results are ready, to bring them into view. */
@@ -93,13 +100,29 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       review,
       fit,
       overrides,
+      corrections,
       layout,
       draft,
       tailored,
       base,
       letter,
+      jobs,
     });
-  }, [cvText, file, jobText, review, fit, overrides, layout, draft, tailored, base, letter]);
+  }, [
+    cvText,
+    file,
+    jobText,
+    review,
+    fit,
+    overrides,
+    corrections,
+    layout,
+    draft,
+    tailored,
+    base,
+    letter,
+    jobs,
+  ]);
 
   const keywords = useMemo(
     () => (fit && review ? matchKeywords(fit.job, fit.analysis, review.text) : null),
@@ -236,7 +259,9 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
     setLayout(null);
     startDraft(checked);
     setFit({ job: DEMO_JOB, analysis });
-    setOverrides({});
+    setJobs([DEMO_JOB, ...DEMO_OTHER_JOBS]);
+    setLetter({});
+    setCorrections({});
     setCvError("");
     setFitError("");
     setStatus("These results are for a made-up CV and a made-up job. Replace them with your own.");
@@ -261,12 +286,12 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       setDraft((current) => current && editLine(current, line.id, version));
   };
 
-  const handleFit = () => {
+  const handleFit = (job = jobText) => {
     if (!review && !cvText.trim()) {
       setFitError("Check your CV first: upload it or paste the text in step 1.");
       return;
     }
-    if (!jobText.trim()) {
+    if (!job.trim()) {
       setFitError("Paste a job description first.");
       return;
     }
@@ -275,7 +300,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
     if (!checked) return;
     try {
       // A CV tailored to one job goes back to how it was before the next one.
-      if (draft && tailored && tailored.job !== jobText) {
+      if (draft && tailored && tailored.job !== job) {
         const plain = undoAll(draft, tailored);
         setDraft(plain);
         setTailored(null);
@@ -288,11 +313,13 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
           setBase({ draft: plain, tailored: null });
         }
       }
-      const analysis = analyseFit(jobText, checked.parsed, checked.text);
+      const analysis = analyseFit(job, checked.parsed, checked.text);
       const lines = analysis.requirements.length;
-      if (fit?.job !== jobText) setLetter({});
-      setFit({ job: jobText, analysis });
-      setOverrides({});
+      if (fit?.job !== job) setLetter({});
+      setFit({ job, analysis });
+      setJobs((current) => withJob(current, job));
+      // Checking the same job afresh starts afresh. Coming back to another keeps what was said.
+      if (fit?.job === job) setCorrections((current) => ({ ...current, [job]: {} }));
       setFitError("");
       setStatus(
         lines
@@ -308,11 +335,12 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
   };
 
   const handleOverride = (id: string, value: Override | null) => {
-    setOverrides((current) => {
-      const next = { ...current };
+    if (!fit) return;
+    setCorrections((current) => {
+      const next = { ...current[fit.job] };
       if (value === null) delete next[id];
       else next[id] = value;
-      return next;
+      return { ...current, [fit.job]: next };
     });
   };
 
@@ -326,7 +354,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
         onCheck={handleCheck}
         jobText={jobText}
         onJobText={setJobText}
-        onFit={handleFit}
+        onFit={() => handleFit()}
         cvError={cvError}
         fitError={fitError}
         status={status}
@@ -339,6 +367,21 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
         keywords={
           keywords && keywords.keywords.length > 0 ? (
             <JobKeywords key={`${fitShown}-${resultsShown}`} match={keywords} />
+          ) : undefined
+        }
+        jobs={
+          review && fit && jobs.length > 0 ? (
+            <CompareJobs
+              cvText={review.text}
+              jobs={jobs}
+              current={fit.job}
+              corrections={corrections}
+              onJobs={setJobs}
+              onOpen={(job) => {
+                setJobText(job);
+                handleFit(job);
+              }}
+            />
           ) : undefined
         }
         practise={

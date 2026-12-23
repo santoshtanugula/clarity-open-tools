@@ -8,6 +8,7 @@
  */
 import { useSyncExternalStore } from "react";
 
+import type { Corrections } from "@/lib/cv/compare-jobs";
 import type { CvDraft } from "@/lib/cv/draft";
 import type { FitAnalysis, Override } from "@/lib/cv/fit";
 import type { CvReview } from "@/lib/cv/review";
@@ -26,13 +27,18 @@ export interface CareerSession {
   /** The clean CV, with the person's edits. */
   draft: CvDraft | null;
   fit: { job: string; analysis: FitAnalysis } | null;
+  /** The corrections for the job on the page. */
   overrides: Record<string, Override>;
+  /** The corrections for every job. */
+  corrections: Corrections;
   /** The changes made for this job, each of which can be undone. */
   tailored: Tailored | null;
   /** The clean CV as it was when it was last checked, for "Undo all edits". */
   base: { draft: CvDraft; tailored: Tailored | null } | null;
   /** What the person chose and typed for the cover letter. */
   letter: LetterChoices;
+  /** Every job compared on this visit. */
+  jobs: string[];
   /** True once an interview built from this CV has been finished. */
   practised: boolean;
 }
@@ -46,9 +52,11 @@ const EMPTY: CareerSession = {
   draft: null,
   fit: null,
   overrides: {},
+  corrections: {},
   tailored: null,
   base: null,
   letter: {},
+  jobs: [],
   practised: false,
 };
 

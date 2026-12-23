@@ -188,6 +188,8 @@ interface CVResultsProps {
   robot?: ReactNode;
   /** The clean CV to edit and download. */
   clean?: ReactNode;
+  /** Every job compared so far, in order. */
+  jobs?: ReactNode;
   /** The cover letter for the job. */
   letter?: ReactNode;
   /** Scores over time, and the picture to share. */
@@ -208,6 +210,7 @@ export function CVResults({
   clean,
   tailor,
   letter,
+  jobs,
   progress,
   madeUp = false,
   headingRef,
@@ -249,6 +252,7 @@ export function CVResults({
           items={[
             ["cv-score", "Score"],
             keywords || fit ? ["job-match", "Job match"] : null,
+            jobs ? ["which-job", "Which job"] : null,
             ["cv-lines", "Lines"],
             robot ? ["robot-view", "Robot view"] : null,
             tailor ? ["tailor", "Tailor"] : null,
@@ -265,6 +269,7 @@ export function CVResults({
           {fit}
         </div>
       )}
+      {!sample && jobs}
       {!sample && practise}
       <div className="panel" id="cv-lines">
         <h3>Line-by-line review</h3>
