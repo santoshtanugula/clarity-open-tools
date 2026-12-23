@@ -113,4 +113,35 @@ export const VOICE_CLIPS: Readonly<Record<string, string>> = {
   "cxo-short-long-term":
     "How do you balance this quarter's numbers with what the business needs in the long run?",
   "cxo-legacy": "What do you want your team to say about you after three years here?",
+  "cv-result-how":
+    "This line on your CV caught my eye. How did you get that result, and what was your own part in it?",
+  "cv-result-hardest":
+    "Take me through this line on your CV. What was the hardest part, and what would you do differently today?",
+  "cv-result-business":
+    "Look at this line on your CV. What did it mean for the business, in revenue, cost or customers?",
+  "cv-line-change":
+    "Your CV has this line, but it does not say what came of it. What changed because of your work, and how do you know?",
+  "cv-line-example":
+    "I want to understand this line on your CV better. Walk me through one real example, from start to finish.",
+  "cv-duty-line":
+    "This line on your CV sounds like a duty. What did you personally do, and what came out of it?",
+  "cv-team-lead":
+    "This line on your CV mentions people you led. Tell me about someone in that team who was struggling, and what you did.",
+  "cv-current-role":
+    "Tell me about this role on your CV. What do you own today, and why would you leave it?",
+  "cv-role-move":
+    "Your CV shows this move from one role to the next. What made you take it, and what did you gain?",
+  "cv-role-break": "Your CV shows a break between these two roles. What did you do in that time?",
+  "job-gap-closest":
+    "This job asks for something I could not find on your CV. What is the closest experience you have?",
+  "job-gap-learn":
+    "This is a must-have for the job, and your CV does not show it. How would you get up to speed in your first 90 days?",
+  "job-years":
+    "This job asks for more years of experience than your CV shows. Why should we still talk to you?",
+  "job-proof-time": "This is a must-have for the job. Tell me about a time you did exactly this.",
+  "job-proof-best": "The job needs this from day one. What is your best proof that you can do it?",
+  "job-duty-approach":
+    "This would be part of your job here. How would you go about it in your first three months?",
+  "job-duty-wrong":
+    "This would be part of your job here. What usually goes wrong with it, and how would you stop that?",
 };

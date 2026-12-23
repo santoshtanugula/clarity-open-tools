@@ -1,5 +1,5 @@
 import { StarPrompt } from "./StarPrompt";
-import { useState, type ReactNode, type Ref } from "react";
+import { useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { Check, Circle } from "lucide-react";
 import { SampleNotice } from "./PageHeading";
 import { CVFit } from "./CVFit";
@@ -15,7 +15,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 function Summary({ overall }: { overall: Overall }) {
   if (overall.kind === "too-few") {
     return (
-      <div className="summary-card">
+      <div className="summary-card" id="cv-score">
         <div>
           <p className="eyebrow">NOT ENOUGH TO SCORE</p>
           <h3>{overall.headline}</h3>
@@ -25,8 +25,8 @@ function Summary({ overall }: { overall: Overall }) {
     );
   }
   return (
-    <div className="summary-card">
-      <div className="score-ring">
+    <div className="summary-card" id="cv-score">
+      <div className="score-ring" style={{ "--score": overall.score } as CSSProperties}>
         <strong data-testid="overall-score">{overall.score}</strong>
         <span>/ 100</span>
       </div>
@@ -120,6 +120,26 @@ function FixItem({ item }: { item: CheckItem }) {
   );
 }
 
+/** Jumps to each part of a long page of results. */
+function ResultsNav({ items }: { items: ([string, string] | null)[] }) {
+  return (
+    <nav className="results-nav" aria-label="Your results">
+      {items.map(
+        (item) =>
+          item && (
+            <button
+              type="button"
+              key={item[0]}
+              onClick={() => document.getElementById(item[0])?.scrollIntoView?.({ block: "start" })}
+            >
+              {item[1]}
+            </button>
+          ),
+      )}
+    </nav>
+  );
+}
+
 function FitPrompt() {
   return (
     <section className="panel fit-panel" aria-label="Job fit">
@@ -158,12 +178,35 @@ interface CVResultsProps {
   review: CvReview | null;
   /** The job-fit card for the person's own results. */
   fit?: ReactNode;
+  /** The job post with its keywords coloured, once a job has been compared. */
+  keywords?: ReactNode;
+  /** The step on to Mock Interview. */
+  practise?: ReactNode;
+  /** What hiring software reads from the CV. */
+  robot?: ReactNode;
+  /** The clean CV to edit and download. */
+  clean?: ReactNode;
+  /** Scores over time, and the picture to share. */
+  progress?: ReactNode;
+  /** True when these are the results of the built-in made-up CV. */
+  madeUp?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
   /** Extra controls under each of the person's own lines. Never shown on the example. */
   lineAction?: ((line: ScoredLine) => ReactNode) | undefined;
 }
 
-export function CVResults({ review, fit, headingRef, lineAction }: CVResultsProps) {
+export function CVResults({
+  review,
+  fit,
+  keywords,
+  practise,
+  robot,
+  clean,
+  progress,
+  madeUp = false,
+  headingRef,
+  lineAction,
+}: CVResultsProps) {
   const [showAll, setShowAll] = useState(false);
   const sample = review === null;
   const shown = review ?? SAMPLE_REVIEW;
@@ -181,6 +224,7 @@ export function CVResults({ review, fit, headingRef, lineAction }: CVResultsProp
           Your CV, a little clearer
         </h2>
         {sample && <span className="sample-badge">EXAMPLE RESULTS</span>}
+        {madeUp && <span className="sample-badge">MADE-UP CV</span>}
       </div>
       {sample ? (
         <SampleNotice>
@@ -194,8 +238,27 @@ export function CVResults({ review, fit, headingRef, lineAction }: CVResultsProp
           ))}
         </div>
       )}
+      {!sample && (
+        <ResultsNav
+          items={[
+            ["cv-score", "Score"],
+            keywords || fit ? ["job-match", "Job match"] : null,
+            ["cv-lines", "Lines"],
+            robot ? ["robot-view", "Robot view"] : null,
+            clean ? ["clean-cv", "Clean CV"] : null,
+            progress ? ["cv-progress", "Progress"] : null,
+          ]}
+        />
+      )}
       <Summary overall={shown.overall} />
-      <div className="panel">
+      {!sample && (keywords || fit) && (
+        <div className="job-match" id="job-match">
+          {keywords}
+          {fit}
+        </div>
+      )}
+      {!sample && practise}
+      <div className="panel" id="cv-lines">
         <h3>Line-by-line review</h3>
         <p className="muted">
           {sample
@@ -227,7 +290,7 @@ export function CVResults({ review, fit, headingRef, lineAction }: CVResultsProp
           </button>
         )}
       </div>
-      <div className="results-grid">
+      <div className={fit ? "results-single" : "results-grid"}>
         <section className="panel fix-panel" aria-labelledby="fix-first-title">
           <p className="eyebrow">SMALL CHANGES, BIGGER CLARITY</p>
           <h3 id="fix-first-title">Fix first</h3>
@@ -243,8 +306,11 @@ export function CVResults({ review, fit, headingRef, lineAction }: CVResultsProp
             </ul>
           )}
         </section>
-        {sample ? <CVFit analysis={SAMPLE_FIT} overrides={{}} sample /> : (fit ?? <FitPrompt />)}
+        {sample ? <CVFit analysis={SAMPLE_FIT} overrides={{}} sample /> : !fit && <FitPrompt />}
       </div>
+      {!sample && robot}
+      {!sample && clean}
+      {!sample && progress}
       {!sample && <StarPrompt />}
     </section>
   );

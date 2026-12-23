@@ -3,11 +3,16 @@ import { useMemo, useState } from "react";
 import { ArrowRight, Check, Copy, Info, MessageSquare, RotateCcw } from "lucide-react";
 
 import { useAnswerReviews, type ReviewState } from "./ai/useAnswerReviews";
+import { QuestionQuoteBlock } from "./QuestionQuoteBlock";
 import { AiReviewBlock, AiReviewOffer } from "./InterviewAiReview";
+import { ProgressPanel } from "./ProgressPanel";
+import { ShareCard } from "./ShareCard";
 import { SampleNotice } from "./PageHeading";
 import type { FeedbackLine, OverallSummary } from "@/lib/interview/delivery";
 import { answersAsText, buildReport, formatDuration } from "@/lib/interview/report";
 import type { ReportItem } from "@/lib/interview/report";
+import { interviewEntries, useProgress } from "@/lib/progress";
+import { interviewFacts } from "@/lib/share-card";
 import type { RoundId } from "@/lib/interview/questions";
 import type { RecordedAnswer } from "@/lib/interview/useInterview";
 
@@ -162,6 +167,7 @@ function RealResults({
   onPractiseAgain: () => void;
 }) {
   const report = useMemo(() => buildReport(answers), [answers]);
+  const shareFacts = interviewFacts(interviewEntries(useProgress()));
   const reviews = useAnswerReviews(answers, setup, aiEnabled);
   const [copyState, setCopyState] = useState<{
     for: RecordedAnswer[];
@@ -201,7 +207,7 @@ function RealResults({
           onDecline={reviews.decline}
         />
       )}
-      <div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-2">
+      <div className="answer-grid">
         {report.items.map((item, i) => (
           <AnswerCard
             item={item}
@@ -236,6 +242,12 @@ function RealResults({
             value={answersAsText(report)}
             onFocus={(event) => event.target.select()}
           />
+        </div>
+      )}
+      {report.summary.answered > 0 && shareFacts && (
+        <div className="results-pair">
+          <ProgressPanel kind="interview" />
+          <ShareCard facts={shareFacts} />
         </div>
       )}
     </>
@@ -349,11 +361,12 @@ function AnswerCard({
   /** The AI review of this answer, when AI is on and the person agreed to it. */
   review?: ReviewState | undefined;
 }) {
-  const { answer, analysis } = item;
+  const { answer, analysis, againstCv } = item;
   const answered = analysis.words > 0;
   return (
     <article className="panel answer-card">
       <span className="eyebrow">ANSWER {number}</span>
+      {answer.question.quote && <QuestionQuoteBlock quote={answer.question.quote} />}
       <h3>{answer.question.text}</h3>
       {answered && (
         <div className="answer-metrics">
@@ -402,6 +415,13 @@ function AnswerCard({
         </div>
       )}
       <ul className="feedback-list">
+        {againstCv && (
+          <li className="against-cv">
+            <ToneIcon tone={againstCv.tone} />
+            <span className="sr-only">{TONE_LABEL[againstCv.tone]}</span>
+            {againstCv.text}
+          </li>
+        )}
         {analysis.feedback.map((line) => (
           <li key={line.rule}>
             <ToneIcon tone={line.tone} />

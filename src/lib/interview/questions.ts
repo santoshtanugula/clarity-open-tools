@@ -25,6 +25,12 @@ export const ROUNDS: readonly { id: RoundId; label: string }[] = [
  */
 export type AnswerStyle = "story" | "explain" | "brief";
 
+/** A line from the person's own CV, or from the job post, that a question is about. */
+export interface QuestionQuote {
+  from: "cv" | "job";
+  text: string;
+}
+
 export interface Question {
   id: string;
   round: RoundId;
@@ -35,6 +41,8 @@ export interface Question {
   style: AnswerStyle;
   /** True for the "tell me about yourself" style question that opens the round. */
   opener?: true;
+  /** Shown above the question. Only on questions built from the person's CV and job. */
+  quote?: QuestionQuote | undefined;
 }
 
 export const QUESTIONS: readonly Question[] = [
@@ -662,6 +670,18 @@ export const CLOSING_QUESTION: Question = {
   lookFor:
     "Two or three specific questions about the work, the team or what success looks like in the first year.",
 };
+
+export const quoteLabel = (quote: QuestionQuote) =>
+  quote.from === "cv" ? "From your CV" : "From the job post";
+
+/** The question with its quote in front, for places that show or send it as plain text. */
+export function fullQuestion(question: {
+  text: string;
+  quote?: QuestionQuote | undefined;
+}): string {
+  const { quote, text } = question;
+  return quote ? `${quoteLabel(quote)}: “${quote.text}” ${text}` : text;
+}
 
 /**
  * Puts the role the person typed into a question.

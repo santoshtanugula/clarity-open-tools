@@ -1,13 +1,27 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAiEnabled } from "./ai/context";
 import { CVAiFit, CVAiLine } from "./CVAi";
 import { CVFit } from "./CVFit";
 import { CVInput, type FileState } from "./CVInput";
 import { CVResults } from "./CVResults";
+import { CleanCv } from "./CleanCv";
+import { ProgressPanel } from "./ProgressPanel";
+import { ShareCard } from "./ShareCard";
+import { RobotView } from "./RobotView";
+import { JobKeywords } from "./JobKeywords";
+import { PractiseBand } from "./PractiseBand";
 import type { FitExplainInput } from "@/lib/ai/types";
 import { analyseFit, fitOutcome, type FitAnalysis, type Override } from "@/lib/cv/fit";
+import { DEMO_CV, DEMO_JOB, isMadeUp } from "@/lib/cv/demo";
+import { buildDraft, draftToText, editLine, scoredLines, type CvDraft } from "@/lib/cv/draft";
+import { matchKeywords } from "@/lib/cv/keywords";
 import { CvReadError, readCvFile } from "@/lib/cv/read-file";
 import { reviewCv, type CvReview } from "@/lib/cv/review";
+import type { FileLayout } from "@/lib/cv/robot";
+import { previewQuestions } from "@/lib/interview/tailored";
+import { cvEntries, progressStore, useProgress } from "@/lib/progress";
+import { cvFacts } from "@/lib/share-card";
+import { sessionStore } from "@/lib/session";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -34,21 +48,27 @@ function fitExplainInput(
  * The CV Check tool: the input panels and the results under them.
  *
  * The CV is read and checked here, in the browser. Its text lives only in
- * this component's memory: it is not saved anywhere, and it is gone when the
- * page is closed or reloaded. It is sent nowhere, unless AI is switched on for
+ * the page's memory (see lib/session.ts), so that Mock Interview can ask about
+ * it: it is not saved anywhere, and it is gone when the page is closed or reloaded. It is sent nowhere, unless AI is switched on for
  * the site and the person asks for an AI suggestion and agrees to send it.
  */
-export function CVCheckTool() {
-  const [cvText, setCvText] = useState("");
-  const [file, setFile] = useState<FileState>({ status: "idle" });
-  const [jobText, setJobText] = useState("");
-  const [review, setReview] = useState<CvReview | null>(null);
+export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
+  // What was here before the person went to Mock Interview and came back.
+  const [before] = useState(sessionStore.get);
+  const [cvText, setCvText] = useState(before.cvText);
+  const [file, setFile] = useState<FileState>(
+    before.file ? { status: "read", ...before.file } : { status: "idle" },
+  );
+  const [jobText, setJobText] = useState(before.jobText);
+  const [review, setReview] = useState<CvReview | null>(before.review);
+  const [layout, setLayout] = useState<FileLayout | null>(before.layout);
+  const [draft, setDraft] = useState<CvDraft | null>(before.draft);
   const [cvError, setCvError] = useState("");
   const [fitError, setFitError] = useState("");
   const [status, setStatus] = useState("");
   /** The job description that was checked, and how it compared with the CV. */
-  const [fit, setFit] = useState<{ job: string; analysis: FitAnalysis } | null>(null);
-  const [overrides, setOverrides] = useState<Record<string, Override>>({});
+  const [fit, setFit] = useState<{ job: string; analysis: FitAnalysis } | null>(before.fit);
+  const [overrides, setOverrides] = useState<Record<string, Override>>(before.overrides);
   const [fitShown, setFitShown] = useState(0);
   const fitHeading = useRef<HTMLHeadingElement>(null);
   /** Goes up each time fresh results are ready, to bring them into view. */
@@ -56,6 +76,32 @@ export function CVCheckTool() {
   const latestRead = useRef(0);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const aiEnabled = useAiEnabled();
+  const shareFacts = cvFacts(cvEntries(useProgress()));
+
+  useEffect(() => {
+    sessionStore.set({
+      cvText,
+      file: file.status === "read" ? { name: file.name, pages: file.pages } : null,
+      jobText,
+      review,
+      fit,
+      overrides,
+      layout,
+      draft,
+    });
+  }, [cvText, file, jobText, review, fit, overrides, layout, draft]);
+
+  const keywords = useMemo(
+    () => (fit && review ? matchKeywords(fit.job, fit.analysis, review.text) : null),
+    [fit, review],
+  );
+  const questions = useMemo(
+    () =>
+      review && onPractise
+        ? previewQuestions({ review, fit: fit?.analysis ?? null, overrides })
+        : [],
+    [review, fit, overrides, onPractise],
+  );
 
   useEffect(() => {
     if (resultsShown === 0) return;
@@ -68,7 +114,7 @@ export function CVCheckTool() {
     if (fitShown === 0) return;
     const heading = fitHeading.current;
     heading?.focus({ preventScroll: true });
-    heading?.closest("section")?.scrollIntoView?.({ block: "start" });
+    heading?.closest(".job-match")?.scrollIntoView?.({ block: "start" });
   }, [fitShown]);
 
   /** Checks the text and shows the results. Returns the review, or null if it could not. */
@@ -81,6 +127,15 @@ export function CVCheckTool() {
         ? ` from ${count(next.parsed.roles.length, "role", "roles")}`
         : "";
       setReview(next);
+      if (next.overall.kind === "scored" && !isMadeUp(text))
+        progressStore.add({
+          kind: "cv",
+          at: Date.now(),
+          score: next.overall.score,
+          lines: next.lines.length,
+        });
+      // Checking the same text again keeps the edits already made to the clean CV.
+      if (text !== review?.text || !draft) setDraft(buildDraft(next.parsed));
       setCvError("");
       setFitError("");
       setStatus(
@@ -108,6 +163,7 @@ export function CVCheckTool() {
       if (read !== latestRead.current) return; // a newer file was chosen meanwhile
       setCvText(result.text);
       setFile({ status: "read", name: chosen.name, pages: result.pages });
+      setLayout(result.layout ?? null);
       const pages = result.pages === null ? "" : `${count(result.pages, "page", "pages")} from `;
       runCheck(result.text, result.pages, `Read ${pages}${chosen.name}. `);
     } catch (error) {
@@ -128,6 +184,7 @@ export function CVCheckTool() {
       setCvError("Upload your CV or paste the text first.");
       return;
     }
+    if (file.status !== "read" || cvText !== review?.text) setLayout(null);
     // The page count belongs to the uploaded file, so it is only used while that file is loaded.
     runCheck(cvText, file.status === "read" ? file.pages : null);
   };
@@ -135,6 +192,43 @@ export function CVCheckTool() {
   const handleCvText = (text: string) => {
     setCvText(text);
     if (!text.trim() && file.status !== "reading") setFile({ status: "idle" });
+  };
+
+  /** Fills in the made-up CV and job and runs both checks, for a quick look at the tool. */
+  const handleDemo = () => {
+    latestRead.current += 1; // a file still being read must not replace the example
+    const checked = reviewCv(DEMO_CV, null);
+    const analysis = analyseFit(DEMO_JOB, checked.parsed, checked.text);
+    setCvText(DEMO_CV);
+    setJobText(DEMO_JOB);
+    setFile({ status: "idle" });
+    setReview(checked);
+    setLayout(null);
+    setDraft(buildDraft(checked.parsed));
+    setFit({ job: DEMO_JOB, analysis });
+    setOverrides({});
+    setCvError("");
+    setFitError("");
+    setStatus("These results are for a made-up CV and a made-up job. Replace them with your own.");
+    setResultsShown((n) => n + 1);
+  };
+
+  /** Runs the whole check on the clean CV as it stands now. */
+  const handleCheckDraft = () => {
+    if (!draft) return;
+    const text = draftToText(draft);
+    setCvText(text);
+    setFile({ status: "idle" });
+    setLayout(null);
+    runCheck(text, null);
+  };
+
+  /** Puts an AI version of a line into the clean CV, in place of the line it was made from. */
+  const putInDraft = (original: string) => {
+    const line = review && scoredLines(buildDraft(review.parsed)).find((l) => l.text === original);
+    if (!line) return undefined;
+    return (version: string) =>
+      setDraft((current) => current && editLine(current, line.id, version));
   };
 
   const handleFit = () => {
@@ -191,10 +285,56 @@ export function CVCheckTool() {
         cvError={cvError}
         fitError={fitError}
         status={status}
+        onDemo={handleDemo}
       />
       <CVResults
         review={review}
         headingRef={resultsHeading}
+        madeUp={review !== null && isMadeUp(review.text)}
+        keywords={
+          keywords && keywords.keywords.length > 0 ? (
+            <JobKeywords key={`${fitShown}-${resultsShown}`} match={keywords} />
+          ) : undefined
+        }
+        practise={
+          onPractise && (
+            <PractiseBand
+              questions={questions}
+              withJob={Boolean(fit?.analysis.requirements.length)}
+              onPractise={onPractise}
+            />
+          )
+        }
+        robot={
+          review && (
+            <RobotView
+              key={resultsShown}
+              text={review.text}
+              parsed={review.parsed}
+              layout={layout}
+            />
+          )
+        }
+        clean={
+          review &&
+          draft && (
+            <CleanCv
+              review={review}
+              draft={draft}
+              onDraft={setDraft}
+              onReset={() => setDraft(buildDraft(review.parsed))}
+              onCheck={handleCheckDraft}
+            />
+          )
+        }
+        progress={
+          review?.overall.kind === "scored" && !isMadeUp(review.text) && shareFacts ? (
+            <div className="results-pair" id="cv-progress">
+              <ProgressPanel kind="cv" />
+              <ShareCard facts={shareFacts} />
+            </div>
+          ) : undefined
+        }
         lineAction={
           aiEnabled && review
             ? (line) => (
@@ -202,6 +342,7 @@ export function CVCheckTool() {
                   key={line.text}
                   text={line.text}
                   role={review.parsed.roles.find((r) => r.bullets.includes(line.text))?.heading}
+                  onUse={putInDraft(line.text)}
                 />
               )
             : undefined

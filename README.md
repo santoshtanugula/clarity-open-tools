@@ -31,17 +31,28 @@ Check your CV line by line. Practise interviews out loud. No sign-up, and your C
 
 Made by [Clarity Lane](https://claritylane.me).
 
-| Tool               | What it does                                                                                                             | Status                                   |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| **CV Check**       | Scores every line of your CV, lists what to fix first, and checks your fit against a job description.                    | Working                                  |
-| **Mock Interview** | Asks interview questions out loud, listens to your answer, and shows how you came across: length, pace and filler words. | Working; voice tested only in simulation |
+| Tool               | What it does                                                                                                                                                                                    | Status                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| **CV Check**       | Scores every line of your CV, then colours a job post's keywords: green in your CV, amber close, red missing. Shows what hiring software reads, then gives you a clean CV to edit and download. | Working                                  |
+| **Mock Interview** | Asks out loud about your own CV lines and the job's gaps, listens, and shows how you came across.                                                                                               | Working; voice tested only in simulation |
 
 Both tools also have [optional AI features](#ai-features-optional): an interviewer who asks a follow-up on what you said, a review of each answer with a stronger version, two stronger versions of any CV line, and a plain explanation of your job fit.
+
+## CV → job → interview
+
+1. **CV Check** reads your CV and scores every line.
+2. Paste a job post: each keyword turns green (your CV says it), amber (said another way) or red (missing), with the CV line behind it.
+3. Open the robot view: your page beside the plain text simple hiring software gets, with mixed-up lines marked.
+4. Edit the clean CV, watch the score move, and download it as Word or PDF. The files are made in your browser.
+5. **Mock Interview** asks about both, in a natural recorded voice: "This line on your CV caught my eye…", "This job asks for something I could not find on your CV…". Then it checks whether you said the number that is on your CV.
+6. **Your progress** draws a line through your scores, and makes a picture of your own numbers to share. It never carries your name or CV.
+
+No CV to hand? Press **Try a made-up one** in CV Check. Every question quotes your own text word for word; the sentences around the quotes are hand-written in [`tailored.ts`](src/lib/interview/tailored.ts), not made up by AI.
 
 ## How it works
 
 - **Fixed rules first.** Every score and every piece of fixed feedback comes from a rule you can read in `src/lib/`. The same input always gives the same result. This always works, with or without AI.
-- **Your CV stays in your browser.** Files are read on your own device. Nothing is uploaded and nothing is stored. The only exception is an AI feature you choose to use, after you agree to it (see below).
+- **Your CV stays in your browser.** Files are read on your own device. Nothing is uploaded and no word of it is stored: moving from CV Check to Mock Interview keeps your CV in the page's memory, and a reload forgets it. If you press **Keep my scores on this device**, dates and numbers stay in your browser until you delete them. The only exception is an AI feature you choose to use, after you agree to it (see below).
 - **Voice uses what your browser already has.** The interviewer's voice and the speech-to-text are the browser's own. In Chrome, the audio goes to Google to be turned into text; nothing is sent to this site.
 
 ## AI features (optional)
@@ -115,3 +126,5 @@ The screens were first laid out with [Lovable](https://lovable.dev); the project
 ## Licence
 
 [MIT](LICENSE). Use it, change it and share it; keep the copyright notice.
+
+The PDF download uses two subset files of the [Inter](https://github.com/rsms/inter) font, under the [SIL Open Font License](public/fonts/OFL.txt).

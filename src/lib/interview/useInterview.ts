@@ -18,7 +18,15 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { countWords, secondsForPace } from "./delivery";
-import { fillRole, pickQuestions, type AnswerStyle, type RoundId } from "./questions";
+import {
+  fillRole,
+  fullQuestion,
+  pickQuestions,
+  type AnswerStyle,
+  type Question,
+  type QuestionQuote,
+  type RoundId,
+} from "./questions";
 import {
   createListener,
   createSpeaker,
@@ -54,6 +62,8 @@ export interface InterviewConfig {
   role: string;
   round: RoundId;
   count: number;
+  /** Picks questions about the person's own CV and job, instead of the ordinary ones. */
+  pick?: ((rng?: () => number) => Question[]) | undefined;
   /**
    * Asks the AI interviewer for a follow-up. Only given when the person has turned the AI
    * interviewer on and agreed to send their answers; otherwise there are no follow-ups.
@@ -67,6 +77,8 @@ export interface AskedQuestion {
   text: string;
   lookFor: string;
   style: AnswerStyle;
+  /** The line from the CV or the job post that the question is about, if any. */
+  quote?: QuestionQuote | undefined;
 }
 
 /**
@@ -290,14 +302,15 @@ function createInterviewMachine() {
       preferTyping = false;
       setup = { round: config.round, role: config.role.trim() };
       askFollowup = config.askFollowup;
-      const questions = pickQuestions(config.round, config.count, adapters?.rng).map(
-        (question): AskedQuestion => ({
-          id: question.id,
-          text: fillRole(question.text, config.role),
-          lookFor: question.lookFor,
-          style: question.style,
-        }),
-      );
+      const picked =
+        config.pick?.(adapters?.rng) ?? pickQuestions(config.round, config.count, adapters?.rng);
+      const questions = picked.map((question): AskedQuestion => ({
+        id: question.id,
+        text: fillRole(question.text, config.role),
+        lookFor: question.lookFor,
+        style: question.style,
+        ...(question.quote ? { quote: question.quote } : {}),
+      }));
       set({
         phase: openingPhase(),
         questions,
@@ -440,7 +453,7 @@ function createInterviewMachine() {
           moveOn(state.answers, outcome.message);
         }
       };
-      askFollowup({ ...setup, question: question.text, answer: text }).then(done, () =>
+      askFollowup({ ...setup, question: fullQuestion(question), answer: text }).then(done, () =>
         done({ message: "The AI interviewer could not answer, so here is the next question." }),
       );
     },

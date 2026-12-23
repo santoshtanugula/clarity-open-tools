@@ -178,13 +178,13 @@ added would great have having mandatory essential must should excellent communic
 please note apply applying job jobs opportunity company organisation organization firm business unit`;
 /** Words kept even though the list above would drop them. "business" and "communication" carry meaning. */
 const KEEP = new Set(["business", "communication", "people", "one"]);
-const STOP = new Set(
+export const STOP = new Set(
   COMMON_WORDS.split(/\s+/)
     .filter((w) => w && !KEEP.has(w))
     .flatMap((w) => [w, stem(w)]),
 );
 
-const WORD = /[A-Za-z][A-Za-z0-9+#]{0,39}/g;
+export const WORD = /[A-Za-z][A-Za-z0-9+#]{0,39}/g;
 
 interface KeyWord {
   /** The word as shown to the person. */
@@ -224,9 +224,9 @@ function keyWords(text: string): KeyWord[] {
 // Degrees and obvious synonyms
 // ---------------------------------------------------------------------------
 
-type DegreeLevel = "bachelor" | "master" | "doctorate" | "professional";
+export type DegreeLevel = "bachelor" | "master" | "doctorate" | "professional";
 
-interface Degree {
+export interface Degree {
   id: string;
   level: DegreeLevel;
   /** True for "a bachelor's degree" or "a master's degree" with no subject named. */
@@ -235,7 +235,7 @@ interface Degree {
   pattern: RegExp;
 }
 
-const DEGREES: Degree[] = [
+export const DEGREES: Degree[] = [
   {
     id: "mba",
     level: "master",
@@ -303,7 +303,7 @@ const LEVEL_RANK: Record<DegreeLevel, number> = {
 };
 
 /** A pair of patterns: how a skill is asked for, and what counts as showing it in a CV. */
-interface Synonym {
+export interface Synonym {
   asked: RegExp;
   shown: RegExp;
 }
@@ -409,21 +409,23 @@ export function experienceMonths(roles: CvRole[], now: Date = new Date()): Exper
 // Key terms of one requirement
 // ---------------------------------------------------------------------------
 
-interface SpecialTerm {
+export interface SpecialTerm {
   /** The term as written in the job description. */
   label: string;
   degree?: Degree;
   synonym?: Synonym;
 }
 
-interface Terms {
+export interface Terms {
   years: number | null;
   specials: SpecialTerm[];
   words: KeyWord[];
+  /** The line with the years, degrees and synonyms taken out. */
+  rest: string;
 }
 
 /** Breaks one requirement line into the things that can be looked for in a CV. */
-function termsOf(text: string): Terms {
+export function termsOf(text: string): Terms {
   let rest = text;
   const asked = yearsAsked(rest);
   if (asked) rest = asked.rest;
@@ -440,7 +442,7 @@ function termsOf(text: string): Terms {
   for (const degree of DEGREES) takeOut(degree.pattern, (label) => ({ label, degree }));
   for (const synonym of SYNONYMS) takeOut(synonym.asked, (label) => ({ label, synonym }));
 
-  return { years: asked?.needed ?? null, specials, words: keyWords(rest) };
+  return { years: asked?.needed ?? null, specials, words: keyWords(rest), rest };
 }
 
 const hasSomethingToCheck = (terms: Terms) =>
@@ -450,7 +452,7 @@ const hasSomethingToCheck = (terms: Terms) =>
 // Requirement lines from the job description
 // ---------------------------------------------------------------------------
 
-type JobSection = RequirementSource | "ignore" | "none";
+export type JobSection = RequirementSource | "ignore" | "none";
 
 /** Words a section heading in a job description is built from. */
 const HEADING_WORDS = new Set(
@@ -485,7 +487,7 @@ const MUST_HEADING =
   /\b(requirements?|required|qualifications?|must haves?|skills|eligibility|essentials?|mandatory|competencies|candidate profile|ideal candidate|who you are|about you|what you ?(will|ll)? ?(need|bring)|what youll (need|bring)|what we are looking for|what were looking for|who we are looking for|what it takes|you should have|you have|experience|education|expertise|your profile)\b/;
 
 /** Says which kind of section a job description heading opens, or null when the line is not a heading. */
-function jobHeading(line: string): JobSection | null {
+export function jobHeading(line: string): JobSection | null {
   if (line.length > 70 || /[.,;]$/.test(line)) return null;
   const key = headingKeyOf(line);
   if (!key) return null;
@@ -607,7 +609,7 @@ export function extractRequirements(jobText: string): {
 /** How much of a requirement's key terms must appear in the CV for it to count as met. */
 const ENOUGH_TERMS = 0.5;
 
-interface CvIndex {
+export interface CvIndex {
   text: string;
   stems: Set<string>;
   /** Pairs of stems that sit side by side in the CV, as "first second". */
@@ -616,7 +618,7 @@ interface CvIndex {
   topDegree: number;
 }
 
-function indexCv(cvText: string): CvIndex {
+export function indexCv(cvText: string): CvIndex {
   const text = cvText.slice(0, 200_000);
   const stems = new Set<string>();
   const pairs = new Set<string>();
@@ -645,7 +647,7 @@ function indexCv(cvText: string): CvIndex {
   return { text, stems, pairs, degrees, topDegree };
 }
 
-function degreeShown(degree: Degree, cv: CvIndex): boolean {
+export function degreeShown(degree: Degree, cv: CvIndex): boolean {
   if (cv.degrees.has(degree.id)) return true;
   // "A bachelor's degree" is met by any bachelor's degree or anything above it.
   return degree.anyOfLevel === true && cv.topDegree >= LEVEL_RANK[degree.level];

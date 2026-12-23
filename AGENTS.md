@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,12 +28,14 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 ## Project architecture
+
 - Use the fixed TanStack file routes for the three public pages; screens live in src/components, because this stack does not support React Router or src/pages.
 - Rules live in src/lib as pure functions with tests (src/lib/cv for CV Check, src/lib/interview for Mock Interview); components only call them and show the result.
-- A person's CV, job description and answers are handled in their browser and never stored. The one exception is AI, and AI goes only through the server AI functions in src/lib/ai (ai.functions.ts calling openrouter.server.ts). AI is optional (off when OPENROUTER_API_KEY is not set), asks for the person's consent before the first call of a visit, sends `data_collection: deny`, runs every answer through the number guard (src/lib/ai/guard.ts), and never replaces the fixed rules: if it is off, busy or fails, the tools work as before. Read secrets only in *.server.ts files, inside a request, and never with a VITE_ name. Never log a person's text.
+- A person's CV, job description and answers are handled in their browser and never stored. Scores over time (src/lib/progress.ts) are kept in local storage only after the person presses the button for it, as dates and numbers and never a word of theirs. The one exception to handling text in the browser is AI, and AI goes only through the server AI functions in src/lib/ai (ai.functions.ts calling openrouter.server.ts). AI is optional (off when OPENROUTER_API_KEY is not set), asks for the person's consent before the first call of a visit, sends `data_collection: deny`, runs every answer through the number guard (src/lib/ai/guard.ts), and never replaces the fixed rules: if it is off, busy or fails, the tools work as before. Read secrets only in *.server.ts files, inside a request, and never with a VITE_ name. Never log a person's text.
 - Every score and fixed feedback line must come from a rule that fired on the person's own text. Say when something could not be read instead of guessing. AI text is always labelled as AI, with its [placeholders] marked for the person to fill in.
 - Pages are server-rendered, so browser-only code (file reading, PDF and Word libraries, speech) is loaded inside effects or event handlers, never at module top level.
 - Sample results are shown only before a person runs a tool, and are always labelled as an example.

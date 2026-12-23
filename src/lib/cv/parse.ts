@@ -53,6 +53,8 @@ export interface CvRole {
 }
 
 export interface ParsedCv {
+  /** The lines above the first heading: usually the name and contact details. */
+  preamble: string[];
   contact: ContactDetails;
   hasSummary: boolean;
   sections: CvSection[];
@@ -239,6 +241,11 @@ const HEADING_NAMES: Record<SectionKind, string[]> = {
     "career history",
     "professional history",
     "professional background",
+    "my journey",
+    "career journey",
+    "my career",
+    "where i have worked",
+    "where i've worked",
     "work experience and achievements",
     "experience and achievements",
     "professional experience and achievements",
@@ -454,7 +461,7 @@ const COMPANY_ENDINGS = /(?:ltd|inc|co|corp|pvt|llp|llc|plc)\.$/i;
  * Northwind Retail") rather than a sentence: short, no full stop at the end,
  * and most of its longer words start with a capital.
  */
-function looksLikeTitle(line: string): boolean {
+export function looksLikeTitle(line: string): boolean {
   if (!line || line.length > 110) return false;
   if (/[.!?;]$/.test(line) && !COMPANY_ENDINGS.test(line)) return false;
   if (!/^[A-Z0-9(]/.test(line)) return false;
@@ -482,7 +489,7 @@ function continues(previous: string, next: string, wrapWidth: number): boolean {
 }
 
 /** The usual width of a full line in this text, used to spot wrapped lines. */
-function usualWrapWidth(lines: string[]): number {
+export function usualWrapWidth(lines: string[]): number {
   const lengths = lines.filter((l) => l.length > 0 && l.length <= 300).map((l) => l.length);
   if (lengths.length < 8) return Infinity;
   lengths.sort((a, b) => a - b);
@@ -737,6 +744,25 @@ function readRoles(lines: string[], wrapWidth: number): RolesFound {
   };
 }
 
+/** The lines of a section with wrapped lines joined back together, and nothing left out. */
+export function joinWrapped(
+  lines: string[],
+  wrapWidth: number,
+): { text: string; bullet: boolean }[] {
+  const out: { text: string; bullet: boolean }[] = [];
+  let previousLine = "";
+  for (const line of lines) {
+    const bullet = isBulletLine(line);
+    const last = out[out.length - 1];
+    const sentence = last && (last.bullet || words(previousLine).length >= 6);
+    if (!bullet && sentence && !isSubHeading(line) && continues(previousLine, line, wrapWidth))
+      last.text = `${last.text} ${line}`;
+    else out.push({ text: bullet ? stripBullet(line) : line, bullet });
+    previousLine = line;
+  }
+  return out;
+}
+
 /** Marked bullets (with wrapped lines joined) from a section that is not split into roles. */
 function markedBullets(lines: string[], wrapWidth: number): string[] {
   const out: string[] = [];
@@ -762,13 +788,13 @@ function markedBullets(lines: string[], wrapWidth: number): string[] {
 // Contact details
 // ---------------------------------------------------------------------------
 
-const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,4}/;
-const LINKEDIN =
+export const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,4}/;
+export const LINKEDIN =
   /(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/(?:in|pub)\/[A-Za-z0-9\-_%.]{2,100}\/?/i;
 const PHONE_CANDIDATE = /(?:\(\+?\d{1,3}\)\s?|\+)?\d[\d\s().-]{7,17}\d/g;
 const MOBILE_ANYWHERE = /(?:\+\d{1,3}[\s-]?)?(?<!\d)[6-9]\d{4}[\s-]?\d{5}(?!\d)/;
 
-function phoneIn(line: string): string | undefined {
+export function phoneIn(line: string): string | undefined {
   if (!/\d/.test(line)) return undefined;
   for (const m of line.matchAll(PHONE_CANDIDATE)) {
     const candidate = m[0];
@@ -893,13 +919,17 @@ const CITY_AFTER_LABEL =
   /(?:location|city|based in|based at|current location)\s?[:-]?\s([A-Z][a-z]{2,20}(?: [A-Z][a-z]{2,20})?)/i;
 const STATE_ONLY = new RegExp(`^(?:India|${STATES})$`, "i");
 
-function cityIn(line: string): string | undefined {
+export function cityIn(line: string): string | undefined {
   if (words(line).length > 14) return undefined;
   const named = CITY_NAME.exec(line);
   if (named) return named[0];
   const labelled = CITY_AFTER_LABEL.exec(line)?.[1] ?? CITY_BEFORE_PLACE.exec(line)?.[1];
   return labelled && !STATE_ONLY.test(labelled) ? labelled : undefined;
 }
+
+/** A part of the CV that holds nothing but contact details. */
+export const CONTACT_HEADING =
+  /^\s*(contact|contact (me|info|information|details)|get in touch)\W*$/i;
 
 function readContact(top: string[], all: string[]): ContactDetails {
   const first = <T>(lines: string[], read: (line: string) => T | undefined): T | undefined => {
@@ -1013,7 +1043,9 @@ export function parseCv(text: string): ParsedCv {
   // Contact details are read from the top of the CV: the lines before the
   // first heading, or the first few lines when the CV opens with a heading.
   const topLines = preamble.filter(Boolean).length >= 2 ? preamble.slice(0, 25) : lines.slice(0, 6);
-  const contact = readContact(topLines.filter(Boolean), lines);
+  // A sidebar often keeps them under a heading of their own.
+  const own = blocks.filter((b) => CONTACT_HEADING.test(b.heading)).flatMap((b) => b.lines);
+  const contact = readContact([...topLines, ...own].filter(Boolean), lines);
 
   // A summary is a summary section with words in it, or an opening paragraph.
   const wordCount = (ls: string[]) => ls.reduce((n, l) => n + words(l).length, 0);
@@ -1032,6 +1064,7 @@ export function parseCv(text: string): ParsedCv {
   const hasSummary = summaryWords >= 5 || wordCount(openingProse) >= 15;
 
   return {
+    preamble: preamble.filter(Boolean),
     contact,
     hasSummary,
     sections: blocks.map((b) => ({ ...b, lines: b.lines.filter(Boolean) })),

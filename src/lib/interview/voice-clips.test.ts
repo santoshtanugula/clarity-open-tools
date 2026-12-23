@@ -4,11 +4,12 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { fillRole, QUESTIONS } from "./questions";
+import { TAILORED } from "./tailored";
 import { recordingFor } from "./useInterview";
 import { VOICE_CLIPS } from "./voice-clips";
 
 describe("natural-voice recordings", () => {
-  it.each(QUESTIONS.map((question) => [question.id, question] as const))(
+  it.each([...QUESTIONS, ...TAILORED].map((question) => [question.id, question] as const))(
     "%s has a recording that says the question as written",
     (id, question) => {
       // If this fails, the question's words changed: re-record with scripts/record-voice.py.
