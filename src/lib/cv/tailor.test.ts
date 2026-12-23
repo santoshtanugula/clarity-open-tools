@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+
+import { DEMO_CV, DEMO_JOB } from "./demo";
+import { buildDraft, draftToText, editLine } from "./draft";
+import { JOB_POSTS, UNSEEN_POSTS } from "./job-posts.fixtures";
+import { parseCv } from "./parse";
+import { LAYOUTS, UNSEEN_LAYOUTS } from "./real-layouts.fixtures";
+import { applyChange, changeState, tailorAll, tailorCv, undoAll, undoChange } from "./tailor";
+
+const NOW = new Date(2026, 11, 1);
+const cvWith = (lines: string[], skills = "") =>
+  buildDraft(
+    parseCv(
+      `Asha Rao\nLead\nasha@example.com\n\nSummary\nLead with range.\n\nExperience\nLead, Contoso    Jan 2016 – Present\n${lines
+        .map((l) => `• ${l}`)
+        .join("\n")}${skills ? `\n\nSkills\n${skills}` : ""}`,
+    ),
+  );
+const job = (...lines: string[]) => `Requirements\n${lines.map((l) => `- ${l}`).join("\n")}`;
+const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}+#]+/gu) ?? [];
+
+const CVS = [
+  { id: "the demo CV", text: DEMO_CV },
+  ...[...LAYOUTS, ...UNSEEN_LAYOUTS].map(({ id, text }) => ({ id, text })),
+];
+const JOBS = [
+  DEMO_JOB,
+  ...[...JOB_POSTS, ...UNSEEN_POSTS].map((p) => p.text),
+  job(
+    "K8s, AWS and Postgres",
+    "HRBP work, talent acquisition and employee turnover",
+    "Accounts payable, month-end close, goods and services tax",
+    "BI tools, CRM, ERP, test automation",
+    "People management and vendor management",
+    "Salesforce, Workday, Kafka, 40 direct reports",
+  ),
+];
+
+describe("tailoring uses only the person's own facts", () => {
+  it.each(CVS)("never adds to $id anything it does not show", ({ text }) => {
+    const draft = buildDraft(parseCv(text));
+    const own = new Set(words(draftToText(draft)));
+    for (const post of JOBS) {
+      const { draft: next, tailored } = tailorAll(draft, post, NOW);
+      const after = draftToText(next);
+
+      // Nothing the person wrote is lost.
+      const kept = new Set(words(after));
+      expect(words(draftToText(draft)).filter((w) => !kept.has(w))).toEqual([]);
+
+      // Every new word is the job's name for something, or one of the few fixed ones.
+      const fromJob = new Set(words(post));
+      const glue = new Set("with years of experience including and skills summary".split(" "));
+      const summary = tailored.changes.find((c) => c.kind === "summary");
+      const years = summary ? words(summary.after).filter((w) => /^\d+$/.test(w)) : [];
+      const added = words(after).filter((w) => !own.has(w) && !glue.has(w) && !years.includes(w));
+      const names = tailored.changes.flatMap((c) =>
+        c.kind === "wording" || c.kind === "skills" ? words(c.after) : [],
+      );
+      for (const word of added) {
+        expect(fromJob.has(word), word).toBe(true);
+        expect(names, word).toContain(word);
+        expect(word).not.toMatch(/^\d+$/);
+      }
+
+      // And every change comes out again without a trace.
+      expect(draftToText(undoAll(next, tailored))).toBe(draftToText(draft));
+    }
+  });
+});
+
+describe("tailorCv", () => {
+  const kinds = (draft: ReturnType<typeof cvWith>, post: string) =>
+    Object.fromEntries(
+      tailorCv(draft, post, NOW).changes.map((c) => [
+        c.kind,
+        c.kind === "order" ? c.first : c.after,
+      ]),
+    );
+
+  it("puts the job's name beside the person's own", () => {
+    expect(kinds(cvWith(["Run procure to pay for 240 vendors."]), job("P2P"))["wording"]).toBe(
+      "Run procure to pay (P2P) for 240 vendors.",
+    );
+    expect(kinds(cvWith(["Ran P2P for 240 vendors."]), job("Procure to pay"))["wording"]).toBe(
+      "Ran procure to pay (P2P) for 240 vendors.",
+    );
+  });
+
+  it.each([
+    ["the CV already says it the job's way", "Ran P2P for 240 vendors.", "P2P"],
+    ["the two are only alike", "Grew D2C sales by 20%.", "B2C"],
+    ["it would read as a stutter", "Built 12 reports in Excel.", "MS Excel"],
+    ["it is a different tool", "Built 12 Tableau dashboards.", "Power BI"],
+    ["it is only the kind of tool", "Used BI tools every week.", "Tableau"],
+  ])("leaves the wording alone when %s", (_, line, asked) => {
+    expect(kinds(cvWith([line]), job(asked))["wording"]).toBeUndefined();
+  });
+
+  it("lists a skill the jobs show, and puts what the job wants first", () => {
+    const draft = cvWith(["Built 12 Tableau dashboards."], "Word, Excel, SQL");
+    expect(kinds(draft, job("BI tools", "SQL"))["skills"]).toBe(
+      "BI tools (Tableau), SQL, Word, Excel",
+    );
+  });
+
+  it("names what the CV does not show, and does not add it", () => {
+    const draft = cvWith(["Built 12 Tableau dashboards."], "Word, Excel");
+    const { notAdded, changes } = tailorCv(draft, job("Power BI", "Kafka"), NOW);
+    expect(notAdded.map((k) => k.text)).toEqual(["Power BI", "Kafka"]);
+    expect(JSON.stringify(changes.map((c) => c.after))).not.toMatch(/Kafka|Power BI/);
+  });
+
+  it("moves only the line that fits the job best", () => {
+    const draft = cvWith([
+      "Wrote the staff newsletter.",
+      "Planned 9 events.",
+      "Ran Kafka for 40 services.",
+    ]);
+    const { draft: next } = tailorAll(draft, job("Kafka"), NOW);
+    const text = draftToText(next);
+    expect(text.indexOf("Kafka")).toBeLessThan(text.indexOf("newsletter"));
+    expect(text.indexOf("newsletter")).toBeLessThan(text.indexOf("events"));
+  });
+
+  it("never touches a part the person has edited since", () => {
+    const draft = cvWith(["Run procure to pay for 240 vendors."]);
+    const { draft: next, tailored } = tailorAll(draft, job("P2P"), NOW);
+    const change = tailored.changes.find((c) => c.kind === "wording")!;
+    if (change.kind !== "wording") throw new Error("expected a wording change");
+    const edited = editLine(next, change.lineId, "Run payments for 240 vendors.");
+    expect(changeState(edited, change)).toBe("edited");
+    expect(undoChange(edited, change)).toEqual(edited);
+    expect(applyChange(edited, change)).toEqual(edited);
+  });
+
+  it("has nothing to do for an empty CV or job", () => {
+    expect(tailorCv(buildDraft(parseCv("")), DEMO_JOB, NOW).changes).toEqual([]);
+    expect(tailorCv(cvWith(["Ran 4 sites."]), "", NOW).notAdded).toEqual([]);
+  });
+});

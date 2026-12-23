@@ -14,6 +14,8 @@ import type { FitExplainInput } from "@/lib/ai/types";
 import { analyseFit, fitOutcome, type FitAnalysis, type Override } from "@/lib/cv/fit";
 import { DEMO_CV, DEMO_JOB, isMadeUp } from "@/lib/cv/demo";
 import { buildDraft, draftToText, editLine, scoredLines, type CvDraft } from "@/lib/cv/draft";
+import { undoAll, type Tailored } from "@/lib/cv/tailor";
+import { TailorCv } from "./TailorCv";
 import { matchKeywords } from "@/lib/cv/keywords";
 import { CvReadError, readCvFile } from "@/lib/cv/read-file";
 import { reviewCv, type CvReview } from "@/lib/cv/review";
@@ -69,6 +71,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
   /** The job description that was checked, and how it compared with the CV. */
   const [fit, setFit] = useState<{ job: string; analysis: FitAnalysis } | null>(before.fit);
   const [overrides, setOverrides] = useState<Record<string, Override>>(before.overrides);
+  const [tailored, setTailored] = useState<Tailored | null>(before.tailored);
   const [fitShown, setFitShown] = useState(0);
   const fitHeading = useRef<HTMLHeadingElement>(null);
   /** Goes up each time fresh results are ready, to bring them into view. */
@@ -88,8 +91,9 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       overrides,
       layout,
       draft,
+      tailored,
     });
-  }, [cvText, file, jobText, review, fit, overrides, layout, draft]);
+  }, [cvText, file, jobText, review, fit, overrides, layout, draft, tailored]);
 
   const keywords = useMemo(
     () => (fit && review ? matchKeywords(fit.job, fit.analysis, review.text) : null),
@@ -135,7 +139,10 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
           lines: next.lines.length,
         });
       // Checking the same text again keeps the edits already made to the clean CV.
-      if (text !== review?.text || !draft) setDraft(buildDraft(next.parsed));
+      if (text !== review?.text || !draft) {
+        setDraft(buildDraft(next.parsed));
+        setTailored(null);
+      }
       setCvError("");
       setFitError("");
       setStatus(
@@ -205,6 +212,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
     setReview(checked);
     setLayout(null);
     setDraft(buildDraft(checked.parsed));
+    setTailored(null);
     setFit({ job: DEMO_JOB, analysis });
     setOverrides({});
     setCvError("");
@@ -246,6 +254,11 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
     try {
       const analysis = analyseFit(jobText, checked.parsed, checked.text);
       const lines = analysis.requirements.length;
+      // A CV tailored to one job goes back to how it was before the next one.
+      if (tailored && tailored.job !== jobText) {
+        setDraft((current) => current && undoAll(current, tailored));
+        setTailored(null);
+      }
       setFit({ job: jobText, analysis });
       setOverrides({});
       setFitError("");
@@ -314,6 +327,17 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
               layout={layout}
             />
           )
+        }
+        tailor={
+          review && draft && fit && fit.analysis.requirements.length > 0 ? (
+            <TailorCv
+              draft={draft}
+              job={fit.job}
+              tailored={tailored}
+              onDraft={setDraft}
+              onTailored={setTailored}
+            />
+          ) : undefined
         }
         clean={
           review &&

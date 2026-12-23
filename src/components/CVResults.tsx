@@ -178,6 +178,8 @@ interface CVResultsProps {
   review: CvReview | null;
   /** The job-fit card for the person's own results. */
   fit?: ReactNode;
+  /** The changes that fit the CV to the job. */
+  tailor?: ReactNode;
   /** The job post with its keywords coloured, once a job has been compared. */
   keywords?: ReactNode;
   /** The step on to Mock Interview. */
@@ -202,6 +204,7 @@ export function CVResults({
   practise,
   robot,
   clean,
+  tailor,
   progress,
   madeUp = false,
   headingRef,
@@ -245,6 +248,7 @@ export function CVResults({
             keywords || fit ? ["job-match", "Job match"] : null,
             ["cv-lines", "Lines"],
             robot ? ["robot-view", "Robot view"] : null,
+            tailor ? ["tailor", "Tailor"] : null,
             clean ? ["clean-cv", "Clean CV"] : null,
             progress ? ["cv-progress", "Progress"] : null,
           ]}
@@ -309,6 +313,7 @@ export function CVResults({
         {sample ? <CVFit analysis={SAMPLE_FIT} overrides={{}} sample /> : !fit && <FitPrompt />}
       </div>
       {!sample && robot}
+      {!sample && tailor}
       {!sample && clean}
       {!sample && progress}
       {!sample && <StarPrompt />}

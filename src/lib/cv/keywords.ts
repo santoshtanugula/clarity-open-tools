@@ -86,7 +86,7 @@ industries south north east west setting settings similar size scale tight deadl
 problems location india remote hybrid onsite office travel`.split(/\s+/);
 
 const PLAIN_NOUNS = new Set(PLAIN_WORDS);
-const PLAIN = new Set([
+export const PLAIN = new Set([
   ...PLAIN_WORDS,
   ...PLAIN_VERBS.flatMap((v) => {
     const base = v.replace(/e$/, "");
@@ -370,7 +370,7 @@ export function keywordNote(keyword: JobKeyword): string {
 
 const TITLE_LABEL =
   /^(?:job title|title|position|role|designation|job role)\s{0,2}[:–-]\s{0,3}(.{2,80})$/i;
-const TITLE_WORD =
+export const TITLE_WORD =
   /\b(manager|lead|leader|engineer|analyst|director|head|consultant|executive|specialist|designer|developer|officer|associate|architect|president|vp|avp|svp|partner|scientist|accountant|coordinator|administrator|recruiter|writer|editor|controller|strategist|owner|representative|advis[eo]r|buyer|planner|supervisor|counsel|marketer|auditor|trainer|teacher|professor|nurse|pharmacist|programmer|tester|chief|c[efomt]o)\b/i;
 
 /** The role title from the top of a job post, or "" when no line plainly states one. */

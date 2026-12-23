@@ -22,13 +22,16 @@ export interface Skill {
 /**
  * One skill to a line, its names apart by "|". Names of up to four capitals ("ETL"), and
  * names marked "=", must keep their capitals: "Excel" is a program, "excel" is not.
+ *
+ * A name marked "~" is near enough to count as a match, but not the same thing. It is never
+ * written into someone's CV for them.
  */
 const SAME = `
 KPI | KPIs | key performance indicator | key performance indicators
 OKR | OKRs | objectives and key results
 P&L | PnL | profit and loss | profit & loss
 B2B | business to business
-B2C | business to consumer | D2C | direct to consumer
+B2C | business to consumer | ~D2C | ~direct to consumer
 GTM | go to market
 SLA | SLAs | service level agreement | service level agreements
 SOP | SOPs | standard operating procedure | standard operating procedures
@@ -59,7 +62,7 @@ OEE | overall equipment effectiveness
 preventive maintenance | preventative maintenance | planned maintenance
 L&D | learning and development | learning & development
 HRBP | HR business partner | HR business partnering | human resources business partner
-talent acquisition | recruitment | recruiting | hiring
+talent acquisition | recruitment | recruiting | ~hiring
 onboarding | induction | new joiner induction
 attrition | employee turnover | staff turnover
 ICU | intensive care unit | intensive care | critical care
@@ -76,7 +79,7 @@ fintech | fin tech | financial technology
 SEO | search engine optimisation | search engine optimization
 SEM | search engine marketing
 CTR | click through rate
-CAC | customer acquisition cost | cost per acquisition
+CAC | customer acquisition cost | ~cost per acquisition
 LTV | CLV | lifetime value | customer lifetime value
 A/B testing | A/B tests | A/B test | AB testing | split testing | split tests
 UX | user experience
@@ -89,7 +92,7 @@ LLM | LLMs | large language model | large language models
 GenAI | generative AI | gen AI
 RAG | retrieval augmented generation
 RPA | robotic process automation
-ETL | ELT | extract transform load | data pipelines
+ETL | ~ELT | extract transform load | ~data pipelines
 OOP | object oriented programming | object oriented design
 TDD | test driven development
 UAT | user acceptance testing | user acceptance test
@@ -115,11 +118,11 @@ C++ | CPP
 /** A kind of tool, then ">", then the tools of that kind, each with its own names by "|". */
 const KINDS = `
 cloud platforms | cloud platform | cloud services | cloud computing | cloud infrastructure | cloud technologies | public cloud | cloud > AWS | Amazon Web Services ; =Azure | Microsoft Azure ; GCP | Google Cloud | Google Cloud Platform
-BI tools | BI tool | business intelligence | business intelligence tools | data visualisation | data visualization | data visualisation tools | data visualization tools | dashboarding tools > =Tableau ; Power BI | PowerBI | MS Power BI | Microsoft Power BI ; =Looker | Looker Studio | Google Data Studio ; Qlik | QlikView | Qlik Sense ; Metabase
+BI tools | BI tool | business intelligence | business intelligence tools | data visualisation | data visualization | data visualisation tools | data visualization tools | dashboarding tools > =Tableau ; Power BI | PowerBI | MS Power BI | Microsoft Power BI ; =Looker | ~Looker Studio | ~Google Data Studio ; Qlik | ~QlikView | ~Qlik Sense ; Metabase
 SQL | relational databases | relational database | RDBMS | SQL databases > PostgreSQL | Postgres ; MySQL ; SQL Server | MS SQL | Microsoft SQL Server | MSSQL ; Oracle Database | Oracle DB | PL/SQL ; MariaDB
 NoSQL | NoSQL databases | non relational databases > MongoDB | Mongo DB ; DynamoDB ; Cassandra ; Couchbase
 CRM | CRM software | CRM tools | CRM tool | CRM system | CRM systems | customer relationship management > Salesforce | =SFDC | Salesforce.com ; HubSpot | Hub Spot ; Zoho CRM ; Microsoft Dynamics | Dynamics 365 ; LeadSquared ; Pipedrive
-ERP | ERP software | ERP system | ERP systems | enterprise resource planning > SAP | SAP S/4HANA | SAP ERP | SAP HANA ; Oracle ERP | Oracle Financials | Oracle Fusion ; NetSuite | Oracle NetSuite ; Odoo
+ERP | ERP software | ERP system | ERP systems | enterprise resource planning > SAP | SAP S/4HANA | SAP ERP | ~SAP HANA ; Oracle ERP | ~Oracle Financials | ~Oracle Fusion ; NetSuite | Oracle NetSuite ; Odoo
 accounting software | accounting packages | accounting tools > =Tally | Tally ERP | Tally ERP 9 | TallyPrime | Tally Prime ; QuickBooks | Quick Books ; Zoho Books ; =Xero ; =Busy
 HRMS | HRIS | HR software | HR systems | human resource management system > Workday ; Darwinbox ; Keka ; greytHR ; SuccessFactors | SAP SuccessFactors ; BambooHR
 ATS | applicant tracking system | applicant tracking systems > Greenhouse ; =Lever ; Taleo ; iCIMS ; Naukri RMS
@@ -148,13 +151,16 @@ ticketing tools | ticketing system | ticketing systems | helpdesk software | ITS
 CAD | CAD software | CAD tools | computer aided design > AutoCAD | Auto CAD ; SolidWorks | Solid Works ; CATIA ; =Creo ; Revit ; Siemens NX
 building management | BIM | building information modelling > Navisworks ; Tekla
 MS Office | Microsoft Office | Office 365 | Microsoft 365 | MS Office suite > =Excel | MS Excel | Microsoft Excel | advanced Excel | =EXCEL ; PowerPoint | MS PowerPoint | Power Point ; MS Word | Microsoft Word
-statutory compliance | labour law compliance | labor law compliance > PF and ESI | PF & ESI | PF/ESI | PF, ESI | provident fund ; POSH Act | POSH
-process improvement | continuous improvement | process excellence > Six Sigma | Lean Six Sigma | Green Belt | Black Belt ; Kaizen ; Lean manufacturing | lean management
+statutory compliance | labour law compliance | labor law compliance > PF and ESI | PF & ESI | PF/ESI | PF, ESI | ~provident fund ; POSH Act | POSH
+process improvement | continuous improvement | process excellence > Six Sigma | Lean Six Sigma | Green Belt | Black Belt ; Kaizen ; Lean manufacturing | ~lean management
 `;
 
 const SKILLS = new Map<string, Skill>();
 /** Each name, without its spaces and marks, and the skill it belongs to. */
-const NAMES = new Map<string, { id: string; exact: string[] | null }>();
+const NAMES = new Map<
+  string,
+  { id: string; exact: string[] | null; spelling: string; loose: boolean }
+>();
 const written: string[] = [];
 
 /** "Month-end close" and "month end close" are one name. */
@@ -162,16 +168,22 @@ export const keyOf = (name: string) => name.toLowerCase().replace(/[\s./&-]+/g, 
 
 function addSkill(line: string): string {
   const names = line.split("|").map((n) => n.trim());
-  const id = (names[0] ?? "").replace(/^=/, "");
+  const id = (names[0] ?? "").replace(/^[=~]/, "");
   if (!SKILLS.has(id)) SKILLS.set(id, { id, members: [], siblings: [] });
   for (const name of names) {
-    const plain = name.replace(/^=/, "");
+    const loose = name.startsWith("~");
+    const plain = name.replace(/^[=~]/, "");
     const exact = name.startsWith("=") || /^[A-Z]{2,4}$/.test(plain);
     const key = keyOf(plain);
     // "JIRA" and "Jira" are both right, so a name may have more than one exact spelling.
     const known = NAMES.get(key);
     const free = !exact || known?.exact === null;
-    NAMES.set(key, { id, exact: free ? null : [...(known?.exact ?? []), plain] });
+    NAMES.set(key, {
+      id,
+      exact: free ? null : [...(known?.exact ?? []), plain],
+      spelling: known?.spelling ?? plain,
+      loose,
+    });
     written.push(plain);
   }
   return id;
@@ -263,3 +275,26 @@ export function oneIsEnough(text: string, mentions: SkillMention[]): SkillMentio
   close();
   return lists;
 }
+
+/**
+ * The name to add beside the one a CV uses, when both are the same thing in other words:
+ * "P2P" beside "procure to pay". Null when they are not strictly the same, or so alike that
+ * it would read as a stutter ("MS Excel (Excel)").
+ */
+export function sameThing(said: string, asked: string): string | null {
+  const a = NAMES.get(keyOf(said));
+  const b = NAMES.get(keyOf(asked));
+  if (!a || !b || a.id !== b.id || a.loose || b.loose) return null;
+  if (SKILLS.get(a.id)?.members.length) return null;
+  const [x, y] = [stemmed(said), stemmed(asked)];
+  if (x.join("").includes(y.join("")) || y.join("").includes(x.join(""))) return null;
+  if (x.length > 1 && y.length > 1 && x[x.length - 1] === y[y.length - 1]) return null;
+  // A plain name keeps the job's hyphens but not its capital: "month-end close".
+  return /^[a-z]/.test(b.spelling) ? asked.toLowerCase() : b.spelling;
+}
+const stemmed = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/isation/g, "ization")
+    .split(/[\s./&-]+/)
+    .map((w) => w.replace(/s$/, ""));
