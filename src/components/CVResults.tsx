@@ -206,6 +206,8 @@ interface CVResultsProps {
   jobs?: ReactNode;
   /** The cover letter for the job. */
   letter?: ReactNode;
+  /** The LinkedIn profile made from the CV. */
+  linkedin?: ReactNode;
   /** Scores over time, and the picture to share. */
   progress?: ReactNode;
   /** True when these are the results of the built-in made-up CV. */
@@ -224,6 +226,7 @@ export function CVResults({
   clean,
   tailor,
   letter,
+  linkedin,
   jobs,
   progress,
   madeUp = false,
@@ -272,6 +275,7 @@ export function CVResults({
             tailor ? ["tailor", "Tailor"] : null,
             clean ? ["clean-cv", "Clean CV"] : null,
             letter ? ["cover-letter", "Letter"] : null,
+            linkedin ? ["linkedin", "LinkedIn"] : null,
             progress ? ["cv-progress", "Progress"] : null,
           ]}
         />
@@ -339,6 +343,7 @@ export function CVResults({
       {!sample && tailor}
       {!sample && clean}
       {!sample && letter}
+      {!sample && linkedin}
       {!sample && progress}
       {!sample && <StarPrompt />}
     </section>

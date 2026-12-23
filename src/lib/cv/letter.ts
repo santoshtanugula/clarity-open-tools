@@ -84,7 +84,7 @@ export const MAX_POINTS = 5;
 const LONGEST = 260;
 const WEAK =
   /^(?:I (?:am|was) (?:responsible|accountable|in charge|part|involved|helping|assisting|working|participating)|I (?:helped|assisted|worked (?:on|with)|participated|supported))\b/i;
-const STILL = /\b(?:present|current(?:ly)?|now|till date|to date|today|ongoing|date)\b/i;
+export const STILL = /\b(?:present|current(?:ly)?|now|till date|to date|today|ongoing|date)\b/i;
 
 /** "Accounts Manager, Contoso Foods, Kochi" is a title and a company. */
 export function headingParts(heading: string): { title: string; company: string } {
@@ -203,12 +203,17 @@ export function bestPoints(points: LetterPoint[]): string[] {
   return picked.map((p) => p.id);
 }
 
-function openingOf(draft: CvDraft, cvText: string, now: Date): LetterFacts["opening"] {
+/** Whole years of experience, never a year too many. 0 when the dates do not say. */
+export function yearsOf(cvText: string, now: Date): number {
   const { roles } = parseCv(cvText);
   const experience = experienceMonths(roles, now);
   // "2017 – 2019" may have begun in December, and a letter must not say a year too many.
   const unsure = roles.some((r) => /^\d{4}$/.test(r.startDate ?? "")) ? 11 : 0;
-  const years = experience?.complete ? Math.floor((experience.months - unsure) / 12) : 0;
+  return experience?.complete ? Math.max(0, Math.floor((experience.months - unsure) / 12)) : 0;
+}
+
+function openingOf(draft: CvDraft, cvText: string, now: Date): LetterFacts["opening"] {
+  const years = yearsOf(cvText, now);
   const role = latestRole(draft, now);
   const { title, company } = headingParts(role?.heading ?? "");
   const have = years >= 1 ? `I have ${years} ${years === 1 ? "year" : "years"} of experience` : "";
