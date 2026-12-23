@@ -462,7 +462,7 @@ export function draftChanges(cv: ParsedCv, original: string, draft: CvDraft): st
 }
 
 /** "Kavya Raman" gives "Kavya-Raman-CV". */
-export const fileNameFor = (draft: CvDraft) => {
+export const fileNameFor = (draft: CvDraft, what = "CV") => {
   const name = draft.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
-  return name ? `${name}-CV` : "My-CV";
+  return name ? `${name}-${what}` : `My-${what}`;
 };

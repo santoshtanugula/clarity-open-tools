@@ -68,14 +68,18 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
 /** Emoji and pictures of symbols add nothing to a CV and are not in the font. */
 const PICTOGRAPH = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu;
 
-export async function draftToPdf(whole: CvDraft, fonts: PdfFonts): Promise<Uint8Array> {
+export async function draftToPdf(
+  whole: CvDraft,
+  fonts: PdfFonts,
+  what = "CV",
+): Promise<Uint8Array> {
   const draft = printable(whole);
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   const plain = { features: { liga: false, calt: false, kern: true } };
   const regular = await pdf.embedFont(fonts.regular, plain);
   const bold = await pdf.embedFont(fonts.semibold, plain);
-  if (draft.name) pdf.setTitle(`${draft.name} CV`);
+  if (draft.name) pdf.setTitle(`${draft.name} ${what}`);
 
   const known = new Set(regular.getCharacterSet());
   const clean = (text: string) => {
@@ -129,15 +133,18 @@ export async function draftToPdf(whole: CvDraft, fonts: PdfFonts): Promise<Uint8
 
   for (const section of draft.sections) {
     y -= 12;
-    write(section.heading, { font: bold, size: 12, leading: 1.3, keep: 44 });
-    y -= 4;
-    page.drawLine({
-      start: { x: SIDE, y },
-      end: { x: SIDE + WIDTH, y },
-      thickness: 0.7,
-      color: RULE,
-    });
-    y -= 3;
+    // The paragraphs of a letter have no heading, and no rule under it.
+    if (section.heading) {
+      write(section.heading, { font: bold, size: 12, leading: 1.3, keep: 44 });
+      y -= 4;
+      page.drawLine({
+        start: { x: SIDE, y },
+        end: { x: SIDE + WIDTH, y },
+        thickness: 0.7,
+        color: RULE,
+      });
+      y -= 3;
+    }
     section.lines.forEach(line);
     section.roles.forEach((role, i) => {
       if (i > 0 || section.lines.length) y -= 6;

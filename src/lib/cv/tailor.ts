@@ -52,7 +52,7 @@ export interface Tailoring {
 }
 
 /** Fields of business and things that are measured. True of a job, but nobody lists them as a skill. */
-const NOT_A_SKILL = new Set(
+export const NOT_A_SKILL = new Set(
   "KPI OKR B2B B2C SLA ROI NPS CSAT TAT CTR CAC LTV attrition ICU OPD FMCG BFSI edtech fintech SaaS 3PL".split(
     " ",
   ),
@@ -66,13 +66,13 @@ export interface Tailored extends Tailoring {
 const SKILLS_LINE = "skills-line";
 const SEPARATOR = /\s{0,3}[,|•;]\s{0,3}/;
 
-interface Wanted {
+export interface Wanted {
   skill: Skill;
   label: string;
 }
 
 /** The skills a job asks for, must-haves first, as the job writes them. */
-function wantedSkills(fit: FitAnalysis): Wanted[] {
+export function wantedSkills(fit: FitAnalysis): Wanted[] {
   const out = new Map<string, Wanted>();
   const ordered = [...fit.requirements].sort(
     (a, b) => Number(b.kind === "must") - Number(a.kind === "must"),
@@ -137,7 +137,7 @@ function wordingChanges(draft: CvDraft, wanted: Wanted[], cvText: string): Tailo
 }
 
 /** What a line says that the job asks for, and how much of it. */
-function relevance(fit: FitAnalysis) {
+export function relevance(fit: FitAnalysis) {
   const skills = new Map<string, { label: string; points: number }>();
   const words = new Map<string, { label: string; points: number }>();
   for (const requirement of fit.requirements) {
@@ -192,7 +192,7 @@ function orderChanges(draft: CvDraft, fit: FitAnalysis): TailorChange[] {
   return out;
 }
 
-const listed = (names: string[]) => names.join(", ").replace(/, ([^,]*)$/, " and $1");
+export const listed = (names: string[]) => names.join(", ").replace(/, ([^,]*)$/, " and $1");
 
 /**
  * Skills a job names that a CV shows by what the person did: "Led a team of 24" shows people

@@ -3120,3 +3120,136 @@ legend {
     width: 100%;
   }
 }
+
+/* The cover letter. */
+#cover-letter {
+  scroll-margin-top: 74px;
+}
+.letter-body {
+  grid-template-columns: 270px minmax(0, 1fr);
+}
+.letter-copy {
+  min-width: 108px;
+  gap: 8px;
+  font-size: 13px;
+}
+.clean-side.letter-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.letter-field {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.letter-field :is(input, textarea) {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 6px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.letter-field textarea {
+  resize: vertical;
+}
+.letter-field :is(input, textarea):focus {
+  outline: 2px solid var(--primary);
+}
+.letter-name {
+  padding: 0 6px;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.5px;
+}
+.letter-contact {
+  padding: 3px 6px 0;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.paper .letter-lines {
+  margin-top: 20px;
+}
+.letter-line {
+  position: relative;
+  margin-top: 12px;
+}
+.letter-line.is-bullet {
+  margin-top: 6px;
+  padding-left: 16px;
+}
+.letter-line .paper-text:focus {
+  outline-offset: -1px;
+}
+.letter-line.is-bullet::before {
+  content: "•";
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.paper .letter-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 6px 4px;
+}
+.letter-answers li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--good-soft);
+  color: var(--success);
+  font-size: 12px;
+  font-weight: 550;
+}
+.letter-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 6px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.letter-sign {
+  padding: 0 6px;
+  font-size: 14px;
+}
+.letter-count {
+  margin-top: 26px;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+@media (max-width: 760px) {
+  .letter-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .letter-field :is(input, textarea),
+  .letter-sign {
+    font-size: 16px;
+  }
+  .letter-line.is-bullet::before {
+    font-size: 16px;
+    line-height: 1.45;
+  }
+  .letter-copy {
+    min-width: 0;
+  }
+  .letter-add {
+    min-height: 40px;
+  }
+}

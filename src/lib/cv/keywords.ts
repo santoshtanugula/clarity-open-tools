@@ -83,7 +83,8 @@ efficiently clear clearly right key core main major world class leading high qua
 direct directly closely together related exposure basis hand term long short wide broad variety number different
 current future existing latest complete accurate accurately independently independent space sector industry
 industries south north east west setting settings similar size scale tight deadline deadlines detail details thinking thinker problem
-problems location india remote hybrid onsite office travel`.split(/\s+/);
+problems location india remote hybrid onsite office travel lakh lakhs crore crores day days week weeks month months year
+years two three four five six seven eight nine ten exp ug pg valid`.split(/\s+/);
 
 const PLAIN_NOUNS = new Set(PLAIN_WORDS);
 export const PLAIN = new Set([
@@ -371,7 +372,7 @@ export function keywordNote(keyword: JobKeyword): string {
 const TITLE_LABEL =
   /^(?:job title|title|position|role|designation|job role)\s{0,2}[:–-]\s{0,3}(.{2,80})$/i;
 export const TITLE_WORD =
-  /\b(manager|lead|leader|engineer|analyst|director|head|consultant|executive|specialist|designer|developer|officer|associate|architect|president|vp|avp|svp|partner|scientist|accountant|coordinator|administrator|recruiter|writer|editor|controller|strategist|owner|representative|advis[eo]r|buyer|planner|supervisor|counsel|marketer|auditor|trainer|teacher|professor|nurse|pharmacist|programmer|tester|chief|c[efomt]o)\b/i;
+  /\b(manager|lead|leader|engineer|analyst|director|head|consultant|executive|specialist|designer|developer|officer|associate|architect|president|vp|avp|svp|partner|scientist|accountant|coordinator|administrator|recruiter|writer|editor|controller|strategist|owner|representative|advis[eo]r|buyer|planner|supervisor|counsel|marketer|auditor|trainer|teacher|professor|nurse|pharmacist|programmer|tester|clerk|cashier|assistant|intern|trainee|tutor|lecturer|principal|founder|chef|doctor|physician|therapist|lawyer|operator|technician|electrician|mechanic|journalist|photographer|producer|agent|superintendent|chief|c[efomt]o)\b/i;
 
 /** The role title from the top of a job post, or "" when no line plainly states one. */
 export function jobTitle(jobText: string): string {
@@ -382,7 +383,10 @@ export function jobTitle(jobText: string): string {
     .filter(Boolean)
     .slice(0, 6);
   const tidy = (line: string) => {
-    const parts = line.split(/\s*(?:,|\||\(|\s[-–—]\s|\s@\s|\sat\s)\s*/i).filter(Boolean);
+    const parts = line
+      .replace(/^(?:urgent(?:ly)? |we(?:['’]| a)re )?hiring\b\s?[!:–-]{1,3}\s?(?:for )?/i, "")
+      .split(/\s*(?:,|\||\(|\s[-–—]\s|\s@\s|\sat\s)\s*/i)
+      .filter(Boolean);
     const first = parts[0] ?? "";
     // "Director, Operations": one bare word needs the part after it.
     const title = /\s/.test(first) || !parts[1] ? first : `${first}, ${parts[1]}`;
