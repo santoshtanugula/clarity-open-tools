@@ -35,6 +35,10 @@ describe("a CV line, said by the person", () => {
     ["Promoted to team lead in 8 months.", "I was promoted to team lead in 8 months"],
     ["Selected 9 vendors for packaging.", "I selected 9 vendors for packaging"],
     ["Selected for the leadership course.", "I was selected for the leadership course"],
+    ["Hired the best engineers for 3 teams.", "I hired the best engineers for 3 teams"],
+    ["Selected the best vendors for packaging.", "I selected the best vendors for packaging"],
+    ["Promoted the brand in 9 cities.", "I promoted the brand in 9 cities"],
+    ["Assigned to lead the Pune launch.", "I was assigned to lead the Pune launch"],
     ["Cost control: Reduced waste by 9%.", "I reduced waste by 9%"],
     ["Cut dues from Rs. 80 lakh to Rs. 22 lakh.", "I cut dues from Rs. 80 lakh to Rs. 22 lakh"],
     ["Built the billing API. Used by 40 merchants.", "I built the billing API"],
@@ -57,6 +61,9 @@ describe("a CV line, said by the person", () => {
     "Support desk and ticketing",
     "Saved [X] hours a week",
     "LED THE NATIONAL SALES TEAM",
+    "Awarded contracts to 12 vendors",
+    "Ranked 40 suppliers by price",
+    "Selected for 3 projects in a row",
     "Tally Prime, GST and TDS",
     "Dedicated professional with a passion for people",
     "",
@@ -226,6 +233,24 @@ describe("the letter", () => {
       /^Dear Asha,\n\nI would like to apply for the Supply Chain Manager role at Litware\./,
     );
     expect(text).toContain("\n\nI grew up near your first store.\n\n");
+  });
+
+  it.each([
+    [
+      "oldest job first",
+      "Clerk, Contoso    Jan 2016 – Dec 2019\n• Filed 90 claims a day.\nManager, Litware    Jan 2020 – Present\n• Led 9 people.",
+      "I have 11 years of experience and now work as a Manager at Litware.",
+    ],
+    [
+      "a job whose dates cannot be read",
+      "Clerk, Contoso    Jan 2016 – Dec 2019\n• Filed 90 claims a day.\nManager, Litware    since the merger\n• Led 9 people.",
+      undefined,
+    ],
+  ])("says which job is the latest only from the dates: %s", (_, jobs, text) => {
+    const cv = buildDraft(parseCv(`Asha Rao\n\nExperience\n${jobs}`));
+    const said = letterFacts(cv, "Requirements\n- Kafka", NOW).opening?.text;
+    if (text) expect(said).toBe(text);
+    else expect(said ?? "").not.toMatch(/recently as a Manager|now work/);
   });
 
   it("swaps, adds and removes lines, and never uses one twice", () => {

@@ -9,9 +9,25 @@
 /** Words in -ed that say what someone is, not what they did. */
 const NOT_DONE =
   /^(?:certified|dedicated|skilled|experienced|based|advanced|motivated|detailed|talented|qualified|seasoned|accomplished|focused|limited|unlimited|related|results?[- ]\w+ed|need|feed|speed|seed|breed|indeed|embed|unrelated|varied|dated|fixed|mixed|shared|red|medicated|wired|naked|aged)\b/i;
-/** "Promoted to manager": it was done to the person. */
-const DONE_TO_ME =
-  /^(?:(?:awarded|promoted|deputed|seconded|felicitated)\b(?! \d)|(?:recogni[sz]ed|selected|nominated|chosen|shortlisted|appointed|tasked|assigned|entrusted|trusted|invited|involved|elected|hired) (?:to|as|by|for|in|among|with|the best|best|one of)\b|(?:ranked|rated) (?:\d|#|in|among|by|as|the|best|first|top|no\b))/i;
+/** Done to the person beyond doubt: "Promoted to manager", "Selected for the leadership course". */
+const DONE_TO_ME = new RegExp(
+  "^(?:" +
+    [
+      "(?:promoted|deputed|seconded) (?:to|as|from|twice|within)",
+      "awarded (?:for|by|(?:the |an? )?(?:best|employee|star|gold|silver|scholarship|certificate))",
+      "(?:recogni[sz]ed|selected|nominated|chosen|shortlisted) (?:as|by|among|to)",
+      "(?:selected|nominated|chosen|shortlisted) for (?:the |an? )?(?:\\w+ ){0,3}(?:course|programme|program|award|scholarship|fellowship|committee)",
+      "recogni[sz]ed for",
+      "(?:appointed|assigned|elected|hired|invited|tasked|entrusted|trusted) (?:as|to|with|by)",
+      "ranked (?:#|\\d{1,3}(?:st|nd|rd|th)|first|second|third|among|in the top|top)",
+      "rated (?:#|as|by|among|in the top|top)",
+    ].join("|") +
+    ")\\b",
+  "i",
+);
+/** Could be either: "Awarded contracts to 12 vendors", "Selected for 3 projects". Left out. */
+const EITHER_WAY =
+  /^(?:awarded|ranked|rated)\b|^(?:recogni[sz]ed|selected|nominated|chosen|shortlisted|appointed|assigned|elected|hired|invited|tasked|trusted|entrusted) (?:for|in|with|from|on|at)\b/i;
 const PAST =
   /^(?:[a-z]{2,20}(?:-[a-z]{2,20})?ed|built|led|ran|cut|grew|won|made|set|drove|wrote|rewrote|rebuilt|sold|bought|brought|taught|kept|spent|sent|met|took|held|oversaw|began|gave|found|chose|drew|spoke|dealt|sought|put|split|paid|laid|rose|undertook|overcame|foresaw|spun|shot|got|told)\b/i;
 const VERBS =
@@ -68,7 +84,7 @@ function opening(text: string, stillThere: boolean): string | null {
     const now = stillThere && DUTY.test(rest);
     return `I ${now ? "am" : "was"} ${lead}${lowerFirst(rest)}`;
   }
-  if (NOT_DONE.test(rest)) return null;
+  if (NOT_DONE.test(rest) || EITHER_WAY.test(rest)) return null;
   if (PAST.test(rest)) return `I ${lead}${lowerFirst(rest)}`;
   if (ONGOING.test(rest)) return `I ${stillThere ? "am" : "was"} ${lead}${lowerFirst(rest)}`;
   const plain = PRESENT.exec(rest) ?? PRESENT_S.exec(rest) ?? PRESENT_OR_NOUN.exec(rest);

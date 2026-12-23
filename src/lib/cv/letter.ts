@@ -9,7 +9,7 @@
  * What the job asks for and the CV does not show is never claimed. It is returned as
  * `notClaimed`, so the screen can say so.
  */
-import { draftToText, type CvDraft } from "./draft";
+import { draftToText, isJob, latestRole, type CvDraft } from "./draft";
 import { analyseFit, experienceMonths, type FitAnalysis } from "./fit";
 import { firstPerson } from "./first-person";
 import { jobAbout } from "./job-about";
@@ -85,7 +85,6 @@ const LONGEST = 260;
 const WEAK =
   /^(?:I (?:am|was) (?:responsible|accountable|in charge|part|involved|helping|assisting|working|participating)|I (?:helped|assisted|worked (?:on|with)|participated|supported))\b/i;
 const STILL = /\b(?:present|current(?:ly)?|now|till date|to date|today|ongoing|date)\b/i;
-const NOT_A_JOB = /\b(?:career break|sabbatical|maternity|parental leave|gap)\b/i;
 
 /** "Accounts Manager, Contoso Foods, Kochi" is a title and a company. */
 export function headingParts(heading: string): { title: string; company: string } {
@@ -160,12 +159,10 @@ function pointsOf(draft: CvDraft, measure: ReturnType<typeof answeredBy>): Lette
   const seen = new Set<string>();
   const roles = draft.sections
     .filter((s) => s.kind === "experience" || s.kind === "projects")
-    .flatMap((s) =>
-      s.roles.map((r) => ({ ...r, job: s.kind === "experience" && !NOT_A_JOB.test(r.heading) })),
-    )
+    .flatMap((s) => s.roles.map((r) => ({ ...r, job: s.kind === "experience" && isJob(r) })))
     .filter((r) => r.job || r.lines.length);
   roles.forEach((role, i) => {
-    if (NOT_A_JOB.test(role.heading)) return;
+    if (role.heading && !isJob(role)) return;
     const { company } = role.job ? headingParts(role.heading) : { company: "" };
     for (const line of role.lines) {
       const said = firstPerson(line.text, STILL.test(role.dates));
@@ -208,9 +205,7 @@ export function bestPoints(points: LetterPoint[]): string[] {
 function openingOf(draft: CvDraft, cvText: string, now: Date): LetterFacts["opening"] {
   const experience = experienceMonths(parseCv(cvText).roles, now);
   const years = experience?.complete ? Math.floor(experience.months / 12) : 0;
-  const role = draft.sections
-    .find((s) => s.kind === "experience")
-    ?.roles.find((r) => r.heading && !NOT_A_JOB.test(r.heading));
+  const role = latestRole(draft, now);
   const { title, company } = headingParts(role?.heading ?? "");
   const have = years >= 1 ? `I have ${years} ${years === 1 ? "year" : "years"} of experience` : "";
   if (!title) return have ? { text: `${have}.`, from: "The dates of your jobs" } : null;

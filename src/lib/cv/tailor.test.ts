@@ -147,6 +147,16 @@ describe("tailorCv", () => {
     expect(text.indexOf("newsletter")).toBeLessThan(text.indexOf("events"));
   });
 
+  it("takes the headline from the latest job by its dates, not by its place", () => {
+    const cv = (last: string) =>
+      buildDraft(
+        parseCv(
+          `Asha Rao\n\nExperience\nClerk, Contoso    Jan 2016 – Dec 2019\n• Filed 90 claims.\nManager, Litware    ${last}\n• Led 9 people.`,
+        ),
+      );
+    expect(kinds(cv("Jan 2020 – Present"), job("Kafka"))["headline"]).toBe("Manager");
+  });
+
   it("never touches a part the person has edited since", () => {
     const draft = cvWith(["Run procure to pay for 240 vendors."]);
     const { draft: next, tailored } = tailorAll(draft, job("P2P"), NOW);

@@ -26,6 +26,15 @@ describe("the cover letter in CV Check", () => {
     expect(points()).toEqual(before);
   });
 
+  it("can add a line back after the last one is removed", () => {
+    while (panel().queryAllByLabelText("Point").length) {
+      fireEvent.focus(panel().getAllByLabelText("Point")[0]!);
+      fireEvent.click(panel().getByRole("button", { name: "Remove" }));
+    }
+    fireEvent.click(panel().getByRole("button", { name: /add another line/i }));
+    expect(points()).toHaveLength(1);
+  });
+
   it("puts what the person types into the letter, and copies it", async () => {
     const writeText = vi.fn((_text: string) => Promise.resolve());
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });

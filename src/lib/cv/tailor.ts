@@ -18,6 +18,7 @@ import {
   addSummary,
   draftToText,
   editLine,
+  latestRole,
   SUMMARY_LINE,
   type CvDraft,
   type DraftLine,
@@ -287,17 +288,15 @@ function skillsChange(draft: CvDraft, wanted: Wanted[], fit: FitAnalysis): Tailo
 }
 
 /** "Accounts Manager, Contoso Foods" gives "Accounts Manager". */
-function latestTitle(draft: CvDraft): string {
-  const role = draft.sections
-    .find((s) => s.kind === "experience")
-    ?.roles.find((r) => r.lines.length);
+function latestTitle(draft: CvDraft, now: Date): string {
+  const role = latestRole(draft, now);
   const parts = (role?.heading ?? "").split(/\s*(?:,|\||\(|\s[-–—]\s|\sat\s)\s*/).filter(Boolean);
   return parts.find((p) => TITLE_WORD.test(p) && p.split(" ").length <= 6) ?? "";
 }
 
 function openingChanges(draft: CvDraft, wanted: Wanted[], now: Date): TailorChange[] {
   const out: TailorChange[] = [];
-  const title = latestTitle(draft);
+  const title = latestTitle(draft, now);
   if (!title) return out;
   if (!draft.title.trim())
     out.push({

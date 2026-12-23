@@ -44,7 +44,10 @@ export function CoverLetter({
 
   const text = letterText(letter, facts.name);
   const more = addPoint(facts, choices);
+  // Under the last point or, when there is none left, where the first would go.
   const lastPoint = letter.map((l) => l.bullet).lastIndexOf(true);
+  const addUnder =
+    lastPoint >= 0 ? lastPoint : letter.findIndex((l) => l.id === "more" || l.id === "close") - 1;
 
   const fill = (key: keyof typeof FILLS, value: string) => {
     const { [FILLS[key]]: _replaced, ...edits } = choices.edits ?? {};
@@ -113,7 +116,7 @@ export function CoverLetter({
             )}
           </div>
         )}
-        {i === lastPoint && more && (
+        {i === addUnder && more && (
           <button type="button" className="letter-add" onClick={() => onChoices(more)}>
             <Plus size={14} aria-hidden="true" /> Add another line from your CV
           </button>
