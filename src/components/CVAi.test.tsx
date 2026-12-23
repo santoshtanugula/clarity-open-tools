@@ -282,3 +282,21 @@ describe("Explain my fit (AI)", () => {
     );
   });
 });
+
+it("puts an AI version into the clean CV when the person picks it", async () => {
+  await renderTool(mockClient());
+  fireEvent.change(document.querySelector("#cv-text")!, { target: { value: CV_TEXT } });
+  fireEvent.click(screen.getByRole("button", { name: /check my cv/i }));
+  const row = screen
+    .getAllByText(WEAK_LINE)
+    .map((el) => el.closest("article"))
+    .find(Boolean)!;
+  fireEvent.click(await within(row).findByRole("button", { name: /make it stronger/i }));
+  const agree = within(row).queryByRole("button", { name: "Use AI" });
+  if (agree) fireEvent.click(agree);
+  fireEvent.click(await within(row).findByRole("button", { name: "Use version 1 in my clean CV" }));
+  const clean = within(screen.getByRole("region", { name: "Your clean CV" }));
+  expect(clean.getByDisplayValue(REWRITE.versions[0]!)).toBeInTheDocument();
+  expect(clean.queryByDisplayValue(WEAK_LINE)).toBeNull();
+  expect(clean.getByText(/3 parts in \[brackets\] still need/)).toBeInTheDocument();
+});

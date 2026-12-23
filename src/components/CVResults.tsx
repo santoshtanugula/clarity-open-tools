@@ -15,7 +15,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 function Summary({ overall }: { overall: Overall }) {
   if (overall.kind === "too-few") {
     return (
-      <div className="summary-card">
+      <div className="summary-card" id="cv-score">
         <div>
           <p className="eyebrow">NOT ENOUGH TO SCORE</p>
           <h3>{overall.headline}</h3>
@@ -25,7 +25,7 @@ function Summary({ overall }: { overall: Overall }) {
     );
   }
   return (
-    <div className="summary-card">
+    <div className="summary-card" id="cv-score">
       <div className="score-ring">
         <strong data-testid="overall-score">{overall.score}</strong>
         <span>/ 100</span>
@@ -120,6 +120,26 @@ function FixItem({ item }: { item: CheckItem }) {
   );
 }
 
+/** Jumps to each part of a long page of results. */
+function ResultsNav({ items }: { items: ([string, string] | null)[] }) {
+  return (
+    <nav className="results-nav" aria-label="Your results">
+      {items.map(
+        (item) =>
+          item && (
+            <button
+              type="button"
+              key={item[0]}
+              onClick={() => document.getElementById(item[0])?.scrollIntoView?.({ block: "start" })}
+            >
+              {item[1]}
+            </button>
+          ),
+      )}
+    </nav>
+  );
+}
+
 function FitPrompt() {
   return (
     <section className="panel fit-panel" aria-label="Job fit">
@@ -162,6 +182,10 @@ interface CVResultsProps {
   keywords?: ReactNode;
   /** The step on to Mock Interview. */
   practise?: ReactNode;
+  /** What hiring software reads from the CV. */
+  robot?: ReactNode;
+  /** The clean CV to edit and download. */
+  clean?: ReactNode;
   /** True when these are the results of the built-in made-up CV. */
   madeUp?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
@@ -174,6 +198,8 @@ export function CVResults({
   fit,
   keywords,
   practise,
+  robot,
+  clean,
   madeUp = false,
   headingRef,
   lineAction,
@@ -209,15 +235,26 @@ export function CVResults({
           ))}
         </div>
       )}
+      {!sample && (
+        <ResultsNav
+          items={[
+            ["cv-score", "Score"],
+            keywords || fit ? ["job-match", "Job match"] : null,
+            ["cv-lines", "Lines"],
+            robot ? ["robot-view", "Robot view"] : null,
+            clean ? ["clean-cv", "Clean CV"] : null,
+          ]}
+        />
+      )}
       <Summary overall={shown.overall} />
       {!sample && (keywords || fit) && (
-        <div className="job-match">
+        <div className="job-match" id="job-match">
           {keywords}
           {fit}
         </div>
       )}
       {!sample && practise}
-      <div className="panel">
+      <div className="panel" id="cv-lines">
         <h3>Line-by-line review</h3>
         <p className="muted">
           {sample
@@ -267,6 +304,8 @@ export function CVResults({
         </section>
         {sample ? <CVFit analysis={SAMPLE_FIT} overrides={{}} sample /> : !fit && <FitPrompt />}
       </div>
+      {!sample && robot}
+      {!sample && clean}
       {!sample && <StarPrompt />}
     </section>
   );

@@ -1,4 +1,5 @@
-import { Sparkles } from "lucide-react";
+import { useState } from "react";
+import { FileCheck2, Sparkles } from "lucide-react";
 
 import { AiConsentNotice } from "./ai/AiConsentNotice";
 import { AdjustedNote, AiText, CopyButton } from "./ai/AiText";
@@ -36,7 +37,17 @@ function RequestStatus<T>({ state, loading }: { state: AiRequestState<T>; loadin
  * "Make it stronger (AI)" under one CV line: two stronger versions, each with a copy
  * button and its placeholders marked.
  */
-export function CVAiLine({ text, role }: { text: string; role?: string | undefined }) {
+export function CVAiLine({
+  text,
+  role,
+  onUse,
+}: {
+  text: string;
+  role?: string | undefined;
+  /** Puts a version into the clean CV in place of this line. */
+  onUse?: ((version: string) => void) | undefined;
+}) {
+  const [used, setUsed] = useState<string | null>(null);
   const client = useAiClient();
   const { state, run, accept, decline } = useAiRequest<Rewrite>();
   const ask = () => run(() => client.rewrite({ line: text, role }));
@@ -68,7 +79,23 @@ export function CVAiLine({ text, role }: { text: string; role?: string | undefin
                   <p>
                     <AiText text={version} />
                   </p>
-                  <CopyButton text={version} label={`Copy version ${i + 1}`} />
+                  <span className="flex flex-wrap items-center gap-x-5">
+                    <CopyButton text={version} label={`Copy version ${i + 1}`} />
+                    {onUse && (
+                      <button
+                        type="button"
+                        className="text-button"
+                        aria-label={`Use version ${i + 1} in my clean CV`}
+                        onClick={() => {
+                          onUse(version);
+                          setUsed(version);
+                        }}
+                      >
+                        <FileCheck2 size={14} aria-hidden="true" />
+                        {used === version ? "In your clean CV" : "Use in my clean CV"}
+                      </button>
+                    )}
+                  </span>
                 </li>
               ))}
             </ol>

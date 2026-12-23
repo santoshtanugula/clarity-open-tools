@@ -8,8 +8,10 @@
  */
 import { useSyncExternalStore } from "react";
 
+import type { CvDraft } from "@/lib/cv/draft";
 import type { FitAnalysis, Override } from "@/lib/cv/fit";
 import type { CvReview } from "@/lib/cv/review";
+import type { FileLayout } from "@/lib/cv/robot";
 
 export interface CareerSession {
   cvText: string;
@@ -17,6 +19,10 @@ export interface CareerSession {
   file: { name: string; pages: number | null } | null;
   jobText: string;
   review: CvReview | null;
+  /** How the uploaded file is laid out. Null for pasted text. */
+  layout: FileLayout | null;
+  /** The clean CV, with the person's edits. */
+  draft: CvDraft | null;
   fit: { job: string; analysis: FitAnalysis } | null;
   overrides: Record<string, Override>;
   /** True once an interview built from this CV has been finished. */
@@ -28,6 +34,8 @@ const EMPTY: CareerSession = {
   file: null,
   jobText: "",
   review: null,
+  layout: null,
+  draft: null,
   fit: null,
   overrides: {},
   practised: false,

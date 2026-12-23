@@ -7,6 +7,9 @@
  * turning positioned PDF text into lines, the size limit) carry the tests.
  */
 
+import { findGutter, splitAtGutter } from "./columns";
+import type { FileLayout } from "./robot";
+
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 /** We stop reading text after this many pages. The page count still reports the full length. */
@@ -43,6 +46,8 @@ export interface CvFileText {
   /** Page count for a PDF. Word files do not record one, so it is null. */
   pages: number | null;
   kind: "pdf" | "docx";
+  /** How the file is laid out, for the robot view. */
+  layout?: FileLayout;
 }
 
 const startsWith = (bytes: Uint8Array, signature: number[], at = 0) =>
@@ -225,11 +230,42 @@ const loadPdfReader = () =>
 
 const loadWordReader = () => (import.meta.env.SSR ? null : import("mammoth/mammoth.browser"));
 
+/** Draws the first page as a small picture. Null when it cannot: the text is what matters. */
+async function firstPagePicture(
+  pdfjs: typeof import("pdfjs-dist/legacy/build/pdf.mjs"),
+  bytes: Uint8Array,
+): Promise<string | null> {
+  const canvas = document.createElement("canvas");
+  if (typeof canvas.toDataURL !== "function" || !window.CanvasRenderingContext2D) return null;
+  const task = pdfjs.getDocument({
+    data: bytes,
+    useWorkerFetch: false,
+    useWasm: false,
+    enableXfa: false,
+    verbosity: 0,
+  });
+  try {
+    const page = await (await task.promise).getPage(1);
+    const viewport = page.getViewport({ scale: 1000 / page.getViewport({ scale: 1 }).width });
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvas, viewport }).promise;
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } catch {
+    return null;
+  } finally {
+    await task.destroy().catch(() => undefined);
+  }
+}
+
 async function readPdf(bytes: Uint8Array): Promise<CvFileText> {
   const loaded = await loadPdfReader();
   if (!loaded) throw new CvReadError("not-in-browser");
   const [pdfjs, worker] = loaded;
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+
+  // The reader takes the bytes for itself, so the picture of the page needs its own copy.
+  const copy = bytes.slice();
 
   // The file is handed over as bytes we already hold. The extras that the
   // reader could otherwise fetch (fonts, colour tables, image decoders) are
@@ -246,6 +282,8 @@ async function readPdf(bytes: Uint8Array): Promise<CvFileText> {
   try {
     const pdf = await task.promise;
     const pageTexts: string[] = [];
+    const acrossTexts: string[] = [];
+    let columns = false;
     const last = Math.min(pdf.numPages, MAX_PAGES_READ);
     for (let n = 1; n <= last; n++) {
       const page = await pdf.getPage(n);
@@ -262,11 +300,33 @@ async function readPdf(bytes: Uint8Array): Promise<CvFileText> {
           height: raw.height,
         });
       }
-      pageTexts.push(groupIntoLines(items).join("\n"));
+      // Side-by-side columns are read one after the other. Simple software reads straight
+      // across, which is kept for the robot view.
+      const across = groupIntoLines(items).join("\n");
+      const gutter = findGutter(items);
+      if (gutter) columns = true;
+      acrossTexts.push(across);
+      pageTexts.push(
+        gutter
+          ? splitAtGutter(items, gutter)
+              .map((part) => groupIntoLines(part).join("\n"))
+              .join("\n")
+          : across,
+      );
     }
     const text = pageTexts.filter(Boolean).join("\n\n");
     if (!hasReadableText(text)) throw new CvReadError("no-text");
-    return { text, pages: pdf.numPages, kind: "pdf" };
+    const layout: FileLayout = {
+      kind: "pdf",
+      robotText: acrossTexts.filter(Boolean).join("\n\n"),
+      picture: await firstPagePicture(pdfjs, copy),
+      columns,
+      headerText: "",
+      textBoxes: 0,
+      tables: 0,
+      pictures: 0,
+    };
+    return { text, pages: pdf.numPages, kind: "pdf", layout };
   } catch (error) {
     if (error instanceof CvReadError) throw error;
     const name = (error as { name?: string } | null)?.name;
@@ -294,9 +354,24 @@ async function readDocx(bytes: Uint8Array): Promise<CvFileText> {
     // A zip that is not a Word file, a locked file or a broken one all end here.
     throw new CvReadError("damaged");
   }
-  const text = htmlToText(html);
+  const body = htmlToText(html);
+  let found = { headerText: "", textBoxes: 0, tables: 0, pictures: 0 };
+  try {
+    found = (await import("./docx-layout")).readDocxLayout(bytes);
+  } catch {
+    // The words were read; only the layout notes are missing.
+  }
+  // Contact details are often typed in the page header, so read them too.
+  const text = [found.headerText, body].filter(Boolean).join("\n");
   if (!hasReadableText(text)) throw new CvReadError("damaged");
-  return { text, pages: null, kind: "docx" };
+  const layout: FileLayout = {
+    kind: "docx",
+    robotText: body,
+    picture: null,
+    columns: false,
+    ...found,
+  };
+  return { text, pages: null, kind: "docx", layout };
 }
 
 /**

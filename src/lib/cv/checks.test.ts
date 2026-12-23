@@ -39,6 +39,7 @@ function tidy(change: Partial<ParsedCv> = {}): ParsedCv {
     ]),
   ];
   return {
+    preamble: [],
     contact: {
       email: "meera.iyer@example.com",
       phone: "+91 98765 43210",

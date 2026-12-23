@@ -4,14 +4,18 @@ import { CVAiFit, CVAiLine } from "./CVAi";
 import { CVFit } from "./CVFit";
 import { CVInput, type FileState } from "./CVInput";
 import { CVResults } from "./CVResults";
+import { CleanCv } from "./CleanCv";
+import { RobotView } from "./RobotView";
 import { JobKeywords } from "./JobKeywords";
 import { PractiseBand } from "./PractiseBand";
 import type { FitExplainInput } from "@/lib/ai/types";
 import { analyseFit, fitOutcome, type FitAnalysis, type Override } from "@/lib/cv/fit";
 import { DEMO_CV, DEMO_JOB } from "@/lib/cv/demo";
+import { buildDraft, draftToText, editLine, scoredLines, type CvDraft } from "@/lib/cv/draft";
 import { matchKeywords } from "@/lib/cv/keywords";
 import { CvReadError, readCvFile } from "@/lib/cv/read-file";
 import { reviewCv, type CvReview } from "@/lib/cv/review";
+import type { FileLayout } from "@/lib/cv/robot";
 import { previewQuestions } from "@/lib/interview/tailored";
 import { sessionStore } from "@/lib/session";
 
@@ -53,6 +57,8 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
   );
   const [jobText, setJobText] = useState(before.jobText);
   const [review, setReview] = useState<CvReview | null>(before.review);
+  const [layout, setLayout] = useState<FileLayout | null>(before.layout);
+  const [draft, setDraft] = useState<CvDraft | null>(before.draft);
   const [cvError, setCvError] = useState("");
   const [fitError, setFitError] = useState("");
   const [status, setStatus] = useState("");
@@ -75,8 +81,10 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       review,
       fit,
       overrides,
+      layout,
+      draft,
     });
-  }, [cvText, file, jobText, review, fit, overrides]);
+  }, [cvText, file, jobText, review, fit, overrides, layout, draft]);
 
   const keywords = useMemo(
     () => (fit && review ? matchKeywords(fit.job, fit.analysis, review.text) : null),
@@ -114,6 +122,8 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
         ? ` from ${count(next.parsed.roles.length, "role", "roles")}`
         : "";
       setReview(next);
+      // Checking the same text again keeps the edits already made to the clean CV.
+      if (text !== review?.text || !draft) setDraft(buildDraft(next.parsed));
       setCvError("");
       setFitError("");
       setStatus(
@@ -141,6 +151,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       if (read !== latestRead.current) return; // a newer file was chosen meanwhile
       setCvText(result.text);
       setFile({ status: "read", name: chosen.name, pages: result.pages });
+      setLayout(result.layout ?? null);
       const pages = result.pages === null ? "" : `${count(result.pages, "page", "pages")} from `;
       runCheck(result.text, result.pages, `Read ${pages}${chosen.name}. `);
     } catch (error) {
@@ -161,6 +172,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       setCvError("Upload your CV or paste the text first.");
       return;
     }
+    if (file.status !== "read" || cvText !== review?.text) setLayout(null);
     // The page count belongs to the uploaded file, so it is only used while that file is loaded.
     runCheck(cvText, file.status === "read" ? file.pages : null);
   };
@@ -179,12 +191,32 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
     setJobText(DEMO_JOB);
     setFile({ status: "idle" });
     setReview(checked);
+    setLayout(null);
+    setDraft(buildDraft(checked.parsed));
     setFit({ job: DEMO_JOB, analysis });
     setOverrides({});
     setCvError("");
     setFitError("");
     setStatus("These results are for a made-up CV and a made-up job. Replace them with your own.");
     setResultsShown((n) => n + 1);
+  };
+
+  /** Runs the whole check on the clean CV as it stands now. */
+  const handleCheckDraft = () => {
+    if (!draft) return;
+    const text = draftToText(draft);
+    setCvText(text);
+    setFile({ status: "idle" });
+    setLayout(null);
+    runCheck(text, null);
+  };
+
+  /** Puts an AI version of a line into the clean CV, in place of the line it was made from. */
+  const putInDraft = (original: string) => {
+    const line = review && scoredLines(buildDraft(review.parsed)).find((l) => l.text === original);
+    if (!line) return undefined;
+    return (version: string) =>
+      setDraft((current) => current && editLine(current, line.id, version));
   };
 
   const handleFit = () => {
@@ -261,6 +293,28 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
             />
           )
         }
+        robot={
+          review && (
+            <RobotView
+              key={resultsShown}
+              text={review.text}
+              parsed={review.parsed}
+              layout={layout}
+            />
+          )
+        }
+        clean={
+          review &&
+          draft && (
+            <CleanCv
+              review={review}
+              draft={draft}
+              onDraft={setDraft}
+              onReset={() => setDraft(buildDraft(review.parsed))}
+              onCheck={handleCheckDraft}
+            />
+          )
+        }
         lineAction={
           aiEnabled && review
             ? (line) => (
@@ -268,6 +322,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
                   key={line.text}
                   text={line.text}
                   role={review.parsed.roles.find((r) => r.bullets.includes(line.text))?.heading}
+                  onUse={putInDraft(line.text)}
                 />
               )
             : undefined
