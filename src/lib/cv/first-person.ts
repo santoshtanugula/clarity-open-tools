@@ -65,7 +65,7 @@ const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1
 export function firstPerson(line: string, stillThere: boolean): string | null {
   const text = firstSentence(line.replace(/\s+/g, " ").trim());
   // "I" is there already, or half the line is in capitals.
-  if (/^I(?:'ve|’ve)?\s/.test(text)) return text;
+  if (/^I(?:'ve|’ve)?\s/.test(text)) return text.replace(/^I also /, "I ");
   if (/\[[^\]]*\]/.test(text) || text.length < 12) return null;
   const letters = text.replace(/[^\p{L}]/gu, "");
   if (letters.replace(/[^\p{Lu}]/gu, "").length > letters.length * 0.5) return null;

@@ -13,6 +13,9 @@ const LETTERED = /^\(?[a-h][.)]\s{1,3}(?=\S)/;
 /** Lines about the hiring itself: who is hiring, how to apply, when to join. */
 const NOT_ASKED = [
   /^(?:please |kindly |interested candidates (?:can |may |should )?)?(?:send|share|email|mail|forward|drop|submit|whatsapp) (?:us |me |in )?(?:your |the |an? )?(?:updated |latest )?(?:cv|cvs|resume|resumes|résumé|profile|application|details)\b/i,
+  /^(?:please |kindly )?(?:dm|pm|inbox|ping|message|comment)\b.{0,60}\b(?:cv|resume|résumé|me|us|interested|details)\b/i,
+  /^(?=.{0,200}\S@\S)(?=.{0,200}\b(?:cv|resume|résumé|apply|send|share|contact|write|mail|email|reach|queries|questions)\b)/i,
+  /^(?:salary|ctc|stipend|pay)\b.{0,20}\d/i,
   /^(?:to apply|apply (?:now|here|at|by|via|through)|contact|call|for (?:more )?details)\b/i,
   /^(?:only )?immediate joiners?\b|^notice period\b/i,
   /^(?!what|who)(?!.*(?:\d|\bmust\b|\brequired?\b|\bexperience)).{0,80}\b(?:is|are) (?:now |currently )?(?:hiring|looking for|seeking|recruiting) (?:an?|the|for|our|talented|experienced)\b/i,

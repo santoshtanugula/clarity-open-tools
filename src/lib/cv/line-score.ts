@@ -57,7 +57,10 @@ function startsWithVerb(line: string): boolean {
 }
 
 export function lineScore(text: string): LineScore {
-  const line = String(text ?? "").trim();
+  // "I taught" starts with what they did as much as "Taught".
+  const line = String(text ?? "")
+    .trim()
+    .replace(/^I (?=[a-z])/, "");
   if (!line) return { score: 0, has: [], missing: ["Write the line"] };
 
   const has: string[] = [];

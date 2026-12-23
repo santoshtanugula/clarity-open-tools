@@ -33,3 +33,23 @@ export function looksLikeTitle(line: string): boolean {
   const capitalised = long.filter((w) => /^[^A-Za-z]{0,2}[A-Z]/.test(w)).length;
   return capitalised / long.length >= 0.6;
 }
+
+/** Time away from work. It has dates like a job, but it is not years of experience. */
+export const NOT_A_JOB = /\b(?:career break|sabbatical|maternity|parental leave|gap)\b/i;
+
+const SHORT_FORM =
+  /\b(?:Rs|No|Nos|Pvt|Ltd|Dr|Mr|Ms|Mrs|vs|approx|e\.g|i\.e|etc|St|Inc|Co|[A-Z])\.$/i;
+
+/** The sentences of a paragraph. "Rs. 80 lakh" and "Contoso Pvt. Ltd." do not end one. */
+export function sentencesIn(text: string): string[] {
+  const out: string[] = [];
+  let open = "";
+  for (const piece of text.split(/(?<=[.!?])\s{1,3}(?=[A-Z0-9₹])/)) {
+    open = open ? `${open} ${piece}` : piece;
+    if (SHORT_FORM.test(open)) continue;
+    out.push(open.trim());
+    open = "";
+  }
+  if (open.trim()) out.push(open.trim());
+  return out;
+}
