@@ -411,7 +411,7 @@ describe("job fit", () => {
     const missing = within(
       fitCard().getByText("Experience with Salesforce dashboards").closest("li") as HTMLElement,
     );
-    expect(missing.getByText(/Not found: salesforce, dashboards/)).toBeInTheDocument();
+    expect(missing.getByText(/Not found: Salesforce, dashboards/)).toBeInTheDocument();
     const met = within(
       fitCard().getByText("Customer complaints and escalations").closest("li") as HTMLElement,
     );

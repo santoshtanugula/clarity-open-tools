@@ -472,6 +472,7 @@ describe("analyseAnswer: every line comes from a rule", () => {
       plainWords(120);
     const analysis = analyseAnswer(text, 75, "story");
     expect(rules(analysis)).toEqual([
+      "shape-good",
       "length-good",
       "pace-good",
       "fillers-few",
@@ -585,8 +586,10 @@ describe("summarise", () => {
 
   it("names one thing that went well, only when a rule supports it", () => {
     const summary = summarise([analyseAnswer(strong, 70, "story"), analyseAnswer(strong, 70)]);
-    expect(summary.wentWell?.rule).toBe("result-yes");
-    expect(summary.wentWell?.text).toBe("You said what changed in 2 of 2 answers.");
+    expect(summary.wentWell?.rule).toBe("shape-good");
+    expect(summary.wentWell?.text).toBe(
+      "2 of 2 answers had a clear story: background, what you did, what changed.",
+    );
   });
 
   it("names nothing that went well when no rule supports it", () => {
@@ -604,7 +607,9 @@ describe("summarise", () => {
     expect(summary.questions).toBe(2);
     expect(summary.answered).toBe(1);
     expect(summary.workOn).toEqual([]);
-    expect(summary.wentWell?.text).toBe("You said what changed in 1 of 1 answer.");
+    expect(summary.wentWell?.text).toBe(
+      "1 of 1 answer had a clear story: background, what you did, what changed.",
+    );
   });
 
   it("copes with no answers at all", () => {

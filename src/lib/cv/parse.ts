@@ -9,10 +9,22 @@
  * very long or deliberately awkward text is read in a fraction of a second.
  */
 
+import { findDateRange, MAX_LINE_CHARS, monthIndex, type DateRange } from "./dates";
+import {
+  COMPANY_ENDINGS,
+  isBulletLine,
+  LONE_BULLET,
+  looksLikeTitle,
+  stripBullet,
+  words,
+} from "./lines";
+import { plainRoleLines } from "./role-lines";
+
+export { findDateRange, monthIndex, type DateRange } from "./dates";
+export { isBulletLine, looksLikeTitle, stripBullet } from "./lines";
+
 /** Text beyond this length is ignored. A real CV is a small fraction of it. */
 const MAX_CHARS = 200_000;
-/** A single line longer than this is cut. No CV line is ever this long. */
-const MAX_LINE_CHARS = 2_000;
 
 export type SectionKind =
   | "summary"
@@ -68,108 +80,8 @@ export interface ParsedCv {
 }
 
 // ---------------------------------------------------------------------------
-// Dates
-// ---------------------------------------------------------------------------
-
-const MONTH_NAMES = [
-  "jan",
-  "feb",
-  "mar",
-  "apr",
-  "may",
-  "jun",
-  "jul",
-  "aug",
-  "sep",
-  "oct",
-  "nov",
-  "dec",
-];
-const MONTH =
-  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
-const YEAR = "(?:19|20)\\d{2}";
-const DAY = "(?:0?[1-9]|[12]\\d|3[01])";
-const MONTH_NUMBER = "(?:0?[1-9]|1[0-2])";
-/** One date: "Apr 2019", "1 April 2019", "Apr'19", "04/2019", "01/04/2019", "2019-04" or "2019". */
-const ONE_DATE =
-  `(?:(?:${DAY}(?:st|nd|rd|th)?\\s)?${MONTH}\\.?,?\\s{0,2}'?(?:${YEAR}|\\d{2})(?!\\d)` +
-  `|(?:${DAY}[/.-])?${MONTH_NUMBER}\\s?[/.]\\s?${YEAR}` +
-  `|${YEAR}[-/.](?:0[1-9]|1[0-2])(?!\\d)` +
-  `|${YEAR})`;
-const STILL_HERE = "(?:present|current(?:ly)?|till\\s?date|to\\s?date|till\\snow|now|ongoing|date)";
-const BETWEEN = "\\s{0,3}(?:-{1,2}|–|—|to|till|until|upto|up\\sto)\\s{0,3}";
-const DATE_RANGE = new RegExp(
-  `(?<![A-Za-z0-9/.-])(${ONE_DATE})${BETWEEN}(${ONE_DATE}|${STILL_HERE})(?![A-Za-z0-9])`,
-  "i",
-);
-const STILL_HERE_ONLY = new RegExp(`^${STILL_HERE}$`, "i");
-
-export interface DateRange {
-  /** Start and end exactly as written. */
-  start: string;
-  end: string;
-  /** Where the range sits in the line. */
-  index: number;
-  length: number;
-}
-
-/** Finds the first "start to end" date range in a line, or null. */
-export function findDateRange(line: string): DateRange | null {
-  const m = DATE_RANGE.exec(line.slice(0, MAX_LINE_CHARS));
-  if (!m || m[1] === undefined || m[2] === undefined) return null;
-  return { start: m[1], end: m[2], index: m.index, length: m[0].length };
-}
-
-/**
- * Turns a date as written into a count of months (year × 12 + month), so two
- * dates can be compared. A bare year is read as January when it starts a role
- * and December when it ends one, so that no gap is made up between
- * "2015 - 2017" and "2018 - 2020". Returns null when the date cannot be read.
- */
-export function monthIndex(
-  raw: string | undefined,
-  now: Date = new Date(),
-  bareYearAs: "start" | "end" = "start",
-): number | null {
-  const s = (raw ?? "").trim().toLowerCase().slice(0, 40);
-  if (!s) return null;
-  if (STILL_HERE_ONLY.test(s)) return now.getFullYear() * 12 + now.getMonth();
-
-  const named = MONTH_NAMES.findIndex((m) => s.includes(m));
-  const fullYear = /(19|20)\d{2}/.exec(s);
-  if (!fullYear) {
-    // "Apr'19": a month name with a two-digit year.
-    const short = /[a-z.,]\s{0,2}'?(\d{2})$/.exec(s);
-    if (named < 0 || !short) return null;
-    const twoDigits = Number(short[1]);
-    const century = twoDigits <= (now.getFullYear() % 100) + 1 ? 2000 : 1900;
-    return (century + twoDigits) * 12 + named;
-  }
-  const year = Number(fullYear[0]);
-  if (named >= 0) return year * 12 + named;
-  const yearFirst = /^(?:19|20)\d{2}[-/.](0[1-9]|1[0-2])$/.exec(s);
-  if (yearFirst) return year * 12 + Number(yearFirst[1]) - 1;
-  const monthFirst = /(?:^|[/.-])(0?[1-9]|1[0-2])\s?[/.]\s?(?:19|20)\d{2}$/.exec(s);
-  if (monthFirst) return year * 12 + Number(monthFirst[1]) - 1;
-  return year * 12 + (bareYearAs === "end" ? 11 : 0);
-}
-
-// ---------------------------------------------------------------------------
 // Lines, bullets and headings
 // ---------------------------------------------------------------------------
-
-/**
- * Marks that start a bullet: the usual dots, dashes and arrows, the odd
- * symbols that PDF fonts turn bullets into, a lone "o", and "1." or "2)".
- */
-const BULLET_MARK =
-  /^(?:[•*·▪◦‣▸►■□●○◆◇❖➢➤✓✔→⁃∙‧»§\uE000-\uF8FF]\s{0,3}|[-–—](?:\s{1,3}|(?=[A-Za-z₹$(]))|o\s(?=[A-Z])|\(?\d{1,2}[.)]\s{1,3})(?=\S)/u;
-const LONE_BULLET = /^(?:[•*·▪◦‣▸►■□●○◆◇❖➢➤✓✔→⁃∙‧»§\uE000-\uF8FF–—-]|o)$/u;
-
-export const isBulletLine = (line: string) => BULLET_MARK.test(line);
-
-/** Removes a leading bullet mark, if there is one. */
-export const stripBullet = (line: string) => line.replace(BULLET_MARK, "").trim();
 
 const PAGE_FURNITURE =
   /^(?:page\s?\d{1,3}(?:\s?(?:of|\/)\s?\d{1,3})?|\d{1,2}\s?(?:of|\/)\s?\d{1,2}|\d{1,2})$/i;
@@ -225,6 +137,16 @@ const HEADING_NAMES: Record<SectionKind, string[]> = {
     "career overview",
     "professional overview",
     "personal statement",
+    "synopsis",
+    "professional synopsis",
+    "career synopsis",
+    "profile synopsis",
+    "professional snapshot",
+    "career snapshot",
+    "at a glance",
+    "what i do",
+    "who i am",
+    "introduction",
   ],
   experience: [
     "experience",
@@ -245,7 +167,22 @@ const HEADING_NAMES: Record<SectionKind, string[]> = {
     "career journey",
     "my career",
     "where i have worked",
-    "where i've worked",
+    "where i ve worked",
+    "what i ve done",
+    "career contour",
+    "career graph",
+    "career path",
+    "career progression",
+    "career timeline",
+    "organisational scan",
+    "organizational scan",
+    "work profile",
+    "job history",
+    "jobs",
+    "positions held",
+    "internship",
+    "internships",
+    "internships and training",
     "work experience and achievements",
     "experience and achievements",
     "professional experience and achievements",
@@ -267,6 +204,10 @@ const HEADING_NAMES: Record<SectionKind, string[]> = {
     "education and training",
     "qualifications",
     "scholastics",
+    "academia",
+    "academic credentials",
+    "academic record",
+    "studies",
   ],
   skills: [
     "skills",
@@ -289,6 +230,18 @@ const HEADING_NAMES: Record<SectionKind, string[]> = {
     "tools",
     "tools and technologies",
     "technologies",
+    "it forte",
+    "it proficiency",
+    "computer proficiency",
+    "computer knowledge",
+    "computer literacy",
+    "software proficiency",
+    "technical proficiency",
+    "technical expertise",
+    "tech stack",
+    "toolkit",
+    "what i know",
+    "strengths and skills",
   ],
   projects: [
     "projects",
@@ -430,7 +383,35 @@ export function headingKind(line: string): SectionKind | null {
   // "E X P E R I E N C E": letters spaced out for show.
   if (/^(?:[a-z] ){3,40}[a-z]$/.test(key))
     return SQUASHED_LOOKUP.get(key.replace(/ /g, "")) ?? null;
-  return HEADING_LOOKUP.get(key) ?? null;
+  return HEADING_LOOKUP.get(key) ?? headingByLastWord(line, key);
+}
+
+/** "Teaching Experience", "Laboratory Skills": a field of work before a usual heading. */
+const LAST_WORDS: Record<string, SectionKind> = {
+  experience: "experience",
+  internships: "experience",
+  skills: "skills",
+  competencies: "skills",
+  qualifications: "education",
+  projects: "projects",
+  certifications: "certifications",
+  licences: "certifications",
+  licenses: "certifications",
+  awards: "awards",
+  achievements: "achievements",
+};
+/** "Head of Customer Experience" is a job, and so is "User Experience". */
+const JOB_FIELDS =
+  /\b(customer|user|guest|client|patient|employee|candidate|digital|brand|player|member|of|and|in|with|special|capital|it)\b/;
+
+function headingByLastWord(line: string, key: string): SectionKind | null {
+  const parts = key.split(" ");
+  const last = parts[parts.length - 1] ?? "";
+  if (parts.length < 2 || parts.length > 3 || /\d|[,|.–-]/.test(line)) return null;
+  if (JOB_FIELDS.test(key)) return null;
+  // Every word starts with a capital, or the line is plain text of someone's sentence.
+  if (!line.split(" ").every((w) => /^[^a-z]/.test(w))) return null;
+  return LAST_WORDS[last] ?? null;
 }
 
 const INLINE_HEADING = /^([A-Z][A-Za-z& ]{2,34}):\s+(\S.{0,1990})$/;
@@ -450,27 +431,6 @@ function isSubHeading(line: string): boolean {
   if (LABEL_LINE.test(line)) return true;
   if (line.length > 60) return false;
   return ROLE_SUBHEADINGS.has(headingKey(line)) || headingKind(line) !== null;
-}
-
-const words = (line: string) => line.split(" ").filter(Boolean);
-
-const COMPANY_ENDINGS = /(?:ltd|inc|co|corp|pvt|llp|llc|plc)\.$/i;
-
-/**
- * True for a line that reads like a title or company name ("Senior Manager,
- * Northwind Retail") rather than a sentence: short, no full stop at the end,
- * and most of its longer words start with a capital.
- */
-export function looksLikeTitle(line: string): boolean {
-  if (!line || line.length > 110) return false;
-  if (/[.!?;]$/.test(line) && !COMPANY_ENDINGS.test(line)) return false;
-  if (!/^[A-Z0-9(]/.test(line)) return false;
-  const all = words(line);
-  if (all.length > 14) return false;
-  const long = all.filter((w) => /[A-Za-z]{4,}/.test(w));
-  if (long.length === 0) return all.length <= 4;
-  const capitalised = long.filter((w) => /^[^A-Za-z]{0,2}[A-Z]/.test(w)).length;
-  return capitalised / long.length >= 0.6;
 }
 
 const JOINING_END =
@@ -965,7 +925,7 @@ const NOT_EXPERIENCE: SectionKind[] = ["education", "skills", "certifications", 
 export function parseCv(text: string): ParsedCv {
   const source = String(text ?? "");
   const truncated = source.length > MAX_CHARS;
-  const lines = toLines(truncated ? source.slice(0, MAX_CHARS) : source);
+  const lines = plainRoleLines(toLines(truncated ? source.slice(0, MAX_CHARS) : source));
   const wrapWidth = usualWrapWidth(lines);
 
   // Split into the lines before the first heading and one block per heading.

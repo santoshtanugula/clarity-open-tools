@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEMO_CV, DEMO_JOB } from "./demo";
 import { analyseFit } from "./fit";
+import { JUDGED } from "./keywords.fixtures";
 import { jobTitle, keywordNote, matchKeywords } from "./keywords";
 import { parseCv } from "./parse";
 
@@ -102,5 +103,35 @@ describe("jobTitle", () => {
     ["", ""],
   ])("%#", (job, title) => {
     expect(jobTitle(job)).toBe(title);
+  });
+});
+
+describe("keywords as a recruiter reads them", () => {
+  it.each(JUDGED)("$job / $cv", ({ job, cv, want }) => {
+    const keywords = match(
+      `Requirements\n- ${job}`,
+      `Asha Rao\nasha@example.com\n\nExperience\nLead, Contoso\nJan 2016 - Present\n- ${cv}`,
+    ).keywords;
+    const got = Object.fromEntries(
+      Object.keys(want).map((k) => [k, keywords.find((x) => x.text === k)?.status ?? "none"]),
+    );
+    expect(got).toEqual(want);
+  });
+
+  it("points to a neighbouring tool without passing it off as the one asked for", () => {
+    const [keyword] = match(
+      "Requirements\n- Power BI",
+      "Experience\n- Built 14 dashboards in Tableau",
+    ).keywords;
+    expect(keyword).toMatchObject({ status: "missing", near: "Tableau", cvLine: null });
+    expect(keywordNote(keyword!)).toContain("only if you have used it");
+  });
+
+  it("says when one of a list is enough", () => {
+    const [keyword] = match(
+      "Requirements\n- AWS, Azure or GCP",
+      "Experience\n- Ran 30 servers on Azure",
+    ).keywords;
+    expect(keywordNote(keyword!)).toContain("any one of “AWS”, “Azure” or “GCP”, so one is enough");
   });
 });

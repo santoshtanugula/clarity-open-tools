@@ -4,6 +4,7 @@
  */
 
 import { analyseAnswer, summarise, type AnswerAnalysis, type OverallSummary } from "./delivery";
+import type { StoryPart } from "./structure";
 import { fullQuestion } from "./questions";
 import { quoteFeedback } from "./tailored";
 import type { RecordedAnswer } from "./useInterview";
@@ -55,6 +56,17 @@ function measurements(analysis: AnswerAnalysis): string {
   ].join(" · ");
 }
 
+export const PART_LABELS: Record<StoryPart, string> = {
+  scene: "Background",
+  action: "What you did",
+  result: "What changed",
+};
+export const PARTS: readonly StoryPart[] = ["scene", "action", "result"];
+
+/** "Background 22%, What you did 54%, What changed 24%". */
+export const shapeAsText = (share: Record<StoryPart, number>) =>
+  PARTS.map((part) => `${PART_LABELS[part]} ${share[part]}%`).join(", ");
+
 /** The whole practice as plain text, for pasting into notes or a message. */
 export function answersAsText(report: InterviewReport): string {
   const lines = ["My mock interview practice (Clarity Open Tools)", ""];
@@ -69,6 +81,8 @@ export function answersAsText(report: InterviewReport): string {
       lines.push(measurements(analysis));
       if (againstCv) lines.push(`- ${againstCv.text}`);
       for (const line of analysis.feedback) lines.push(`- ${line.text}`);
+      if (analysis.shape) lines.push(`Shape: ${shapeAsText(analysis.shape.share)}`);
+      if (analysis.next) lines.push(`They may ask next: ${analysis.next.text}`);
     }
     lines.push(`What a good answer contains: ${answer.question.lookFor}`);
     lines.push("");
