@@ -1,3 +1,4 @@
+import { StarPrompt } from "./StarPrompt";
 import { useMemo, useState } from "react";
 import { ArrowRight, Check, Copy, Info, MessageSquare, RotateCcw } from "lucide-react";
 
@@ -85,6 +86,7 @@ export function InterviewResults({
           onPractiseAgain={onPractiseAgain}
         />
       )}
+      {answers !== null && <StarPrompt />}
     </section>
   );
 }

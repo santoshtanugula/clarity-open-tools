@@ -1,6 +1,35 @@
+<div align="center">
+
 # Clarity Open Tools
 
-Free, open career tools for mid-career professionals in India, made by [Clarity Lane](https://claritylane.me). No sign-up.
+**Free, open career tools for mid-career professionals in India.**<br>
+Check your CV line by line. Practise interviews out loud. No sign-up, and your CV never leaves your browser.
+
+<a href="https://clarity-open-tools.lovable.app"><img alt="Try it live" src="https://img.shields.io/badge/Try_it_live-%E2%86%92-0b5a7a?style=for-the-badge"></a>
+&nbsp;
+<a href="https://github.com/santoshtanugula/clarity-open-tools/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/santoshtanugula/clarity-open-tools?style=for-the-badge&logo=github&label=Stars&color=e3a008"></a>
+&nbsp;
+<a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-555?style=for-the-badge"></a>
+
+<br><br>
+
+<img src="docs/screenshots/cv-check-phone.png" alt="CV Check on a phone: a made-up CV scored 45 out of 100, with each line scored out of 10" width="300">
+&nbsp;&nbsp;
+<img src="docs/screenshots/mock-interview-phone.png" alt="Mock Interview on a phone: pick a role, a round and how many questions" width="300">
+
+<sub>CV Check on a made-up CV, and Mock Interview. Every score comes from a fixed rule you can read.</sub>
+
+<br><br>
+
+<img src="docs/screenshots/cv-check-results.png" alt="CV Check on a laptop: every line of a made-up CV scored out of 10, with what each line has and what it is missing" width="760">
+
+**If these tools help you, a ⭐ helps other job seekers find them.**
+
+</div>
+
+---
+
+Made by [Clarity Lane](https://claritylane.me).
 
 | Tool               | What it does                                                                                                             | Status                                   |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
