@@ -12,6 +12,7 @@ import {
   fitOutcome,
   type FitAnalysis,
   type FitOutcome,
+  type Override,
   type Verdict,
 } from "./fit";
 import { jobAbout } from "./job-about";
@@ -60,21 +61,40 @@ export const sameJob = (a: string, b: string) =>
 export const withJob = (jobs: string[], text: string): string[] =>
   !text.trim() || jobs.some((j) => sameJob(j, text)) ? jobs : [...jobs, text].slice(-MAX_JOBS);
 
+/** The person's own "I have this" and "Doesn't apply", for each job post they said it about. */
+export type Corrections = Record<string, Record<string, Override>>;
+
 interface Read {
+  overrides: Record<string, Override>;
   job: ComparedJob;
   gaps: JobKeyword[];
 }
 
-function readJob(text: string, cv: ParsedCv, cvText: string, now: Date): Read {
+function readJob(
+  text: string,
+  cv: ParsedCv,
+  cvText: string,
+  overrides: Record<string, Override>,
+  now: Date,
+): Read {
   const fit: FitAnalysis = analyseFit(text, cv, cvText, now);
   const { keywords } = matchKeywords(text, fit, cvText);
-  const gaps = keywords.filter((k) => k.kind === "must" && k.status === "missing");
-  const short = fit.requirements.find((r) => r.kind === "must" && r.years?.ok === false)?.years;
+  // What the person has settled themselves is no gap any more.
+  const open = fit.requirements.filter((r) => r.kind === "must" && !overrides[r.id]);
+  const asked = open.map((r) => r.text.toLowerCase().replace(/\s+/g, " "));
+  const gaps = keywords.filter(
+    (k) =>
+      k.kind === "must" &&
+      k.status === "missing" &&
+      (!Object.keys(overrides).length || asked.some((a) => a.includes(k.text.toLowerCase()))),
+  );
+  const short = open.find((r) => r.years?.ok === false)?.years;
   return {
+    overrides,
     job: {
       text,
       ...jobAbout(text),
-      outcome: fitOutcome(fit, {}),
+      outcome: fitOutcome(fit, overrides),
       gaps: gaps.map((k) => k.text),
       years: short ? { needed: short.needed, have: Math.floor((short.months ?? 0) / 12) } : null,
     },
@@ -92,9 +112,14 @@ const isDegree = (name: string) => DEGREES.some((d) => name.search(d.pattern) >=
 /** "K8s" in one post and "Kubernetes" in another are one gap. */
 const gapKey = (name: string) => skillsIn(name)[0]?.skill.id ?? keyOf(name).replace(/s$/, "");
 
-export function compareJobs(texts: string[], cvText: string, now: Date = new Date()): Comparison {
+export function compareJobs(
+  texts: string[],
+  cvText: string,
+  corrections: Corrections = {},
+  now: Date = new Date(),
+): Comparison {
   const cv = parseCv(cvText);
-  const read = texts.map((text) => readJob(text, cv, cvText, now));
+  const read = texts.map((text) => readJob(text, cv, cvText, corrections[text] ?? {}, now));
 
   const gaps = new Map<string, { name: string; near: string | null }>();
   for (const { gaps: own } of read)
@@ -108,10 +133,11 @@ export function compareJobs(texts: string[], cvText: string, now: Date = new Dat
   const openers: Opener[] = [];
   for (const { name, near } of gaps.values()) {
     const withIt = `${cvText}\n${name}`;
-    const opens = read.flatMap(({ job, gaps: own }) => {
+    // Every job is tried: AWS also answers a post that only says "cloud platforms".
+    const opens = read.flatMap(({ job, overrides }) => {
       const from = job.outcome.verdict;
-      if (!from || !own.some((g) => gapKey(g.text) === gapKey(name))) return [];
-      const to = fitOutcome(analyseFit(job.text, cv, withIt, now), {}).verdict;
+      if (!from) return [];
+      const to = fitOutcome(analyseFit(job.text, cv, withIt, now), overrides).verdict;
       return to && rank(to) > rank(from) ? [{ job, from, to }] : [];
     });
     if (opens.length) openers.push({ name, near, opens });

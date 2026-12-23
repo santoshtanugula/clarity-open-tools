@@ -21,7 +21,7 @@ const cv = (...lines: string[]) =>
   `Asha Rao\n\nExperience\nAccountant, Contoso    Jan 2016 – Present\n${lines.map((l) => `• ${l}`).join("\n")}`;
 
 describe("several jobs for one CV", () => {
-  const { jobs, openers } = compareJobs(JOBS, DEMO_CV, NOW);
+  const { jobs, openers } = compareJobs(JOBS, DEMO_CV, {}, NOW);
 
   it("puts the best match first, whatever order they were pasted in", () => {
     const order = [
@@ -31,7 +31,9 @@ describe("several jobs for one CV", () => {
       "Head of Supply Chain",
     ];
     expect(jobs.map((j) => j.title)).toEqual(order);
-    expect(compareJobs([...JOBS].reverse(), DEMO_CV, NOW).jobs.map((j) => j.title)).toEqual(order);
+    expect(compareJobs([...JOBS].reverse(), DEMO_CV, {}, NOW).jobs.map((j) => j.title)).toEqual(
+      order,
+    );
   });
 
   it("gives each job the verdict it gets by itself", () => {
@@ -48,6 +50,8 @@ describe("several jobs for one CV", () => {
     expect(openers[0]?.opens.map((o) => [o.job.title, o.from, o.to])).toEqual([
       ["Supply Chain Manager", "Stretch", "Apply after one fix"],
       ["Operations Manager", "Apply after one fix", "Apply now"],
+      // Here it is only good to have, and still enough.
+      ["City Lead", "Stretch", "Apply after one fix"],
     ]);
   });
 
@@ -67,16 +71,43 @@ describe("what opens a job", () => {
     const { openers } = compareJobs(
       [job("DevOps Engineer", "K8s"), job("Platform Engineer", "Kubernetes")],
       cv("Built 12 reports in Excel."),
+      {},
       NOW,
     );
     expect(openers).toHaveLength(1);
     expect(openers[0]?.opens).toHaveLength(2);
   });
 
+  it("tries a tool on the jobs that ask only for its kind", () => {
+    const { openers } = compareJobs(
+      [job("Cloud Engineer", "AWS"), job("Platform Engineer", "Cloud platforms")],
+      cv("Built 12 reports in Excel."),
+      {},
+      NOW,
+    );
+    expect(openers[0]?.name).toBe("AWS");
+    expect(openers[0]?.opens).toHaveLength(2);
+  });
+
+  it("goes by what the person has corrected", () => {
+    const post = job("Data Lead", "Kafka", "Excel");
+    const line = cv("Built 12 reports in Excel.");
+    const id = analyseFit(post, parseCv(line), line, NOW).requirements.find((r) =>
+      r.text.includes("Kafka"),
+    )?.id as string;
+    for (const said of ["have", "na"] as const) {
+      const { jobs, openers } = compareJobs([post], line, { [post]: { [id]: said } }, NOW);
+      expect(jobs[0]?.outcome.verdict).toBe("Apply now");
+      expect(jobs[0]?.gaps).toEqual([]);
+      expect(openers).toEqual([]);
+    }
+  });
+
   it("points at a tool of the same kind the person knows", () => {
     const { openers } = compareJobs(
       [job("Accountant", "Zoho Books"), job("Senior Accountant", "Zoho Books", "GST")],
       cv("Closed books in Tally Prime.", "Filed GST for 4 states."),
+      {},
       NOW,
     );
     expect(openers[0]).toMatchObject({ name: "Zoho Books", near: "Tally Prime" });
@@ -86,6 +117,7 @@ describe("what opens a job", () => {
     const { jobs } = compareJobs(
       [job("Accountant", "Bank reconciliation")],
       cv("Reconciled 6 bank accounts every week."),
+      {},
       NOW,
     );
     expect(jobs[0]?.gaps).toEqual([]);
@@ -95,14 +127,17 @@ describe("what opens a job", () => {
     const { openers } = compareJobs(
       [job("Finance Manager", "MBA", "Excel"), job("Finance Lead", "MBA")],
       cv("Built 12 reports in Excel."),
+      {},
       NOW,
     );
     expect(openers).toEqual([]);
   });
 
   it("has nothing to say without jobs, or for a post that asks nothing", () => {
-    expect(compareJobs([], DEMO_CV, NOW)).toEqual({ jobs: [], openers: [] });
-    expect(compareJobs(["Hello there"], DEMO_CV, NOW).jobs[0]?.outcome.verdict ?? null).toBeNull();
+    expect(compareJobs([], DEMO_CV, {}, NOW)).toEqual({ jobs: [], openers: [] });
+    expect(
+      compareJobs(["Hello there"], DEMO_CV, {}, NOW).jobs[0]?.outcome.verdict ?? null,
+    ).toBeNull();
   });
 });
 

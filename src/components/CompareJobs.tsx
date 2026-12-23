@@ -1,7 +1,14 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, KeyRound, Plus, X } from "lucide-react";
 
-import { compareJobs, MAX_JOBS, sameJob, withJob, type ComparedJob } from "@/lib/cv/compare-jobs";
+import {
+  compareJobs,
+  MAX_JOBS,
+  sameJob,
+  withJob,
+  type ComparedJob,
+  type Corrections,
+} from "@/lib/cv/compare-jobs";
 import type { Verdict } from "@/lib/cv/fit";
 
 const TONE: Record<Verdict, string> = {
@@ -20,6 +27,7 @@ export function CompareJobs({
   cvText,
   jobs,
   current,
+  corrections,
   onJobs,
   onOpen,
 }: {
@@ -27,10 +35,14 @@ export function CompareJobs({
   jobs: string[];
   /** The job the rest of the page is about. */
   current: string;
+  corrections: Corrections;
   onJobs: (jobs: string[]) => void;
   onOpen: (job: string) => void;
 }) {
-  const { jobs: ranked, openers } = useMemo(() => compareJobs(jobs, cvText), [jobs, cvText]);
+  const { jobs: ranked, openers } = useMemo(
+    () => compareJobs(jobs, cvText, corrections),
+    [jobs, cvText, corrections],
+  );
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const top = openers.find((o) => o.opens.length > 1) ?? (jobs.length > 1 ? openers[0] : undefined);
@@ -58,8 +70,10 @@ export function CompareJobs({
           <KeyRound size={22} aria-hidden="true" />
           <div>
             <p>
-              <strong>{top.name}</strong> is the one thing that opens {top.opens.length} of your{" "}
-              {jobs.length} jobs
+              <strong>{top.name}</strong> is the one thing that{" "}
+              {top.opens.length === jobs.length
+                ? `opens all ${jobs.length} of your jobs`
+                : `opens ${top.opens.length} of your ${jobs.length} jobs`}
             </p>
             <ul>
               {top.opens.map(({ job, from, to }, i) => (

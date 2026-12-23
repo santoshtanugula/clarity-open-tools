@@ -16,7 +16,7 @@ import { DEMO_CV, DEMO_JOB, DEMO_OTHER_JOBS, isMadeUp } from "@/lib/cv/demo";
 import { buildDraft, draftToText, editLine, scoredLines, type CvDraft } from "@/lib/cv/draft";
 import { undoAll, type Tailored } from "@/lib/cv/tailor";
 import type { LetterChoices } from "@/lib/cv/letter";
-import { withJob } from "@/lib/cv/compare-jobs";
+import { withJob, type Corrections } from "@/lib/cv/compare-jobs";
 import { CompareJobs } from "./CompareJobs";
 import { CoverLetter } from "./CoverLetter";
 import { TailorCv } from "./TailorCv";
@@ -30,6 +30,8 @@ import { cvFacts } from "@/lib/share-card";
 import { sessionStore } from "@/lib/session";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+const NO_CORRECTIONS: Record<string, Override> = {};
 
 /** What the AI is given to explain the fit: the texts and the fixed-rule results. */
 function fitExplainInput(
@@ -74,7 +76,9 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
   const [status, setStatus] = useState("");
   /** The job description that was checked, and how it compared with the CV. */
   const [fit, setFit] = useState<{ job: string; analysis: FitAnalysis } | null>(before.fit);
-  const [overrides, setOverrides] = useState<Record<string, Override>>(before.overrides);
+  /** For each job, the lines the person has corrected. */
+  const [corrections, setCorrections] = useState<Corrections>(before.corrections);
+  const overrides = (fit && corrections[fit.job]) ?? NO_CORRECTIONS;
   const [tailored, setTailored] = useState<Tailored | null>(before.tailored);
   const [base, setBase] = useState(before.base);
   const [letter, setLetter] = useState<LetterChoices>(before.letter);
@@ -96,6 +100,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       review,
       fit,
       overrides,
+      corrections,
       layout,
       draft,
       tailored,
@@ -103,7 +108,21 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       letter,
       jobs,
     });
-  }, [cvText, file, jobText, review, fit, overrides, layout, draft, tailored, base, letter, jobs]);
+  }, [
+    cvText,
+    file,
+    jobText,
+    review,
+    fit,
+    overrides,
+    corrections,
+    layout,
+    draft,
+    tailored,
+    base,
+    letter,
+    jobs,
+  ]);
 
   const keywords = useMemo(
     () => (fit && review ? matchKeywords(fit.job, fit.analysis, review.text) : null),
@@ -242,7 +261,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
     setFit({ job: DEMO_JOB, analysis });
     setJobs([DEMO_JOB, ...DEMO_OTHER_JOBS]);
     setLetter({});
-    setOverrides({});
+    setCorrections({});
     setCvError("");
     setFitError("");
     setStatus("These results are for a made-up CV and a made-up job. Replace them with your own.");
@@ -299,7 +318,8 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       if (fit?.job !== job) setLetter({});
       setFit({ job, analysis });
       setJobs((current) => withJob(current, job));
-      setOverrides({});
+      // Checking the same job afresh starts afresh. Coming back to another keeps what was said.
+      if (fit?.job === job) setCorrections((current) => ({ ...current, [job]: {} }));
       setFitError("");
       setStatus(
         lines
@@ -315,11 +335,12 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
   };
 
   const handleOverride = (id: string, value: Override | null) => {
-    setOverrides((current) => {
-      const next = { ...current };
+    if (!fit) return;
+    setCorrections((current) => {
+      const next = { ...current[fit.job] };
       if (value === null) delete next[id];
       else next[id] = value;
-      return next;
+      return { ...current, [fit.job]: next };
     });
   };
 
@@ -354,6 +375,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
               cvText={review.text}
               jobs={jobs}
               current={fit.job}
+              corrections={corrections}
               onJobs={setJobs}
               onOpen={(job) => {
                 setJobText(job);
