@@ -5,6 +5,8 @@ import { ArrowRight, Check, Copy, Info, MessageSquare, RotateCcw } from "lucide-
 import { useAnswerReviews, type ReviewState } from "./ai/useAnswerReviews";
 import { QuestionQuoteBlock } from "./QuestionQuoteBlock";
 import { AiReviewBlock, AiReviewOffer } from "./InterviewAiReview";
+import { DownloadBar } from "./DownloadButtons";
+import { ModelAnswerBlock } from "./ModelAnswerBlock";
 import { ProgressPanel } from "./ProgressPanel";
 import { ShareCard } from "./ShareCard";
 import { SampleNotice } from "./PageHeading";
@@ -17,11 +19,13 @@ import {
   PARTS,
   shapeAsText,
 } from "@/lib/interview/report";
+import { modelAnswers, type AnswerSource, type ModelAnswer } from "@/lib/interview/model-answer";
+import { practicePage } from "@/lib/interview/practice-page";
 import type { ReportItem } from "@/lib/interview/report";
 import type { StoryShape } from "@/lib/interview/structure";
 import { interviewEntries, useProgress } from "@/lib/progress";
 import { interviewFacts } from "@/lib/share-card";
-import type { RoundId } from "@/lib/interview/questions";
+import { ROUNDS, type RoundId } from "@/lib/interview/questions";
 import type { RecordedAnswer } from "@/lib/interview/useInterview";
 
 /** Example results, shown only before the first interview. They are not about the reader. */
@@ -68,6 +72,8 @@ export function InterviewResults({
   setup = null,
   current,
   aiEnabled = false,
+  source = null,
+  onAddCv,
   onPractiseAgain,
 }: {
   /** The last finished interview, or `null` before the first one. */
@@ -78,6 +84,10 @@ export function InterviewResults({
   current: boolean;
   /** True when AI is switched on for the site. */
   aiEnabled?: boolean;
+  /** The CV and job from CV Check. Null when there is no CV yet. */
+  source?: AnswerSource | null;
+  /** Goes to CV Check, to add a CV. */
+  onAddCv?: (() => void) | undefined;
   onPractiseAgain: () => void;
 }) {
   return (
@@ -96,6 +106,8 @@ export function InterviewResults({
           setup={setup}
           current={current}
           aiEnabled={aiEnabled}
+          source={source}
+          onAddCv={onAddCv}
           onPractiseAgain={onPractiseAgain}
         />
       )}
@@ -166,15 +178,39 @@ function RealResults({
   setup,
   current,
   aiEnabled,
+  source,
+  onAddCv,
   onPractiseAgain,
 }: {
   answers: RecordedAnswer[];
   setup: { round: RoundId; role: string } | null;
   current: boolean;
   aiEnabled: boolean;
+  source: AnswerSource | null;
+  onAddCv: (() => void) | undefined;
   onPractiseAgain: () => void;
 }) {
   const report = useMemo(() => buildReport(answers), [answers]);
+  const models = useMemo(
+    () =>
+      source
+        ? modelAnswers(
+            answers.map((a) => a.question),
+            source,
+          )
+        : answers.map(() => null),
+    [answers, source],
+  );
+  const firstModel = models.findIndex(Boolean);
+  const page = useMemo(
+    () =>
+      practicePage(report, models, {
+        name: source?.draft.name ?? "",
+        role: setup?.role ?? "",
+        round: ROUNDS.find((r) => r.id === setup?.round)?.label ?? "",
+      }),
+    [report, models, source, setup],
+  );
   const shareFacts = interviewFacts(interviewEntries(useProgress()));
   const reviews = useAnswerReviews(answers, setup, aiEnabled);
   const [copyState, setCopyState] = useState<{
@@ -215,6 +251,17 @@ function RealResults({
           onDecline={reviews.decline}
         />
       )}
+      {!source && onAddCv && report.summary.answered > 0 && (
+        <div className="panel add-cv-band">
+          <div>
+            <h3>See what you could have said</h3>
+            <p className="muted">Add your CV, and each answer is built from your own lines.</p>
+          </div>
+          <button type="button" className="button secondary" onClick={onAddCv}>
+            Add my CV <ArrowRight size={16} />
+          </button>
+        </div>
+      )}
       <div className="answer-grid">
         {report.items.map((item, i) => (
           <AnswerCard
@@ -222,9 +269,21 @@ function RealResults({
             number={i + 1}
             key={item.answer.question.id}
             review={reviews.items[i]}
+            model={models[i] ?? null}
+            openModel={i === firstModel}
           />
         ))}
       </div>
+      {report.summary.answered > 0 && (
+        <div className="panel practice-file">
+          <DownloadBar page={page} what="Interview-Practice">
+            <div>
+              <h3>Keep this practice</h3>
+              <p className="muted">Your answers, what to work on, and the answers from your CV.</p>
+            </div>
+          </DownloadBar>
+        </div>
+      )}
       <div className="mt-6 flex flex-wrap gap-3">
         <button type="button" className="button primary" onClick={onPractiseAgain}>
           <RotateCcw size={16} /> Practise again
@@ -393,11 +452,16 @@ function AnswerCard({
   item,
   number,
   review,
+  model,
+  openModel,
 }: {
   item: ReportItem;
   number: number;
   /** The AI review of this answer, when AI is on and the person agreed to it. */
   review?: ReviewState | undefined;
+  /** What the CV has to say to this question. */
+  model: ModelAnswer | null;
+  openModel: boolean;
 }) {
   const { answer, analysis, againstCv } = item;
   const answered = analysis.words > 0;
@@ -479,6 +543,7 @@ function AnswerCard({
           <small>{analysis.next.why}</small>
         </div>
       )}
+      {model && <ModelAnswerBlock model={model} open={openModel} />}
       <h4 className="field-label mt-5">What a good answer contains</h4>
       <p className="muted">{answer.question.lookFor}</p>
       {review && <AiReviewBlock state={review} />}

@@ -3,7 +3,7 @@ import { fileNameFor, type CvDraft } from "./draft";
 
 export type FileKind = "docx" | "pdf";
 /** What the page is: it goes in the file's name. */
-export type PageKind = "CV" | "Cover-Letter";
+export type PageKind = "CV" | "Cover-Letter" | "Interview-Practice";
 
 function save(bytes: Uint8Array, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));

@@ -1,9 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { useAiClient, useAiEnabled } from "./ai/context";
 import { InterviewResults } from "./InterviewResults";
 import { InterviewSession } from "./InterviewSession";
 import { InterviewSetup } from "./InterviewSetup";
+import { buildDraft } from "@/lib/cv/draft";
 import { askFollowup } from "@/lib/interview/ai-followup";
 import { buildReport } from "@/lib/interview/report";
 import { pickTailored } from "@/lib/interview/tailored";
@@ -28,6 +29,12 @@ export function InterviewTool({
   const client = useAiClient();
   const aiEnabled = useAiEnabled();
   const session = useSession();
+
+  const { draft, review, jobText } = session;
+  const source = useMemo(
+    () => (review ? { draft: draft ?? buildDraft(review.parsed), job: jobText } : null),
+    [draft, review, jobText],
+  );
 
   // When the last answer is in, bring the results into view and tell screen readers.
   useEffect(() => {
@@ -91,6 +98,8 @@ export function InterviewTool({
         setup={interview.finishedSetup}
         current={phase === "results"}
         aiEnabled={aiEnabled}
+        source={source}
+        onAddCv={onAddCv}
         onPractiseAgain={() => {
           interview.restart();
           document.getElementById("role-title")?.focus();

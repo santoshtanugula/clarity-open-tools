@@ -119,6 +119,11 @@ describe("quoteFeedback", () => {
     expect(quoteFeedback(quote, "We brought delays down to 4 percent.")?.tone).toBe("good");
     expect(quoteFeedback(quote, "It went down to four percent.")?.tone).toBe("good");
   });
+  it("is not taken in by a small number about something else", () => {
+    const errors = { from: "cv" as const, text: "Reduced medication errors from 9 to 2 in a year" };
+    expect(quoteFeedback(errors, "The delay went from 5 days to 2 days.")?.tone).toBe("improve");
+    expect(quoteFeedback(errors, "We had just 2 errors by the end.")?.tone).toBe("good");
+  });
   it("points out the number that was left out, and never calls a year proof", () => {
     const left = quoteFeedback(quote, "In 2023 we did much better.");
     expect(left?.tone).toBe("improve");

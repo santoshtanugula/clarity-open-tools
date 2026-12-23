@@ -45,7 +45,7 @@ export function formatDuration(seconds: number): string {
 const fillerWords = (count: number) => `${count} filler ${count === 1 ? "word" : "words"}`;
 
 /** One line of measurements for an answer, for the plain-text copy. */
-function measurements(analysis: AnswerAnalysis): string {
+export function measurements(analysis: AnswerAnalysis): string {
   if (analysis.seconds === null || analysis.wordsPerMinute === null) {
     return `Typed answer · ${analysis.words} words · ${fillerWords(analysis.fillerTotal)}`;
   }

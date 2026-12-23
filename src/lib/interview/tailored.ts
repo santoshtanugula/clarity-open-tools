@@ -357,6 +357,18 @@ export function previewQuestions(source: PracticeSource, howMany = 3): Question[
   return pickTailored(source, "general", howMany + 1, () => 0).filter((q) => q.quote);
 }
 
+/**
+ * "2" is in half of all answers, so a small number only counts as the one on the CV when the
+ * answer is on the same subject, or says it as the same percentage.
+ */
+function sameThing(n: { text: string; bare: number }, quote: string, answer: string): boolean {
+  if (n.bare >= 10 || /[₹$€£]/.test(n.text)) return true;
+  const said = answer.toLowerCase();
+  if (/%/.test(n.text)) return /%|\bper ?cent/.test(said);
+  const words = quote.toLowerCase().match(/[a-z]{5,}/g) ?? [];
+  return words.some((w) => said.includes(w.replace(/(?:es|s|ed|ing)$/, "")));
+}
+
 /** Compares an answer with the CV line or requirement it was about. Null when nothing fired. */
 export function quoteFeedback(
   quote: QuestionQuote | undefined,
@@ -370,7 +382,7 @@ export function quoteFeedback(
   );
   if (!written.length) return null;
   const label = (n: { text: string }) => n.text.trim();
-  const repeated = written.find((n) => isAllowed(n, said));
+  const repeated = written.find((n) => isAllowed(n, said) && sameThing(n, quote.text, answer));
   if (repeated)
     return {
       tone: "good",
