@@ -49,6 +49,24 @@ describe("a CV line said out loud", () => {
   );
 });
 
+describe("goals are not results", () => {
+  it.each([
+    "Managed a team focused on increasing revenue by 20%",
+    "Wrote a plan for reducing waste by 10%",
+    "Led a project with the target of cutting costs by 15%",
+    "Built a dashboard, aiming at saving 5 hours a week",
+    "Ran the night shift without increasing overtime by even 1%",
+    "Proposed a new route plan, saving an estimated 12% on fuel",
+  ])("%s", (line) => expect(tellLine(line, false)?.change ?? null).toBeNull());
+  it("keeps a result that is joined on", () => {
+    expect(tellLine("Ran the night shift while reducing overtime by 12%", false)).toEqual({
+      before: null,
+      did: "I ran the night shift.",
+      change: "That reduced overtime by 12%.",
+    });
+  });
+});
+
 describe.each(PEOPLE)("answers for $id", (person) => {
   const { draft, questions, answers } = everything(person);
   const cv = draftToText(draft).replace(/\s+/g, " ");

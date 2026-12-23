@@ -46,6 +46,14 @@ const EFFECT = new RegExp(
   `^(.{12,220}?),?\\s(${Object.keys(PAST_OF).join("|")})\\s(.{4,160})$`,
   "i",
 );
+/** "and reducing cost by 5%", "thereby reducing ...": it happened, and the joining word goes. */
+const JOINED = /,?\s(?:and|while|thereby|thus|hence|also)$/i;
+/** "focused on increasing", "a plan for reducing", "without increasing": not something that happened. */
+const NOT_AN_OUTCOME =
+  /\b(?:about|after|against|as|at|before|by|for|from|in|into|like|of|on|or|than|to|toward|towards|when|with|without|not|never|is|was|were|be|been|includes?|including|involv(?:es?|ed|ing)|requir(?:es?|ed|ing)|consider(?:ed|ing)|propos(?:ed|ing)|suggest(?:ed|ing)|support(?:ed|ing)?|via|through|start(?:ed)?|the|a|an)$/i;
+const A_GOAL =
+  /\b(?:aim(?:s|ed|ing)?|goals?|targets?|targeted|targeting|objectives?|intend(?:ed|ing)?|hop(?:ed|ing)|plan(?:s|ned|ning)? to|expected|projected|estimated|potentially|focus(?:es|ed|ing)?|tasked|responsible)\b/i;
+
 /** "..., and pass marks rose from 71% to 89%", "..., attrition reduced from 22% to 14%" */
 const MOVED =
   "rose|fell|dropped|grew|went|came|increased|decreased|reduced|improved|jumped|climbed|doubled|tripled|halved|moved";
@@ -96,8 +104,10 @@ export function tellLine(raw: string, stillThere: boolean): ToldLine | null {
     return { before: null, did: null, change: sentence(bare) };
 
   const effect = EFFECT.exec(line);
-  if (effect?.[1] && effect[2] && effect[3] && hasSize(effect[3])) {
-    const did = firstPerson(effect[1], stillThere);
+  const work = effect?.[1]?.replace(JOINED, "") ?? "";
+  const happened = work !== "" && !NOT_AN_OUTCOME.test(work) && !A_GOAL.test(line);
+  if (happened && effect?.[2] && effect[3] && hasSize(effect[3])) {
+    const did = firstPerson(work, stillThere);
     const verb = PAST_OF[effect[2].toLowerCase()] ?? "";
     if (did) return { before: null, did: sentence(did), change: `That ${verb} ${effect[3]}.` };
   }
