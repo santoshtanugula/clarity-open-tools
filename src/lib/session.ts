@@ -33,6 +33,8 @@ export interface CareerSession {
   base: { draft: CvDraft; tailored: Tailored | null } | null;
   /** What the person chose and typed for the cover letter. */
   letter: LetterChoices;
+  /** Every job compared on this visit. */
+  jobs: string[];
   /** True once an interview built from this CV has been finished. */
   practised: boolean;
 }
@@ -49,6 +51,7 @@ const EMPTY: CareerSession = {
   tailored: null,
   base: null,
   letter: {},
+  jobs: [],
   practised: false,
 };
 

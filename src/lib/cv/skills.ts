@@ -200,11 +200,14 @@ for (const line of KINDS.trim().split("\n")) {
     SKILLS.get(member)?.siblings.push(...members.filter((m) => m !== member));
 }
 
+const COUNTED = "reconciled(?:\\s(?:\\d{1,4}|all|the))?";
 /** Longest first, so "Google Cloud" is never read as "cloud". Spaces and hyphens are one. */
 const ANY_NAME = new RegExp(
   `(?<![A-Za-z0-9+#])(?:${[...new Set(written)]
     .sort((a, b) => b.length - a.length)
     .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[\s-]/g, "[\\s-]{1,3}"))
+    // "Reconciled 6 bank accounts".
+    .map((n) => n.replace(/^reconciled\[/, `${COUNTED}[`))
     .join("|")})(?![A-Za-z0-9+#]|&[A-Z])`,
   "gi",
 );
@@ -220,7 +223,7 @@ export interface SkillMention {
 export function skillsIn(text: string): SkillMention[] {
   const out: SkillMention[] = [];
   for (const m of text.matchAll(ANY_NAME)) {
-    const name = NAMES.get(keyOf(m[0]));
+    const name = NAMES.get(keyOf(m[0].replace(/^(reconciled)\s(?:\d{1,4}|all|the)\s/i, "$1 ")));
     const skill = name && SKILLS.get(name.id);
     if (!skill || (name.exact && !name.exact.includes(m[0]))) continue;
     out.push({ skill, said: m[0], index: m.index });

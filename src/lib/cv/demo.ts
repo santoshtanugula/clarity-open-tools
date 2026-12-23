@@ -51,5 +51,31 @@ Good to have
 - Cold chain experience
 - Lean or Six Sigma certification`;
 
+/** Two more made-up jobs, to show how several are put in order. */
+export const DEMO_OTHER_JOBS = [
+  `Operations Manager
+Litware Groceries, Bengaluru
+
+Requirements
+- 6+ years of experience in retail or warehouse operations
+- People management
+- Vendor management
+- Working knowledge of SAP
+
+Good to have
+- Power BI`,
+  `City Lead
+Wingtip Deliveries, Hyderabad
+
+Requirements
+- 5+ years of experience in operations
+- Last-mile delivery
+- SQL
+- People management
+
+Good to have
+- SAP`,
+];
+
 /** True for the made-up CV, also after someone has edited it. Its scores are nobody's progress. */
 export const isMadeUp = (text: string) => text.includes("kavya.raman@example.com");
