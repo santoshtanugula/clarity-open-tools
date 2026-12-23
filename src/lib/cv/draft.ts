@@ -408,7 +408,7 @@ export function printable(draft: CvDraft): CvDraft {
 }
 
 const IGNORED = new Set([
-  ..."curriculum vitae cv resume résumé biodata page of email e mail id phone mobile mob tel contact no linkedin address location city to till until".split(
+  ..."curriculum vitae cv resume résumé biodata page of email e mail id phone mobile mob tel contact no linkedin address location city to till until organisation organization company employer designation position title role duration period tenure working worked currently presently employed as in at with from since onwards name the an".split(
     " ",
   ),
 ]);
@@ -424,8 +424,14 @@ export function leftOut(original: string, draft: CvDraft, cv: ParsedCv): string[
     .split("\n")
     .map(cleanText)
     .filter((line) => {
-      const missing = wordsOf(line.replace(/\([^()]{0,40}\)/g, " ")).filter((w) => !kept.has(w));
-      return missing.length > 0 && !/^(page )?\d{1,3}( (of|\/) \d{1,3})?$/i.test(line);
+      const missing = wordsOf(stripBullet(line).replace(/\([^()]{0,40}\)/g, " ")).filter(
+        (w) => !kept.has(w) && !kept.has(`20${w}`) && !kept.has(`19${w}`),
+      );
+      return (
+        missing.length > 0 &&
+        !DOCUMENT_TITLE.test(line) &&
+        !/^(page )?\d{1,3}( (of|\/) \d{1,3})?$/i.test(line)
+      );
     });
 }
 

@@ -12,6 +12,14 @@
  * at once, which is why every result shows the words it found and did not
  * find, and why the person can overrule any line.
  */
+import {
+  oneIsEnough,
+  showsSkill,
+  skillsIn,
+  skillsShown,
+  type Skill,
+  type SkillsShown,
+} from "./skills";
 import { isBulletLine, monthIndex, stripBullet, type CvRole, type ParsedCv } from "./parse";
 
 const MAX_JOB_CHARS = 60_000;
@@ -103,6 +111,14 @@ const IRREGULAR: Record<string, string> = {
   analytical: "analys",
 };
 
+/** "Organise" and "organize", "labour" and "labor" are one word. */
+const americanSpelling = (w: string) =>
+  w
+    .replace(/(?<=[a-z]{3}[lntrdmg])is(?=(?:e|ed|es|er|ers|ing|ation|ations)$)/, "iz")
+    .replace(/(?<=[a-z]{2}[bvlmn])our(?=s?$|ed$|ing$)/, "or")
+    .replace(/(?<=[a-z]{3})tre(?=s?$)/, "ter")
+    .replace(/^programme(?=s?$)/, "program");
+
 const hasVowel = (s: string) => /[aeiouy]/.test(s);
 
 /** Endings tried in turn, each with the shortest word it may be taken from. */
@@ -130,6 +146,7 @@ export function stem(word: string): string {
   let w = word.toLowerCase().slice(0, 40);
   if (Object.hasOwn(IRREGULAR, w)) return IRREGULAR[w] ?? w;
   if (w.length <= 3) return w;
+  w = americanSpelling(w);
 
   if (w.endsWith("ies") && w.length > 4) w = `${w.slice(0, -3)}y`;
   else if (/(sses|shes|ches|xes)$/.test(w)) w = w.slice(0, -2);
@@ -308,11 +325,8 @@ export interface Synonym {
   shown: RegExp;
 }
 
+/** Wordings that need a pattern. Plain second names live in skills.ts. */
 const SYNONYMS: Synonym[] = [
-  {
-    asked: /\bp\s?&\s?l\b|\bpnl\b|profit (?:and|&) loss/gi,
-    shown: /\bp\s?&\s?l\b|\bpnl\b|profit (?:and|&) loss/i,
-  },
   {
     asked:
       /stakeholder management|stakeholder engagement|managing stakeholders|manage stakeholders/gi,
@@ -329,14 +343,6 @@ const SYNONYMS: Synonym[] = [
     shown: /cross[- ]functional|across (?:functions|teams|departments)/i,
   },
   { asked: /vendor management|supplier management/gi, shown: /vendor|supplier/i },
-  { asked: /go[- ]to[- ]market|\bgtm\b/gi, shown: /go[- ]to[- ]market|\bgtm\b/i },
-  { asked: /\bb2b\b|business[- ]to[- ]business/gi, shown: /\bb2b\b|business[- ]to[- ]business/i },
-  { asked: /\bb2c\b|business[- ]to[- ]consumer/gi, shown: /\bb2c\b|business[- ]to[- ]consumer/i },
-  {
-    asked: /\bkpis?\b|key performance indicators?/gi,
-    shown: /\bkpis?\b|key performance indicators?/i,
-  },
-  { asked: /(?:ms|microsoft|advanced) excel/gi, shown: /\bexcel\b/i },
 ];
 
 // ---------------------------------------------------------------------------
@@ -414,6 +420,9 @@ export interface SpecialTerm {
   label: string;
   degree?: Degree;
   synonym?: Synonym;
+  skill?: Skill;
+  /** Other skills in the same "A, B or C" list, where any one is enough. */
+  orElse?: Skill[];
 }
 
 export interface Terms {
@@ -435,12 +444,25 @@ export function termsOf(text: string): Terms {
     let first = "";
     rest = rest.replace(pattern, (match) => {
       if (!first) first = match.trim();
-      return " | ";
+      return "|".padEnd(match.length);
     });
     if (first) specials.push(make(first));
   };
   for (const degree of DEGREES) takeOut(degree.pattern, (label) => ({ label, degree }));
   for (const synonym of SYNONYMS) takeOut(synonym.asked, (label) => ({ label, synonym }));
+
+  const mentions = skillsIn(rest);
+  const lists = oneIsEnough(rest, mentions);
+  const taken = new Set<string>();
+  for (const mention of mentions) {
+    const { skill, said, index } = mention;
+    rest = rest.slice(0, index) + "|".padEnd(said.length) + rest.slice(index + said.length);
+    if (taken.has(skill.id)) continue;
+    taken.add(skill.id);
+    const list = lists.find((l) => l.includes(mention));
+    const orElse = list?.map((m) => m.skill).filter((s) => s !== skill);
+    specials.push(orElse?.length ? { label: said, skill, orElse } : { label: said, skill });
+  }
 
   return { years: asked?.needed ?? null, specials, words: keyWords(rest), rest };
 }
@@ -615,6 +637,7 @@ export interface CvIndex {
   /** Pairs of stems that sit side by side in the CV, as "first second". */
   pairs: Set<string>;
   degrees: Set<string>;
+  skills: SkillsShown;
   topDegree: number;
 }
 
@@ -644,7 +667,7 @@ export function indexCv(cvText: string): CvIndex {
     }
     degree.pattern.lastIndex = 0;
   }
-  return { text, stems, pairs, degrees, topDegree };
+  return { text, stems, pairs, degrees, skills: skillsShown(text), topDegree };
 }
 
 export function degreeShown(degree: Degree, cv: CvIndex): boolean {
@@ -652,6 +675,13 @@ export function degreeShown(degree: Degree, cv: CvIndex): boolean {
   // "A bachelor's degree" is met by any bachelor's degree or anything above it.
   return degree.anyOfLevel === true && cv.topDegree >= LEVEL_RANK[degree.level];
 }
+
+/** True when this skill is not in the CV, but another from its "A, B or C" list is. */
+export const answeredByAnother = (special: SpecialTerm, cv: CvIndex) =>
+  special.skill !== undefined &&
+  special.orElse !== undefined &&
+  showsSkill(special.skill, cv.skills) === null &&
+  special.orElse.some((s) => showsSkill(s, cv.skills) !== null);
 
 function checkRequirement(
   requirement: JobRequirement,
@@ -664,10 +694,14 @@ function checkRequirement(
 
   let degreesAsked = 0;
   let degreesShown = 0;
-  for (const special of terms.specials) {
+  // Where one of a list is enough and the CV has it, the rest of the list is not asked for.
+  const specials = terms.specials.filter((s) => !answeredByAnother(s, cv));
+  for (const special of specials) {
     const shown = special.degree
       ? degreeShown(special.degree, cv)
-      : (special.synonym?.shown.test(cv.text) ?? false);
+      : special.skill
+        ? showsSkill(special.skill, cv.skills) !== null
+        : (special.synonym?.shown.test(cv.text) ?? false);
     if (special.degree) {
       degreesAsked++;
       if (shown) degreesShown++;
@@ -692,10 +726,9 @@ function checkRequirement(
     }
   });
 
-  const total = terms.specials.length + terms.words.length;
+  const total = specials.length + terms.words.length;
   const matched =
-    terms.specials.length -
-    notFound.filter((n) => terms.specials.some((s) => s.label === n)).length;
+    specials.length - notFound.filter((n) => specials.some((s) => s.label === n)).length;
   const wordsMatched = inCv.filter(Boolean).length;
   const enoughTerms = total === 0 || (matched + wordsMatched) / total >= ENOUGH_TERMS;
   const degreeMissing = degreesAsked > 0 && degreesShown === 0;

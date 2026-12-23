@@ -11,6 +11,7 @@
  * about words, so every result carries the CV line it came from, or says there is none.
  */
 import {
+  answeredByAnother,
   DEGREES,
   degreeShown,
   indexCv,
@@ -22,6 +23,7 @@ import {
   type RequirementKind,
 } from "./fit";
 import { stripBullet } from "./parse";
+import { keyOf, nearSkill, showsSkill } from "./skills";
 
 export type KeywordStatus = "same" | "close" | "missing";
 
@@ -39,6 +41,10 @@ export interface JobKeyword {
   /** For "close": what the CV has, and which of the job's words it lacks. */
   cvWords: string[];
   lacking: string[];
+  /** The job names several and wants one: every name in that list. */
+  oneOf?: string[];
+  /** For "missing": another tool of the same kind that the CV does have. */
+  near?: string;
 }
 
 /** A stretch of the job post: plain text, or one keyword. */
@@ -159,12 +165,7 @@ function phrasesOf(line: string): string[][] {
   return out;
 }
 
-interface Shown {
-  status: KeywordStatus;
-  cvLine: string | null;
-  cvWords: string[];
-  lacking: string[];
-}
+type Shown = Omit<JobKeyword, "id" | "text" | "kind" | "mentions">;
 const NOT_SHOWN: Shown = { status: "missing", cvLine: null, cvWords: [], lacking: [] };
 
 /** True when the job writes this word like a name ("SAP", "Salesforce"), so nothing else will do. */
@@ -244,13 +245,22 @@ export function matchKeywords(
     });
   };
 
+  const lineAt = (at: number) => {
+    const start = index.text.lastIndexOf("\n", at) + 1;
+    const end = index.text.indexOf("\n", at);
+    return stripBullet(index.text.slice(start, end < 0 ? undefined : end).trim());
+  };
+
   for (const requirement of analysis.requirements) {
     const terms = termsOf(requirement.text);
     for (const special of terms.specials) {
+      if (answeredByAnother(special, index)) continue;
       const words = special.label.split(/\s+/);
       const literal = cv.find((l) => phrasePattern(words).test(l.text));
       let shown: Shown = NOT_SHOWN;
-      if (literal) shown = { status: "same", cvLine: literal.text, cvWords: [], lacking: [] };
+      const skill = special.skill && showsSkill(special.skill, index.skills);
+      if (literal && (skill || !special.skill))
+        shown = { status: "same", cvLine: literal.text, cvWords: [], lacking: [] };
       else if (special.degree && degreeShown(special.degree, index)) {
         // Its own line first. "A bachelor's degree" may be shown by any named degree.
         const line =
@@ -259,6 +269,15 @@ export function matchKeywords(
             DEGREES.some((d) => d.level !== "professional" && l.text.search(d.pattern) >= 0),
           );
         shown = { status: "same", cvLine: line?.text ?? null, cvWords: [], lacking: [] };
+      } else if (skill) {
+        const line = lineAt(skill.index);
+        shown =
+          keyOf(skill.said) === keyOf(special.label)
+            ? { status: "same", cvLine: line, cvWords: [], lacking: [] }
+            : { status: "close", cvLine: line, cvWords: [skill.said], lacking: [] };
+      } else if (special.skill) {
+        const near = nearSkill(special.skill, index.skills);
+        if (near) shown = { ...NOT_SHOWN, near: near.said };
       } else if (special.synonym) {
         const pattern = special.synonym.shown;
         const line = cv.find((l) => pattern.test(l.text));
@@ -266,7 +285,16 @@ export function matchKeywords(
         if (line && said)
           shown = { status: "close", cvLine: line.text, cvWords: [said], lacking: [] };
       }
-      const key = special.degree?.id ?? special.label.toLowerCase().replace(/[^a-z0-9&]/g, "");
+      if (special.orElse) {
+        const names = terms.specials.filter(
+          (s) => s === special || (s.skill && special.orElse?.includes(s.skill)),
+        );
+        shown = { ...shown, oneOf: names.map((s) => s.label) };
+      }
+      const key =
+        special.degree?.id ??
+        special.skill?.id ??
+        special.label.toLowerCase().replace(/[^a-z0-9&]/g, "");
       add(`special:${key}`, words, requirement.kind, shown);
     }
     for (const phrase of phrasesOf(terms.rest)) {
@@ -308,10 +336,23 @@ export function matchKeywords(
   return { keywords, pieces, counts };
 }
 
+const listOf = (names: string[]) => {
+  const quoted = names.map((n) => `“${n}”`);
+  return `${quoted.slice(0, -1).join(", ")} or ${quoted[quoted.length - 1]}`;
+};
+
 /** One plain sentence on what the check saw, and what to do about it. */
 export function keywordNote(keyword: JobKeyword): string {
-  const { text, status, cvWords, lacking } = keyword;
-  if (status === "same") return "Your CV uses the job’s own words.";
+  const { text, status, cvWords, lacking, oneOf, near } = keyword;
+  const choice = oneOf && `The job asks for any one of ${listOf(oneOf)}, so one is enough.`;
+  if (status === "same")
+    return choice
+      ? `Your CV uses the job’s own words. ${choice}`
+      : "Your CV uses the job’s own words.";
+  if (status === "missing" && near)
+    return `“${text}” is not in your CV, but “${near}” is, and it does the same kind of work. Say in an interview how you would move across. Add “${text}” only if you have used it.`;
+  if (status === "missing" && choice)
+    return `“${text}” is not in your CV. ${choice} Add the one you have used.`;
   if (status === "missing")
     return `“${text}” is not in your CV. If you have done this, add it in the job’s words. If not, get ready to be asked about it.`;
   const said = cvWords.map((w) => `“${w}”`).join(" and ");

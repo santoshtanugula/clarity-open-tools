@@ -301,7 +301,7 @@ describe("analyseFit", () => {
     const analysis = fit(JOB);
     const salesforce = byText(analysis, "Experience with Salesforce");
     expect(salesforce.found).toEqual([]);
-    expect(salesforce.notFound).toEqual(["salesforce", "dashboards"]);
+    expect(salesforce.notFound).toEqual(["Salesforce", "dashboards"]);
     expect(salesforce.status).toBe("missing");
 
     const sap = byText(analysis, "Knowledge of SAP");
@@ -309,7 +309,7 @@ describe("analyseFit", () => {
     expect(sap.status).toBe("met");
 
     const sigma = byText(analysis, "Six Sigma");
-    expect(sigma.notFound).toEqual(["six", "sigma", "certification"]);
+    expect(sigma.notFound).toEqual(["Six Sigma", "certification"]);
     expect(sigma.status).toBe("missing");
   });
 
