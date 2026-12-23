@@ -7,6 +7,7 @@
  * `leftOut` reports anything that still slipped through so the screen can say so.
  */
 import { withCapitals } from "./capitals";
+import { SAID_BY_DATES } from "./role-lines";
 import { TITLE_WORD } from "./keywords";
 import { isTimeAway } from "./lines";
 import {
@@ -96,11 +97,19 @@ const cleanText = (text: string) =>
 
 const DOCUMENT_TITLE = /^(curriculum vitae|cv|resume|résumé|bio-?data)$/i;
 const CONTACT_LABEL =
-  /\b(e-?mail(?: id)?|phone|mobile|mob|tel|contact(?: no)?|linkedin|address|location|city)\b\s{0,2}[.:–-]{0,2}/gi;
+  /\b(e-?mail(?: id)?|(?:phone|mobile|mob|tel|contact|cell)(?: (?:no|number)\b)?|linkedin|address|location|city)\b\s{0,2}[.:–-]{0,2}/gi;
 
 /** "Name: Anil Kumar" */
 const NAME_LABEL = /^(?:full )?name\s{0,2}[:–-]\s{0,3}/i;
 const CONTACT_MARK = /[|•·●◆♦■▪]/;
+
+/** What forms and bio-data ask for. No reader needs it before the work itself. */
+const PERSONAL =
+  /^(?:(?:father|mother|husband|spouse|guardian)(?:'?s)?(?: name)?|date of birth|d\.?o\.?b\.?|birth ?date|age|gender|sex|marital status|nationality|religion|caste|category|passport(?: no\.?| number)?|blood group|aadhaar(?: no\.?| number)?|pan(?: no\.?| number)?)\s?[:–-]/i;
+/** "Position: HSE Officer" says the title, once the label is gone. */
+const TITLE_LABEL =
+  /^(?:position|post|designation|job title|profession)(?: applied for)?\s?[:–-]\s?/i;
+const ADDRESS_LABEL = /^(?:(?:present|permanent|current|postal|home) )?address\s?[:–-]\s?/i;
 
 interface Header {
   name: string;
@@ -108,16 +117,26 @@ interface Header {
   contact: string[];
   /** Longer lines at the top: an unlabelled summary. */
   prose: string[];
+  /** Date of birth and the like, which go to the end. */
+  personal: string[];
 }
 
 function readHeader(lines: string[], cv: ParsedCv): Header {
   const { email, phone, linkedin } = cv.contact;
-  const header: Header = { name: "", title: "", contact: [], prose: [] };
+  const header: Header = { name: "", title: "", contact: [], prose: [], personal: [] };
   const places: string[] = [];
   const extras: string[] = [];
   for (const whole of lines.map(cleanText).filter(Boolean)) {
     if (DOCUMENT_TITLE.test(whole)) continue;
-    const line = whole.replace(NAME_LABEL, "");
+    if (PERSONAL.test(whole) && !whole.includes("|")) {
+      header.personal.push(whole);
+      continue;
+    }
+    if (ADDRESS_LABEL.test(whole) && !/[|@]/.test(whole) && phoneIn(whole) === undefined) {
+      places.push(whole.replace(ADDRESS_LABEL, ""));
+      continue;
+    }
+    const line = whole.replace(NAME_LABEL, "").replace(TITLE_LABEL, "");
     const hasDetail =
       EMAIL.test(line) || LINKEDIN.test(line) || /https?:|www\.|\.com\/|@/i.test(line);
     const isContact = hasDetail || phoneIn(line) !== undefined || CONTACT_MARK.test(line);
@@ -144,7 +163,7 @@ function readHeader(lines: string[], cv: ParsedCv): Header {
       header.prose.push(line);
       continue;
     }
-    if (!isContact && header.name && !header.title && !cityIn(line) && !/\d/.test(line)) {
+    if (!isContact && header.name && !header.title && !cityIn(line) && !/\d|:/.test(line)) {
       header.title = line;
       continue;
     }
@@ -346,6 +365,12 @@ export function buildDraft(cv: ParsedCv): CvDraft {
       roles: [],
     });
   }
+  if (header.personal.length) {
+    const known = sections.find((s) => /^personal/i.test(s.heading));
+    const lines = header.personal.map((text) => ({ id: id(), text, bullet: false }));
+    if (known) known.lines.unshift(...lines);
+    else sections.push({ id: id(), kind: "other", heading: "Personal details", lines, roles: [] });
+  }
   sections.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
   return { name: header.name, title: header.title, contact: header.contact, sections };
 }
@@ -489,9 +514,11 @@ export function leftOut(original: string, draft: CvDraft, cv: ParsedCv): string[
     .split("\n")
     .map(cleanText)
     .filter((line) => {
-      const missing = wordsOf(stripBullet(line).replace(/\([^()]{0,40}\)/g, " ")).filter(
-        (w) => !kept.has(w) && !kept.has(`20${w}`) && !kept.has(`19${w}`),
-      );
+      const missing = wordsOf(
+        stripBullet(line)
+          .replace(SAID_BY_DATES, "")
+          .replace(/\([^()]{0,40}\)/g, " "),
+      ).filter((w) => !kept.has(w) && !kept.has(`20${w}`) && !kept.has(`19${w}`));
       return (
         missing.length > 0 &&
         !DOCUMENT_TITLE.test(line) &&

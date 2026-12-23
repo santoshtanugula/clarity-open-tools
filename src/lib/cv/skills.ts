@@ -124,7 +124,7 @@ SQL | relational databases | relational database | RDBMS | SQL databases > Postg
 NoSQL | NoSQL databases | non relational databases > MongoDB | Mongo DB ; DynamoDB ; Cassandra ; Couchbase
 CRM | CRM software | CRM tools | CRM tool | CRM system | CRM systems | customer relationship management > Salesforce | =SFDC | Salesforce.com | ~Salesforce Service Cloud | ~Salesforce Sales Cloud ; HubSpot | Hub Spot ; Zoho CRM ; Microsoft Dynamics | Dynamics 365 ; LeadSquared ; Pipedrive
 ERP | ERP software | ERP system | ERP systems | enterprise resource planning > SAP | SAP S/4HANA | SAP ERP | ~SAP HANA ; Oracle ERP | ~Oracle Financials | ~Oracle Fusion ; NetSuite | Oracle NetSuite ; Odoo
-accounting software | accounting packages | accounting tools > =Tally | Tally ERP | Tally ERP 9 | TallyPrime | Tally Prime ; QuickBooks | Quick Books ; Zoho Books ; =Xero ; =Busy
+accounting software | accounting packages | accounting tools > =Tally | =TALLY | Tally ERP | Tally ERP 9 | TallyPrime | Tally Prime ; QuickBooks | Quick Books ; Zoho Books ; =Xero | =XERO ; =Busy
 HRMS | HRIS | HR software | HR systems | human resource management system > Workday ; Darwinbox ; Keka ; greytHR ; Zoho People ; SuccessFactors | SAP SuccessFactors ; BambooHR
 ATS | applicant tracking system | applicant tracking systems > Greenhouse ; =Lever ; Taleo ; iCIMS ; Naukri RMS
 test automation | automated testing | automation testing | automated tests | automated test > Selenium | Selenium WebDriver ; Cypress ; Playwright ; Appium ; TestNG ; Katalon

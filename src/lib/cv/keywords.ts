@@ -22,6 +22,7 @@ import {
   type FitAnalysis,
   type RequirementKind,
 } from "./fit";
+import { TITLE_WORD } from "./lines";
 import { stripBullet } from "./parse";
 import { keyOf, nearSkill, showsSkill } from "./skills";
 
@@ -395,14 +396,14 @@ export function keywordNote(keyword: JobKeyword): string {
   return `Your CV says ${said}. The job says “${text}”. Use the job’s words if they are true for you.`;
 }
 
+export { TITLE_WORD } from "./lines";
+
 // ---------------------------------------------------------------------------
 // The job's title
 // ---------------------------------------------------------------------------
 
 const TITLE_LABEL =
   /^(?:job title|title|position|role|designation|job role)\s{0,2}[:–-]\s{0,3}(.{2,80})$/i;
-export const TITLE_WORD =
-  /\b(manager|lead|leader|engineer|analyst|director|head|consultant|executive|specialist|designer|developer|officer|associate|architect|president|vp|avp|svp|partner|scientist|accountant|coordinator|administrator|recruiter|writer|editor|controller|strategist|owner|representative|advis[eo]r|buyer|planner|supervisor|counsel|marketer|auditor|trainer|teacher|professor|nurse|pharmacist|programmer|tester|clerk|cashier|assistant|intern|trainee|tutor|lecturer|principal|founder|chef|doctor|physician|therapist|lawyer|operator|technician|electrician|mechanic|journalist|photographer|producer|agent|superintendent|driver|rider|receptionist|telecaller|cook|waiter|steward|welder|plumber|carpenter|salesman|saleswoman|salesperson|storekeeper|guard|housekeeper|beautician|chief|c[efomt]o)\b/i;
 
 /** The role title from the top of a job post, or "" when no line plainly states one. */
 export function jobTitle(jobText: string): string {

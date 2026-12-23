@@ -180,7 +180,7 @@ export function stem(word: string): string {
  * Words that say nothing about the job itself: everyday words, and the filler
  * that fills job descriptions ("strong", "proven", "experience", "skills").
  */
-const COMMON_WORDS = `a an the and or but of in on at to for with by from as is are was were be been being am
+const COMMON_WORDS = `annum exceed a an the and or but of in on at to for with by from as is are was were be been being am
 will would should shall can could may might must have has had having do does did done you your yours we our us
 they their them he she it its this that these those who whom whose what which when where why how all any some
 such other others another etc eg ie per via within across into onto over under about above below between among
@@ -209,7 +209,7 @@ export const STOP = new Set(
     .flatMap((w) => [w, stem(w)]),
 );
 
-export const WORD = /[A-Za-z][A-Za-z0-9+#]{0,39}/g;
+export const WORD = /(?<![A-Za-z0-9])[A-Za-z][A-Za-z0-9+#]{0,39}/g;
 
 interface KeyWord {
   /** The word as shown to the person. */
@@ -583,6 +583,28 @@ const NICE_ENDING = /^(?=(?:\S+ ){3}).{12,300},\s(?:ideally|preferably)\b/i;
 /** With no sections to go by, these words mark a line as a requirement. */
 const MUST_LINE = /\bmust\b|\brequired?\b|\bminimum\b|\bat least\b|\bmandatory\b|\bessential\b/i;
 
+/** "£34,000 - £37,000 per annum", "$21.50/hr": what they pay, not what they ask. */
+const MONEY = /(?:[£$€₹]|\b(?:Rs|INR|USD|AED|GBP|EUR)\b\.?)\s?\d/i;
+const PAY_WORDS =
+  /\b(?:salary|pay|ctc|stipend|wages?|rate|range|from|up|to|per|an?|annum|p\.?a|hour|hourly|hr|hrs|day|week|month|year|yr|yearly|annually|monthly|lakhs?|lpa|lac|k|rs|inr|usd|aed|gbp|eur|gross|net|plus|and|bonus|tips|benefits|depending|on|experience|doe|ote|basic)\b/gi;
+const isPay = (line: string) => MONEY.test(line) && !/[a-z]{2}/i.test(line.replace(PAY_WORDS, " "));
+
+/**
+ * "NEBOSH IGC, minimum 5 years in construction, valid driving licence": several things asked in
+ * one breath. A list of names ("Excel, SAP, Tally") or a choice ("A, B or C") stays whole.
+ */
+function askedInOneBreath(text: string): string[] {
+  const parts = text.split(/[,;]\s(?![^()]{0,120}\))/).map((p) => p.replace(/^and\s/i, "").trim());
+  const long = parts.filter((p) => p.split(" ").length >= 3).length;
+  const whole =
+    parts.length < 3 ||
+    long < 2 ||
+    long * 2 < parts.length ||
+    /\bor\b/i.test(text) ||
+    parts.some((p) => !p || p.split(" ").length > 9);
+  return whole ? [text] : parts;
+}
+
 /** "Basic English and Kannada", not "The hospital offers meals." */
 const isShortPoint = (text: string) => text.length <= 90 && !/[.!?:]$/.test(text);
 const SENTENCE_BREAK = /(?<=[.;!?])\s{1,3}(?=[A-Z0-9])/;
@@ -603,7 +625,7 @@ export function extractRequirements(jobText: string): {
   const lines = jobLines(String(jobText ?? "").slice(0, MAX_JOB_CHARS), isBulletLine);
 
   // Group the lines by section, joining a wrapped line back onto the one before.
-  const grouped: { section: JobSection; text: string; bullet: boolean }[] = [];
+  const grouped: { section: JobSection; text: string; bullet: boolean; inline?: boolean }[] = [];
   let section: JobSection = "none";
   let canJoin = false;
   for (const { text: line, bullet, experience } of lines) {
@@ -628,7 +650,7 @@ export function extractRequirements(jobText: string): {
       const inlineSection = inline?.[1] ? jobHeading(inline[1]) : null;
       if (inline?.[2] && inlineSection) {
         section = inlineSection;
-        grouped.push({ section, text: inline[2].trim(), bullet: false });
+        grouped.push({ section, text: inline[2].trim(), bullet: false, inline: true });
         canJoin = true;
         continue;
       }
@@ -650,16 +672,23 @@ export function extractRequirements(jobText: string): {
   const add = (text: string, kind: RequirementKind, source: RequirementSource) => {
     const tidy = text.trim();
     const key = tidy.toLowerCase();
-    if (!tidy || seen.has(key) || requirements.length >= MAX_REQUIREMENTS) return;
+    if (!tidy || isPay(tidy) || seen.has(key) || requirements.length >= MAX_REQUIREMENTS) return;
     if (!hasSomethingToCheck(termsOf(tidy))) return;
     seen.add(key);
     requirements.push({ id: `r${requirements.length + 1}`, text: tidy, kind, source });
   };
 
-  let inShortList = false;
+  // A forwarded message names a skill or a degree in one line and the years in the next.
+  const isMessage = !hadSections && grouped.length <= 12;
+  let inShortList = isMessage;
   for (const group of grouped) {
     if (group.section === "ignore") continue;
-    const pieces = group.bullet ? [group.text] : group.text.split(SENTENCE_BREAK).slice(0, 12);
+    const pieces = group.bullet
+      ? [group.text]
+      : group.text
+          .split(SENTENCE_BREAK)
+          .slice(0, 12)
+          .flatMap((s) => (group.inline ? askedInOneBreath(s) : [s]));
     for (const piece of pieces) {
       const saysOptional = NICE_LINE.test(piece) && !NICE_ENDING.test(piece);
       if (group.section === "requirements")
@@ -673,7 +702,12 @@ export function extractRequirements(jobText: string): {
         else if (saysMust) {
           add(piece, "must", "keywords");
           inShortList = true;
-        } else if (inShortList && group.section === "none" && isShortPoint(piece))
+        } else if (
+          inShortList &&
+          group.section === "none" &&
+          isShortPoint(piece) &&
+          (requirements.length > 0 || termsOf(piece).specials.length > 0)
+        )
           // A forwarded message: short lines, one thing asked in each.
           add(piece, "nice", "keywords");
       }
