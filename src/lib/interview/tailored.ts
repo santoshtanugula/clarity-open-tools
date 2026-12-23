@@ -366,7 +366,10 @@ function sameThing(n: { text: string; bare: number }, quote: string, answer: str
   const said = answer.toLowerCase();
   if (/%/.test(n.text)) return /%|\bper ?cent/.test(said);
   const words = quote.toLowerCase().match(/[a-z]{5,}/g) ?? [];
-  return words.some((w) => said.includes(w.replace(/(?:es|s|ed|ing)$/, "")));
+  // Whole words only: "checking charts" is not in "a checklist".
+  return words.some((w) =>
+    new RegExp(`\\b${w.replace(/(?:es|s|ed|ing)$/, "")}(?:e|es|s|ed|ing)?\\b`).test(said),
+  );
 }
 
 /** Compares an answer with the CV line or requirement it was about. Null when nothing fired. */
