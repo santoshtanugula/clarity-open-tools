@@ -139,10 +139,12 @@ const PARAGRAPH_CHARS = 90;
  */
 export function pointsFromProse(lines: string[], wrapWidth: number): string[] {
   const out: string[] = [];
+  let converted = false;
   for (let i = 0; i < lines.length;) {
     const line = lines[i] ?? "";
     if (isLabelledPoint(line)) {
       out.push(...sentencesIn(line).map((s) => `• ${s}`));
+      converted = true;
       i += 1;
       continue;
     }
@@ -163,12 +165,30 @@ export function pointsFromProse(lines: string[], wrapWidth: number): string[] {
       }
     }
     const sentences = running(line) && whole.length >= PARAGRAPH_CHARS ? sentencesIn(whole) : [];
-    const real = sentences.length > 1 && sentences.every((s) => words(s).length >= 3);
-    if (real) out.push(...sentences.map((s) => `• ${s}`));
-    else out.push(...lines.slice(i, next));
+    const isWork = (s: string) => /^We\s/.test(s) || firstPerson(s, true) !== null;
+    // "Contoso runs 40 stores. It was founded in 1998." is about the company, not the work.
+    const real =
+      sentences.length > 1 &&
+      sentences.every((s) => words(s).length >= 3) &&
+      sentences.filter(isWork).length * 2 >= sentences.length;
+    if (real) {
+      out.push(...sentences.map((s) => `• ${s}`));
+      converted = true;
+    } else out.push(...lines.slice(i, next));
     i = next;
   }
-  return out;
+  // Once some points are marked, a sentence standing by itself has to be marked too.
+  return converted
+    ? out.map((line) =>
+        !isBulletLine(line) &&
+        words(line).length >= 4 &&
+        !looksLikeTitle(line) &&
+        !findDateRange(line) &&
+        firstPerson(line, true) !== null
+          ? `• ${line}`
+          : line,
+      )
+    : out;
 }
 
 /** The same lines, with the roles written as forms and sentences made plain. */

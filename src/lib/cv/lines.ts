@@ -35,7 +35,11 @@ export function looksLikeTitle(line: string): boolean {
 }
 
 /** Time away from work. It has dates like a job, but it is not years of experience. */
-export const NOT_A_JOB = /\b(?:career break|sabbatical|maternity|parental leave|gap)\b/i;
+const TIME_AWAY =
+  /^(?:(?:planned|personal|family|short|study)\s)?(?:(?:career|employment)\s(?:break|gap)|break$|gap year|sabbatical|maternity|paternity|parental leave)\b/i;
+/** Read part by part: "Store Manager, Gap Retail" is a job at a company of that name. */
+export const isTimeAway = (heading: string) =>
+  heading.split(/\s*[,|–—·:(]\s*|\s-\s/).some((part) => TIME_AWAY.test(part.trim()));
 
 const SHORT_FORM =
   /\b(?:Rs|No|Nos|Pvt|Ltd|Dr|Mr|Ms|Mrs|vs|approx|e\.g|i\.e|etc|St|Inc|Co|[A-Z])\.$/i;

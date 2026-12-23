@@ -62,6 +62,46 @@ describe("years in the letter", () => {
   });
 });
 
+describe("found in review", () => {
+  const cvWith = (experience: string) => parseCv(`Asha Rao\n\nEXPERIENCE\n${experience}`);
+
+  it("keeps a sentence that stands beside a paragraph", () => {
+    const cv = cvWith(
+      "Accountant, Contoso Foods\nJan 2020 – Present\nReconciled bank accounts every month.\n\n" +
+        "Closed the books for 3 plants within 5 days of each month end. Trained 2 juniors on SAP and GST returns.",
+    );
+    expect(cv.roles[0]?.bullets).toHaveLength(3);
+  });
+
+  it("does not take a company's own story for work", () => {
+    const cv = cvWith(
+      "Accountant, Contoso Foods\nJan 2020 – Present\n" +
+        "Contoso Foods is a chain of 40 bakeries in the south. It was founded in 1998 and is listed.\n" +
+        "• Closed the books for 3 plants",
+    );
+    expect(cv.roles[0]?.bullets).toEqual(["Closed the books for 3 plants"]);
+  });
+
+  it.each([
+    ["Excel (Python required for automation)", "missing"],
+    ["Excel (Python, SQL)", "missing"],
+    ["Excel (VLOOKUP, pivot tables)", "met"],
+  ])("reads %s with Excel alone as %s", (line, status) => {
+    const cv = "Made 20 reports in Excel";
+    const fit = analyseFit(`Requirements\n- ${line}`, parseCv(cv), cv, NOW);
+    expect(fit.requirements[0]?.status).toBe(status);
+  });
+
+  it("knows a company called Gap from a gap", () => {
+    const months = (heading: string) =>
+      experienceMonths(cvWith(`${heading}\nJan 2020 – Dec 2023\n• Ran 4 stores`).roles, NOW)
+        ?.months;
+    expect(months("Store Manager, Gap Retail")).toBe(48);
+    expect(months("Career Break, Family")).toBeUndefined();
+    expect(months("Maternity Break")).toBeUndefined();
+  });
+});
+
 describe("capitals", () => {
   it("leaves a CV that uses capitals exactly as it is", () => {
     const text = MESSY.find((m) => m.name === "Anitha Krishnan")?.cv ?? "";

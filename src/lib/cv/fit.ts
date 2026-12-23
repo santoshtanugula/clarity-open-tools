@@ -23,7 +23,7 @@ import {
   type SkillsShown,
 } from "./skills";
 import { jobLines, UNKNOWN_HEADING } from "./job-lines";
-import { NOT_A_JOB } from "./lines";
+import { isTimeAway } from "./lines";
 import { isBulletLine, monthIndex, type CvRole, type ParsedCv } from "./parse";
 
 const MAX_JOB_CHARS = 60_000;
@@ -424,7 +424,7 @@ export function experienceMonths(roles: CvRole[], now: Date = new Date()): Exper
   const spans: [number, number][] = [];
   let complete = true;
   for (const role of roles) {
-    if (NOT_A_JOB.test(role.heading)) continue;
+    if (isTimeAway(role.heading)) continue;
     const start = monthIndex(role.startDate, now, "start");
     const end = monthIndex(role.endDate, now, "end");
     if (start === null || end === null || end < start) complete = false;
@@ -753,6 +753,11 @@ function oneChoiceShown(rest: string, cv: CvIndex): boolean {
   );
 }
 
+/** "Excel (Python required)" asks for a second thing. "Excel (pivot tables)" does not. */
+const asksForMore = (inside: string) =>
+  skillsIn(inside).length > 0 ||
+  /\b(?:must|required?|mandatory|need(?:ed|s)?|essential)\b/i.test(inside);
+
 function checkRequirement(
   requirement: JobRequirement,
   cv: CvIndex,
@@ -804,7 +809,9 @@ function checkRequirement(
     specials.length - notFound.filter((n) => specials.some((s) => s.label === n)).length;
   const wordsMatched = inCv.filter(Boolean).length;
   // "MS Excel (VLOOKUP, pivot tables)": the brackets spell out what is asked for before them.
-  const plain = requirement.text.replace(/\s\([^()]{0,120}\)/g, "").trim();
+  const plain = requirement.text
+    .replace(/\s\(([^()]{0,120})\)/g, (all, inside: string) => (asksForMore(inside) ? all : ""))
+    .trim();
   // "Marketing, ideally in beauty": what comes after "ideally" is not a condition.
   const mainPart = NICE_ENDING.test(requirement.text)
     ? requirement.text.replace(/,\s(?:ideally|preferably)\b.*$/i, "")

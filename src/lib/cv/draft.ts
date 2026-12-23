@@ -8,7 +8,7 @@
  */
 import { withCapitals } from "./capitals";
 import { TITLE_WORD } from "./keywords";
-import { NOT_A_JOB } from "./lines";
+import { isTimeAway } from "./lines";
 import {
   cityIn,
   CONTACT_HEADING,
@@ -419,7 +419,7 @@ export const addSummary = (draft: CvDraft): CvDraft =>
       };
 
 export const isJob = (role: { heading: string }) =>
-  Boolean(role.heading.trim()) && !NOT_A_JOB.test(role.heading);
+  Boolean(role.heading.trim()) && !isTimeAway(role.heading);
 
 /**
  * The job that ended last, by its dates, wherever it stands in the CV. Null when there are
