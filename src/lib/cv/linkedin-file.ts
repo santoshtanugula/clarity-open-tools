@@ -9,6 +9,8 @@
  *
  * Any other text is returned as it came.
  */
+import { monthIndex } from "./dates";
+import { firstPerson } from "./first-person";
 
 const SIDE = [
   "Contact",
@@ -101,34 +103,51 @@ function sideFirst(lines: string[]): string[] {
   return [...lines.slice(side, end), ...lines.slice(0, side), ...lines.slice(end)];
 }
 
-function jobsOf(lines: string[]): string[] {
+/** "Built 5 reports." is something done, and never the name of a company. */
+const couldBeCompany = (line: string) =>
+  line.length <= 80 &&
+  !/^[•·*▪-]|[.:;]$/.test(line.replace(/\b(?:Ltd|Inc|Co|Corp|Pvt)\.$/i, "")) &&
+  firstPerson(line, true) === null;
+
+function jobsOf(lines: string[], now: Date): string[] {
   const all = lines.filter(Boolean);
   const out: string[] = [];
   let company = "";
-  /** Months still to be told of a company that has several posts. */
-  let left = 0;
+  /** A company with several posts: the months it prints, and those not told of yet. */
+  let group: { total: number; left: number; end: number | null } | null = null;
   let from = 0;
   const flush = (to: number) => {
     out.push(...all.slice(from, Math.max(from, to)));
   };
-  for (let i = 0; i < all.length; i += 1) {
+  for (let i = 1; i < all.length; i += 1) {
     const dates = DATES.exec(all[i] ?? "");
-    if (!dates || i < 1) continue;
+    if (!dates) continue;
+    const start = monthIndex(dates[1], now, "start");
     const title = all[i - 1] ?? "";
-    const total = monthsIn(all[i - 2] ?? "");
-    if (i >= from + 3 && total !== null) {
+    const above = all[i - 2] ?? "";
+    const total = i >= from + 3 ? monthsIn(above) : null;
+    if (total !== null) {
       // Company, total time, title, dates.
       flush(i - 3);
       company = all[i - 3] ?? "";
-      left = total;
-    } else if (left > 0 || i < from + 2) {
+      group = { total, left: total, end: monthIndex(dates[2], now, "end") };
+    } else if (i < from + 2 || (group && group.left > 0)) {
       flush(i - 1);
-    } else {
+    } else if (couldBeCompany(above)) {
       flush(i - 2);
-      company = all[i - 2] ?? "";
+      company = above;
+      group = null;
+    } else {
+      // The line above is about the last job. A company is not made up out of it.
+      flush(i - 1);
+      if (!group) company = "";
     }
-    // Lengths are rounded, so a month a post may be missing from the total.
-    if (left > 0) left = Math.max(0, left - (monthsIn(dates[3] ?? "") ?? 0) - 1);
+    if (group) {
+      group.left -= monthsIn(dates[3] ?? "") ?? 0;
+      // With a gap between two posts the lengths do not add up, but the first month does.
+      if (start !== null && group.end !== null && group.end - group.total + 1 >= start)
+        group.left = 0;
+    }
     from = i + 1;
     // "Kochi, Kerala, India" under the dates: the city goes beside the company.
     const place = isPlace(all[from] ?? "") ? (all[from] ?? "") : "";
@@ -160,7 +179,7 @@ function studiesOf(lines: string[]): string[] {
   return out;
 }
 
-export function fromLinkedInFile(text: string): string {
+export function fromLinkedInFile(text: string, now: Date = new Date()): string {
   const address = ADDRESS.exec(text)?.[1]?.replace(/\s+/g, "");
   const lines = text.split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim());
   if (!address || !lines.includes("Contact") || !lines.includes("Experience")) return text;
@@ -186,7 +205,7 @@ export function fromLinkedInFile(text: string): string {
     top.headline,
     [top.place, ...contact, `linkedin.com/in/${address}`].filter(Boolean).join(" | "),
     ...section("SUMMARY", filled("Summary")),
-    ...section("EXPERIENCE", jobsOf(filled("Experience"))),
+    ...section("EXPERIENCE", jobsOf(filled("Experience"), now)),
     ...section("SKILLS", filled("Top Skills").length ? [filled("Top Skills").join(", ")] : []),
     ...section(
       "EDUCATION",

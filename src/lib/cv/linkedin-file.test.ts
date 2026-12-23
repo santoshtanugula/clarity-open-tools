@@ -58,6 +58,69 @@ describe("LinkedIn's own PDF", () => {
     expect(title).toBe("Physiotherapist");
   });
 
+  describe("companies with several posts", () => {
+    const file = (jobs: string) =>
+      `Contact\nwww.linkedin.com/in/asha-pillai (LinkedIn)\nAsha Pillai\nExperience\n${jobs}\nEducation\nExample University\nB.Com · (2016 - 2019)`;
+    it("keeps the company over short posts, and what was done in each", () => {
+      const jobs = jobsOf(
+        file(`Contoso Labs
+6 months
+Senior Analyst
+May 2021 - June 2021 (2 months)
+Led 3 audits.
+Analyst II
+March 2021 - April 2021 (2 months)
+Built 5 reports.
+Analyst
+January 2021 - February 2021 (2 months)
+Checked 90 files
+Fabrikam Foods Pvt. Ltd.
+Clerk
+June 2019 - December 2020 (1 year 7 months)
+Entered 40 bills a day.`),
+      );
+      expect(jobs).toEqual([
+        ["Senior Analyst, Contoso Labs", "May 2021 – June 2021", 1],
+        ["Analyst II, Contoso Labs", "March 2021 – April 2021", 1],
+        ["Analyst, Contoso Labs", "January 2021 – February 2021", 1],
+        ["Clerk, Fabrikam Foods Pvt. Ltd.", "June 2019 – December 2020", 1],
+      ]);
+    });
+    it("moves on to the next company after a gap between two posts", () => {
+      const jobs = jobsOf(
+        file(`Contoso Labs
+2 years
+Lead
+January 2022 - December 2022 (1 year)
+Led 3 audits.
+Analyst
+January 2021 - June 2021 (6 months)
+Built 5 reports.
+Fabrikam Foods
+Clerk
+June 2019 - December 2020 (1 year 7 months)
+Entered 40 bills a day.`),
+      );
+      expect(jobs?.map((j) => j[0])).toEqual([
+        "Lead, Contoso Labs",
+        "Analyst, Contoso Labs",
+        "Clerk, Fabrikam Foods",
+      ]);
+    });
+    it("never makes a company out of something done", () => {
+      const [, second] = jobsOf(
+        file(`Contoso Labs
+Lead
+January 2022 - December 2022 (1 year)
+Built 5 reports.
+Analyst
+January 2021 - June 2021 (6 months)
+Checked 90 files.`),
+      )!;
+      expect(second?.[0]).toBe("Analyst");
+    });
+  });
+
   it("loses no word", () => {
     for (const text of [SIDE_FIRST, SIDE_BETWEEN]) {
       const after = fromLinkedInFile(text).toLowerCase();
