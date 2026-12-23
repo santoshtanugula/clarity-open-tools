@@ -24,6 +24,7 @@ export type Topic =
   | "current"
   | "move"
   | "break"
+  | "near"
   | "gap"
   | "years"
   | "proof"
@@ -134,6 +135,22 @@ export const TAILORED: readonly Template[] = [
       "What you know already, a week-by-week way to learn the rest, and one time you learned something this fast before.",
   },
   {
+    id: "job-near-tool",
+    topic: "near",
+    style: "explain",
+    text: "Your CV does not name the tool this job asks for, but it does name one like it. What would carry over, and what would you need to learn?",
+    lookFor:
+      "One thing you have built or run in the tool you know, what works the same way in the new one, and a real plan for the rest.",
+  },
+  {
+    id: "job-near-switch",
+    topic: "near",
+    style: "story",
+    text: "This job uses a different tool from the one on your CV. Tell me about a time you had to switch tools at work.",
+    lookFor:
+      "Which tool you moved from and to, what you did in the first weeks, and how long it took until you were as fast as before.",
+  },
+  {
     id: "job-years",
     topic: "years",
     style: "explain",
@@ -176,10 +193,21 @@ export const TAILORED: readonly Template[] = [
 
 /** What each round cares about most, in the order the questions are asked. */
 const RECIPES: Record<RoundId, Topic[]> = {
-  general: ["result", "gap", "duty-line", "proof", "line", "duty", "move", "years", "current"],
-  hr: ["current", "years", "break", "move", "gap", "result", "proof"],
-  manager: ["result", "gap", "duty", "team", "duty-line", "proof", "line", "years"],
-  panel: ["result", "gap", "proof", "duty", "line", "team", "duty-line"],
+  general: [
+    "result",
+    "near",
+    "gap",
+    "duty-line",
+    "proof",
+    "line",
+    "duty",
+    "move",
+    "years",
+    "current",
+  ],
+  hr: ["current", "years", "break", "move", "near", "gap", "result", "proof"],
+  manager: ["result", "near", "gap", "duty", "team", "duty-line", "proof", "line", "years"],
+  panel: ["result", "near", "gap", "proof", "duty", "line", "team", "duty-line"],
   cxo: ["result", "duty", "gap", "team", "proof", "move", "line"],
 };
 
@@ -255,7 +283,9 @@ export function quotesFor(
     current: current ? [cv(roleName(current.role))] : [],
     move: moves,
     break: breaks,
-    gap: missing.filter((r) => r.years?.ok !== false && !r.found.length).map(job),
+    // Only the tool itself is quoted: its line may list others the person does have.
+    near: asked.flatMap((r) => (r.near && !has(r) ? [{ from: "job", text: r.near.asked }] : [])),
+    gap: missing.filter((r) => !r.near && r.years?.ok !== false && !r.found.length).map(job),
     years: missing.filter((r) => r.years?.ok === false).map(job),
     // A line that only asks for years or a degree has no story behind it.
     // One the CV only half shows is asked about here too: "I could not find it" would be wrong.
