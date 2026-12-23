@@ -327,7 +327,20 @@ const LEVEL_RANK: Record<DegreeLevel, number> = {
 export interface Synonym {
   asked: RegExp;
   shown: RegExp;
+  /**
+   * What the person must have done before the skill may be written into their CV. A mention is
+   * enough for a match, but "sent vendor invoices" is not vendor management.
+   */
+  done?: RegExp;
 }
+
+/** "a", "12", "all our key": what may stand between a verb and who it was done to. */
+const WHO =
+  "(?:(?:a|an|the|all|our|my|key|senior|external|internal|multiple|several|cross[- ]functional|third[- ]party|over|\\d{1,5}\\+?) ){0,4}";
+const didTo = (verbs: string, whom: string) =>
+  new RegExp(`\\b(?:${verbs}) ${WHO}(?:${whom})\\b`, "i");
+const RAN =
+  "manag(?:e|es|ed|ing)|le(?:d|ad|ads|ading)|oversaw|oversee(?:s|ing)?|head(?:s|ed|ing)?|supervis(?:e|es|ed|ing)";
 
 /** Wordings that need a pattern. Plain second names live in skills.ts. */
 const SYNONYMS: Synonym[] = [
@@ -335,18 +348,27 @@ const SYNONYMS: Synonym[] = [
     asked:
       /stakeholder management|stakeholder engagement|managing stakeholders|manage stakeholders/gi,
     shown: /stakeholder/i,
+    done: didTo(`${RAN}|engag(?:e|es|ed|ing)`, "stakeholders?"),
   },
   {
     asked:
       /people management|people leadership|team management|team leadership|man[- ]management|managing (?:a |large |small )?teams?|leading (?:a |large |small )?teams?|lead (?:a |large |small )?teams?|manage (?:a |large |small )?teams?/gi,
     shown:
       /team of \d|(?:managed|led|leading|managing|headed|built|grew) (?:a |the |an? )?(?:\d{1,4}[- ]\w{1,12} )?team|\d{1,4}\+? (?:direct )?reports|people management|team management|team lead|(?:managed|led|mentored|supervised) \d{1,4} /i,
+    done: didTo(
+      `${RAN}|mentor(?:s|ed|ing)?`,
+      "(?:\\w{2,14} )?teams?(?! (?:meeting|event|building|outing|lunch))|people|staff|engineers|developers|analysts|designers|nurses|teachers|technicians|agents|executives|recruiters|accountants|associates|(?:direct )?reports(?= *(?:[.,;]|$|and|across|in))",
+    ),
   },
   {
     asked: /cross[- ]functional/gi,
     shown: /cross[- ]functional|across (?:functions|teams|departments)/i,
   },
-  { asked: /vendor management|supplier management/gi, shown: /vendor|supplier/i },
+  {
+    asked: /vendor management|supplier management/gi,
+    shown: /vendor|supplier/i,
+    done: didTo(RAN, "vendors?|suppliers?"),
+  },
 ];
 
 // ---------------------------------------------------------------------------

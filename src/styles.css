@@ -2946,3 +2946,177 @@ legend {
   font-size: 12px;
   color: var(--muted-foreground);
 }
+
+/* The CV, tailored to one job. */
+#tailor {
+  scroll-margin-top: 74px;
+}
+.tailor-panel {
+  margin-top: 24px;
+}
+.tailor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.tailor-head > :last-child:not(:first-child) {
+  flex-shrink: 0;
+}
+.tailor-count {
+  margin-top: 22px;
+}
+.tailor-count p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 15px;
+}
+.tailor-count s {
+  font-size: 26px;
+  color: var(--muted-foreground);
+}
+.tailor-count strong {
+  font-size: 34px;
+  font-weight: 650;
+  line-height: 1.1;
+  color: var(--success);
+}
+.tailor-count .kw-bar {
+  margin-top: 10px;
+}
+.kw-bar .tailor-rest {
+  background: var(--border);
+}
+.tailor-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tailor-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.tailor-cards > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.tailor-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.tailor-card-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--primary);
+  cursor: pointer;
+}
+.tailor-card-head button:hover {
+  background: var(--soft-teal);
+}
+.tailor-old {
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+  text-decoration-color: var(--miss);
+}
+.tailor-new {
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 550;
+}
+.tailor-new small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.tailor-card mark {
+  padding: 1px 3px;
+  border-radius: 4px;
+  background: var(--good-soft);
+  color: var(--success);
+}
+.tailor-why {
+  margin-top: auto;
+  padding-top: 12px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.tailor-card.is-off .tailor-new,
+.tailor-card.is-off .tailor-chips {
+  opacity: 0.45;
+}
+.tailor-card.is-off .tailor-old {
+  text-decoration: none;
+  color: var(--foreground);
+}
+.tailor-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tailor-chips li {
+  padding: 5px 11px;
+  border-radius: 7px;
+  background: var(--muted);
+  font-size: 14px;
+}
+.tailor-chips .is-new {
+  background: var(--good-soft);
+  color: var(--success);
+  font-weight: 550;
+}
+.tailor-chips .is-missing {
+  background: var(--miss-soft);
+  color: var(--miss);
+}
+.tailor-not {
+  margin-top: 22px;
+}
+.tailor-not h4 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.tailor-not .muted {
+  margin-top: 10px;
+}
+.tailor-see {
+  margin-top: 22px;
+}
+@media (max-width: 760px) {
+  .tailor-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tailor-cards {
+    grid-template-columns: 1fr;
+  }
+  .tailor-see {
+    width: 100%;
+  }
+}

@@ -14,6 +14,8 @@ import type { FitExplainInput } from "@/lib/ai/types";
 import { analyseFit, fitOutcome, type FitAnalysis, type Override } from "@/lib/cv/fit";
 import { DEMO_CV, DEMO_JOB, isMadeUp } from "@/lib/cv/demo";
 import { buildDraft, draftToText, editLine, scoredLines, type CvDraft } from "@/lib/cv/draft";
+import { undoAll, type Tailored } from "@/lib/cv/tailor";
+import { TailorCv } from "./TailorCv";
 import { matchKeywords } from "@/lib/cv/keywords";
 import { CvReadError, readCvFile } from "@/lib/cv/read-file";
 import { reviewCv, type CvReview } from "@/lib/cv/review";
@@ -69,6 +71,8 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
   /** The job description that was checked, and how it compared with the CV. */
   const [fit, setFit] = useState<{ job: string; analysis: FitAnalysis } | null>(before.fit);
   const [overrides, setOverrides] = useState<Record<string, Override>>(before.overrides);
+  const [tailored, setTailored] = useState<Tailored | null>(before.tailored);
+  const [base, setBase] = useState(before.base);
   const [fitShown, setFitShown] = useState(0);
   const fitHeading = useRef<HTMLHeadingElement>(null);
   /** Goes up each time fresh results are ready, to bring them into view. */
@@ -88,8 +92,10 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       overrides,
       layout,
       draft,
+      tailored,
+      base,
     });
-  }, [cvText, file, jobText, review, fit, overrides, layout, draft]);
+  }, [cvText, file, jobText, review, fit, overrides, layout, draft, tailored, base]);
 
   const keywords = useMemo(
     () => (fit && review ? matchKeywords(fit.job, fit.analysis, review.text) : null),
@@ -117,13 +123,27 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
     heading?.closest(".job-match")?.scrollIntoView?.({ block: "start" });
   }, [fitShown]);
 
+  /** A new CV: a new draft, with nothing to undo. */
+  const startDraft = (from: CvReview) => {
+    const fresh = buildDraft(from.parsed);
+    setDraft(fresh);
+    setTailored(null);
+    setBase({ draft: fresh, tailored: null });
+  };
+
   /** Checks the text and shows the results. Returns the review, or null if it could not. */
-  const runCheck = (text: string, pages: number | null, lead = ""): CvReview | null => {
+  const runCheck = (
+    text: string,
+    pages: number | null,
+    lead = "",
+    /** The clean CV this text came from, when it is the clean CV that is being checked. */
+    from: { draft: CvDraft; tailored: Tailored | null } | null = null,
+  ): CvReview | null => {
     try {
       const next = reviewCv(text, pages);
       // A job that was already compared is compared again with the newly checked CV.
       if (fit) setFit({ job: fit.job, analysis: analyseFit(fit.job, next.parsed, next.text) });
-      const from = next.parsed.roles.length
+      const roles = next.parsed.roles.length
         ? ` from ${count(next.parsed.roles.length, "role", "roles")}`
         : "";
       setReview(next);
@@ -135,11 +155,16 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
           lines: next.lines.length,
         });
       // Checking the same text again keeps the edits already made to the clean CV.
-      if (text !== review?.text || !draft) setDraft(buildDraft(next.parsed));
+      if (from) {
+        // Same lines, same changes, so each can still be undone.
+        setBase(from);
+      } else if (text !== review?.text || !draft) {
+        startDraft(next);
+      }
       setCvError("");
       setFitError("");
       setStatus(
-        `${lead}Checked ${count(next.lines.length, "line", "lines")}${from}. Your results are below.`,
+        `${lead}Checked ${count(next.lines.length, "line", "lines")}${roles}. Your results are below.`,
       );
       setResultsShown((n) => n + 1);
       return next;
@@ -204,7 +229,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
     setFile({ status: "idle" });
     setReview(checked);
     setLayout(null);
-    setDraft(buildDraft(checked.parsed));
+    startDraft(checked);
     setFit({ job: DEMO_JOB, analysis });
     setOverrides({});
     setCvError("");
@@ -220,7 +245,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
     setCvText(text);
     setFile({ status: "idle" });
     setLayout(null);
-    runCheck(text, null);
+    runCheck(text, null, "", { draft, tailored });
   };
 
   /** Puts an AI version of a line into the clean CV, in place of the line it was made from. */
@@ -241,9 +266,23 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       return;
     }
     // Fit needs a checked CV. If the text is there but has not been checked yet, check it now.
-    const checked = review ?? runCheck(cvText, file.status === "read" ? file.pages : null);
+    let checked = review ?? runCheck(cvText, file.status === "read" ? file.pages : null);
     if (!checked) return;
     try {
+      // A CV tailored to one job goes back to how it was before the next one.
+      if (draft && tailored && tailored.job !== jobText) {
+        const plain = undoAll(draft, tailored);
+        setDraft(plain);
+        setTailored(null);
+        // The version that was checked had those changes too, so it is read again without them.
+        if (base?.tailored) {
+          const text = draftToText(plain);
+          checked = reviewCv(text, null);
+          setReview(checked);
+          setCvText(text);
+          setBase({ draft: plain, tailored: null });
+        }
+      }
       const analysis = analyseFit(jobText, checked.parsed, checked.text);
       const lines = analysis.requirements.length;
       setFit({ job: jobText, analysis });
@@ -315,6 +354,17 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
             />
           )
         }
+        tailor={
+          review && draft && fit && fit.analysis.requirements.length > 0 ? (
+            <TailorCv
+              draft={draft}
+              job={fit.job}
+              tailored={tailored}
+              onDraft={setDraft}
+              onTailored={setTailored}
+            />
+          ) : undefined
+        }
         clean={
           review &&
           draft && (
@@ -322,7 +372,10 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
               review={review}
               draft={draft}
               onDraft={setDraft}
-              onReset={() => setDraft(buildDraft(review.parsed))}
+              onReset={() => {
+                setDraft(base?.draft ?? buildDraft(review.parsed));
+                setTailored(base?.tailored ?? null);
+              }}
               onCheck={handleCheckDraft}
             />
           )
