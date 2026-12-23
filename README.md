@@ -13,17 +13,15 @@ Check your CV line by line. Practise interviews out loud. No sign-up, and your C
 
 <br><br>
 
-<img src="docs/screenshots/cv-check-results.png" alt="CV Check: every line of a made-up CV scored out of 10, with what each line has and what it is missing" width="760">
+<img src="docs/screenshots/cv-check-phone.png" alt="CV Check on a phone: a made-up CV scored 45 out of 100, with each line scored out of 10" width="300">
+&nbsp;&nbsp;
+<img src="docs/screenshots/mock-interview-phone.png" alt="Mock Interview on a phone: pick a role, a round and how many questions" width="300">
 
-<sub>CV Check on a made-up CV. Every score comes from a fixed rule you can read.</sub>
+<sub>CV Check on a made-up CV, and Mock Interview. Every score comes from a fixed rule you can read.</sub>
 
 <br><br>
 
-<img src="docs/screenshots/mock-interview.png" alt="Mock Interview: pick a role, a round and how many questions" width="560">
-&nbsp;
-<img src="docs/screenshots/home-phone.png" alt="The home page on a phone" width="180">
-
-<sub>Mock Interview on a laptop, and the home page on a phone.</sub>
+<img src="docs/screenshots/cv-check-results.png" alt="CV Check on a laptop: every line of a made-up CV scored out of 10, with what each line has and what it is missing" width="760">
 
 **If these tools help you, a ⭐ helps other job seekers find them.**
 
