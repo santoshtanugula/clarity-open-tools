@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { FlowSteps } from "@/components/FlowSteps";
 import { PageHeading } from "@/components/PageHeading";
 import { InterviewTool } from "@/components/InterviewTool";
 import { AiProvider } from "@/components/ai/AiProvider";
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/mock-interview")({
   component: MockInterview,
 });
 function MockInterview() {
+  const navigate = useNavigate();
   return (
     <div className="container tool-page">
       <PageHeading
@@ -32,8 +34,9 @@ function MockInterview() {
         title="Mock Interview"
         description="A calm space to practise out loud, reflect on your answers, and feel a little more prepared."
       />
+      <FlowSteps current="interview" />
       <AiProvider client={serverAiClient}>
-        <InterviewTool />
+        <InterviewTool onAddCv={() => void navigate({ to: "/cv-check" })} />
       </AiProvider>
     </div>
   );

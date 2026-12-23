@@ -14,8 +14,8 @@ export function ToolCard({ interview = false }: { interview?: boolean }) {
       <h2>{interview ? "Mock Interview" : "CV Check"}</h2>
       <p className="tool-description">
         {interview
-          ? "Practise out loud. The interviewer speaks, you answer, and you see how you came across."
-          : "Score every line of your CV and see if a job is worth applying to. Your CV stays in your browser unless you choose an AI suggestion."}
+          ? "Practise out loud. Add your CV and a job post, and the interviewer asks about both."
+          : "Score every line of your CV and see which of a job’s keywords it is missing. Your CV stays in your browser unless you choose an AI suggestion."}
       </p>
       <div className="card-illustration" aria-hidden="true">
         {interview ? (

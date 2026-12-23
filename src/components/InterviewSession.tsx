@@ -9,6 +9,7 @@ import {
   VolumeX,
 } from "lucide-react";
 
+import { QuestionQuoteBlock } from "./QuestionQuoteBlock";
 import { UNSUPPORTED_MESSAGE } from "@/lib/interview/speech";
 import type { Interview } from "@/lib/interview/useInterview";
 
@@ -64,6 +65,7 @@ export function InterviewSession({ interview }: { interview: Interview }) {
       </div>
 
       <div aria-live="polite">
+        {question?.quote && !followup && <QuestionQuoteBlock quote={question.quote} />}
         <h2 className="current-question">
           {followup ??
             question?.text ??

@@ -158,12 +158,26 @@ interface CVResultsProps {
   review: CvReview | null;
   /** The job-fit card for the person's own results. */
   fit?: ReactNode;
+  /** The job post with its keywords coloured, once a job has been compared. */
+  keywords?: ReactNode;
+  /** The step on to Mock Interview. */
+  practise?: ReactNode;
+  /** True when these are the results of the built-in made-up CV. */
+  madeUp?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
   /** Extra controls under each of the person's own lines. Never shown on the example. */
   lineAction?: ((line: ScoredLine) => ReactNode) | undefined;
 }
 
-export function CVResults({ review, fit, headingRef, lineAction }: CVResultsProps) {
+export function CVResults({
+  review,
+  fit,
+  keywords,
+  practise,
+  madeUp = false,
+  headingRef,
+  lineAction,
+}: CVResultsProps) {
   const [showAll, setShowAll] = useState(false);
   const sample = review === null;
   const shown = review ?? SAMPLE_REVIEW;
@@ -181,6 +195,7 @@ export function CVResults({ review, fit, headingRef, lineAction }: CVResultsProp
           Your CV, a little clearer
         </h2>
         {sample && <span className="sample-badge">EXAMPLE RESULTS</span>}
+        {madeUp && <span className="sample-badge">MADE-UP CV</span>}
       </div>
       {sample ? (
         <SampleNotice>
@@ -195,6 +210,13 @@ export function CVResults({ review, fit, headingRef, lineAction }: CVResultsProp
         </div>
       )}
       <Summary overall={shown.overall} />
+      {!sample && (keywords || fit) && (
+        <div className="job-match">
+          {keywords}
+          {fit}
+        </div>
+      )}
+      {!sample && practise}
       <div className="panel">
         <h3>Line-by-line review</h3>
         <p className="muted">
@@ -227,7 +249,7 @@ export function CVResults({ review, fit, headingRef, lineAction }: CVResultsProp
           </button>
         )}
       </div>
-      <div className="results-grid">
+      <div className={fit ? "results-single" : "results-grid"}>
         <section className="panel fix-panel" aria-labelledby="fix-first-title">
           <p className="eyebrow">SMALL CHANGES, BIGGER CLARITY</p>
           <h3 id="fix-first-title">Fix first</h3>
@@ -243,7 +265,7 @@ export function CVResults({ review, fit, headingRef, lineAction }: CVResultsProp
             </ul>
           )}
         </section>
-        {sample ? <CVFit analysis={SAMPLE_FIT} overrides={{}} sample /> : (fit ?? <FitPrompt />)}
+        {sample ? <CVFit analysis={SAMPLE_FIT} overrides={{}} sample /> : !fit && <FitPrompt />}
       </div>
       {!sample && <StarPrompt />}
     </section>

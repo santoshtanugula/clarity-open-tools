@@ -23,6 +23,8 @@ interface CVInputProps {
   fitError: string;
   /** A short progress message, announced politely to screen readers. */
   status: string;
+  /** Runs the tool on a made-up CV and job. */
+  onDemo: () => void;
 }
 
 const alertClass =
@@ -52,6 +54,7 @@ export function CVInput({
   cvError,
   fitError,
   status,
+  onDemo,
 }: CVInputProps) {
   const [dragging, setDragging] = useState(false);
   const reading = file.status === "reading";
@@ -59,7 +62,7 @@ export function CVInput({
   return (
     <>
       <div className="input-grid">
-        <section className="panel">
+        <section className="panel" id="cv-step">
           <div className="step-heading">
             <span className="step-number">1</span>
             <div>
@@ -121,13 +124,16 @@ export function CVInput({
           <button className="button primary" onClick={onCheck} disabled={reading}>
             Check my CV <ArrowRight size={16} />
           </button>
+          <button type="button" className="text-button demo-button" onClick={onDemo}>
+            No CV to hand? Try a made-up one
+          </button>
           {cvError && (
             <p role="alert" className={alertClass}>
               {cvError}
             </p>
           )}
         </section>
-        <section className="panel optional-panel">
+        <section className="panel optional-panel" id="job-step">
           <div className="step-heading">
             <span className="step-number">2</span>
             <div>

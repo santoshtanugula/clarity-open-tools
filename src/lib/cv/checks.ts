@@ -24,7 +24,7 @@ export interface CheckItem {
 export const MAX_PAGES = 2;
 /** About two printed lines of a CV. */
 const LONG_LINE_CHARS = 230;
-const GAP_MONTHS = 6;
+export const GAP_MONTHS = 6;
 
 const WEAK_OPENER =
   /^(responsible for|responsibilities include|worked on|working on|involved in|part of|helped|assisted|handled|participated in|duties)/i;
@@ -58,7 +58,7 @@ export function overlap(a: string, b: string): number {
 
 const STILL_HERE =
   /^(present|current|currently|now|till date|tilldate|to date|todate|till now|ongoing|date)$/i;
-const isCurrent = (end: string | undefined) => STILL_HERE.test((end ?? "").trim());
+export const isCurrent = (end: string | undefined) => STILL_HERE.test((end ?? "").trim());
 
 /** Verbs in their plain or -ing form, which read as present tense once a role has ended. */
 const PRESENT_TENSE =

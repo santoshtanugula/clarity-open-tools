@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { ArrowRight, Check, Copy, Info, MessageSquare, RotateCcw } from "lucide-react";
 
 import { useAnswerReviews, type ReviewState } from "./ai/useAnswerReviews";
+import { QuestionQuoteBlock } from "./QuestionQuoteBlock";
 import { AiReviewBlock, AiReviewOffer } from "./InterviewAiReview";
 import { SampleNotice } from "./PageHeading";
 import type { FeedbackLine, OverallSummary } from "@/lib/interview/delivery";
@@ -201,7 +202,7 @@ function RealResults({
           onDecline={reviews.decline}
         />
       )}
-      <div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-2">
+      <div className="answer-grid">
         {report.items.map((item, i) => (
           <AnswerCard
             item={item}
@@ -349,11 +350,12 @@ function AnswerCard({
   /** The AI review of this answer, when AI is on and the person agreed to it. */
   review?: ReviewState | undefined;
 }) {
-  const { answer, analysis } = item;
+  const { answer, analysis, againstCv } = item;
   const answered = analysis.words > 0;
   return (
     <article className="panel answer-card">
       <span className="eyebrow">ANSWER {number}</span>
+      {answer.question.quote && <QuestionQuoteBlock quote={answer.question.quote} />}
       <h3>{answer.question.text}</h3>
       {answered && (
         <div className="answer-metrics">
@@ -402,6 +404,13 @@ function AnswerCard({
         </div>
       )}
       <ul className="feedback-list">
+        {againstCv && (
+          <li className="against-cv">
+            <ToneIcon tone={againstCv.tone} />
+            <span className="sr-only">{TONE_LABEL[againstCv.tone]}</span>
+            {againstCv.text}
+          </li>
+        )}
         {analysis.feedback.map((line) => (
           <li key={line.rule}>
             <ToneIcon tone={line.tone} />

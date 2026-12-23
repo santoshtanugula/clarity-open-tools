@@ -4,7 +4,7 @@ import { useAiClient } from "./context";
 import { messageFor } from "@/lib/ai/client";
 import { consentStore, useAiConsent } from "@/lib/ai/consent";
 import type { Review } from "@/lib/ai/types";
-import type { RoundId } from "@/lib/interview/questions";
+import { fullQuestion, type RoundId } from "@/lib/interview/questions";
 import type { RecordedAnswer } from "@/lib/interview/useInterview";
 
 export type ReviewState =
@@ -71,7 +71,7 @@ export function useAnswerReviews(
         const result = await client.review({
           round: setup?.round ?? "general",
           role: setup?.role ?? "",
-          question: answer.question.text,
+          question: fullQuestion(answer.question),
           answer: answer.text,
           followup: followup?.question,
           followupAnswer: followup?.text,

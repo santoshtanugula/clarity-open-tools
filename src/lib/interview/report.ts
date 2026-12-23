@@ -4,11 +4,15 @@
  */
 
 import { analyseAnswer, summarise, type AnswerAnalysis, type OverallSummary } from "./delivery";
+import { fullQuestion } from "./questions";
+import { quoteFeedback } from "./tailored";
 import type { RecordedAnswer } from "./useInterview";
 
 export interface ReportItem {
   answer: RecordedAnswer;
   analysis: AnswerAnalysis;
+  /** How the answer compares with the CV line it was about, when a rule fired. */
+  againstCv: ReturnType<typeof quoteFeedback>;
 }
 
 export interface InterviewReport {
@@ -20,6 +24,10 @@ export function buildReport(answers: readonly RecordedAnswer[]): InterviewReport
   const items = answers.map((answer) => ({
     answer,
     analysis: analyseAnswer(answer.text, answer.seconds, answer.question.style),
+    againstCv: quoteFeedback(
+      answer.question.quote,
+      [answer.text, answer.followup?.text].filter(Boolean).join(" "),
+    ),
   }));
   return { items, summary: summarise(items.map((item) => item.analysis)) };
 }
@@ -50,8 +58,8 @@ function measurements(analysis: AnswerAnalysis): string {
 /** The whole practice as plain text, for pasting into notes or a message. */
 export function answersAsText(report: InterviewReport): string {
   const lines = ["My mock interview practice (Clarity Open Tools)", ""];
-  report.items.forEach(({ answer, analysis }, index) => {
-    lines.push(`${index + 1}. ${answer.question.text}`);
+  report.items.forEach(({ answer, analysis, againstCv }, index) => {
+    lines.push(`${index + 1}. ${fullQuestion(answer.question)}`);
     lines.push(`My answer: ${answer.text || "(no answer)"}`);
     if (answer.followup) {
       lines.push(`Follow-up: ${answer.followup.question}`);
@@ -59,6 +67,7 @@ export function answersAsText(report: InterviewReport): string {
     }
     if (analysis.words > 0) {
       lines.push(measurements(analysis));
+      if (againstCv) lines.push(`- ${againstCv.text}`);
       for (const line of analysis.feedback) lines.push(`- ${line.text}`);
     }
     lines.push(`What a good answer contains: ${answer.question.lookFor}`);

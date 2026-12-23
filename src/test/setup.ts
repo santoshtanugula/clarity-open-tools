@@ -1,4 +1,7 @@
 import "@testing-library/jest-dom/vitest";
+import { afterEach } from "vitest";
+
+import { sessionStore } from "@/lib/session";
 
 Object.defineProperty(window, "scrollTo", {
   writable: true,
@@ -17,4 +20,9 @@ Object.defineProperty(window, "matchMedia", {
     removeEventListener: () => {},
     dispatchEvent: () => {},
   }),
+});
+
+// What one test brings to the tools must not be there for the next one.
+afterEach(() => {
+  sessionStore.reset();
 });
