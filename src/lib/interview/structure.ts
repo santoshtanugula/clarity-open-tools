@@ -160,12 +160,20 @@ const HEDGE =
   /\b(?:i think|i guess|i suppose|maybe|perhaps|probably|hopefully|i would say|i feel like|not sure)\b/gi;
 
 const all = (text: string, pattern: RegExp) =>
-  [...text.replace(/[’‘]/g, "'").matchAll(pattern)].map((m) => m[0].toLowerCase());
+  [...text.replace(/[’‘]/g, "'").matchAll(pattern)].map((m) => m[0]);
 
 /** Words that show the answer is about what usually happens, not about one time. */
 export const generalWords = (text: string) => all(text, GENERAL);
 /** Words that make a claim sound unsure. */
 export const hedgeWords = (text: string) => all(text, HEDGE);
+
+const FIGURE =
+  /\d|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w{3,5}teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|half|double|percent)\b/i;
+const hasFigure = (text: string) => FIGURE.test(text);
+const clip = (text: string) => {
+  const plain = text.trim().replace(/[.!?]+$/, "");
+  return plain.length <= 90 ? plain : `${plain.slice(0, 90).replace(/\s+\S*$/, "")}…`;
+};
 
 export interface NextQuestion {
   text: string;
@@ -185,6 +193,7 @@ export function nextQuestion(answer: {
   weCount: number;
 }): NextQuestion | null {
   const { text, shape, number, change, iCount, weCount } = answer;
+  const ending = shape?.pieces.filter((p) => p.part === "result").pop();
   if (countWords(text) < 15) return null;
   if (generalWords(text).length >= SHAPE_LIMITS.minGeneral && !shape?.firstAction)
     return {
@@ -199,10 +208,16 @@ export function nextQuestion(answer: {
   if (shape && !shape.firstAction)
     return { text: "So what did you do about it?", why: "You told the background only." };
   if (!change) return { text: "And what came of it?", why: "You did not say how it ended." };
-  if (number)
+  if (ending && LESSON.test(ending.text) && !hasFigure(ending.text))
     return {
-      text: `You said ${number}. How did you measure that?`,
-      why: "A number always gets this question. Have the answer ready.",
+      text: "Where have you used that lesson since?",
+      why: "You ended with what you learned.",
+    };
+  // The number that matters is the one in the result, not the size of the company.
+  if (ending ? hasFigure(ending.text) : number)
+    return {
+      text: "How did you measure that result?",
+      why: `${ending ? `You ended with “${clip(ending.text)}”` : `You said “${number}”`}. Have the answer ready.`,
     };
   return { text: "How big was the difference?", why: "You said it changed, but not by how much." };
 }

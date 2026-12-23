@@ -24,6 +24,14 @@ describe.each([...LAYOUTS, ...UNSEEN_LAYOUTS])("a CV with $id", (layout) => {
     });
   });
 
+  it("puts each job in the clean CV once, with its dates and lines", () => {
+    const roles = draft.sections.flatMap((s) => s.roles);
+    expect(roles.every((r) => r.heading)).toBe(true);
+    expect(roles.filter((r) => r.lines.length).map((r) => r.dates)).toEqual(
+      layout.roles.map(({ start, end }) => `${start} – ${end}`),
+    );
+  });
+
   it("loses nothing the person wrote", () => {
     expect(leftOut(layout.text, draft, cv)).toEqual([]);
   });

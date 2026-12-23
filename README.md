@@ -49,6 +49,18 @@ Both tools also have [optional AI features](#ai-features-optional): an interview
 
 No CV to hand? Press **Try a made-up one** in CV Check. Every question quotes your own text word for word; the sentences around the quotes are hand-written in [`tailored.ts`](src/lib/interview/tailored.ts), not made up by AI.
 
+## The rules, and how to test them
+
+No model decides your score. Each part is a plain rule with made-up examples you can read, and you can add your own:
+
+| Part                                                | What it knows                                                                                                                                    | Examples it is tested on                                             |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| [CV reading](src/lib/cv/parse.ts)                   | Forms ("Organisation: / Designation: / Duration:"), sentences ("Worked as … from …"), dates such as `01-Apr-19`, `2016–20` and "since June 2020" | [18 whole CVs](src/lib/cv/real-layouts.fixtures.ts)                  |
+| [Skills](src/lib/cv/skills.ts)                      | "P2P" is "procure to pay". Tableau shows "BI tools", but not Power BI. In "AWS, Azure or GCP", one is enough                                     | [41 job lines against CV lines](src/lib/cv/keywords.fixtures.ts)     |
+| [Interview answers](src/lib/interview/structure.ts) | How much was background, what you did and what changed, and the question likely to come next                                                     | [13 answers, split by hand](src/lib/interview/structure.fixtures.ts) |
+
+**Did it read your CV wrong?** Add the layout, with made-up names, to the examples and open a pull request. That is the most useful thing you can give this project.
+
 ## How it works
 
 - **Fixed rules first.** Every score and every piece of fixed feedback comes from a rule you can read in `src/lib/`. The same input always gives the same result. This always works, with or without AI.

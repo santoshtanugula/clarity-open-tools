@@ -423,6 +423,8 @@ export interface SpecialTerm {
   skill?: Skill;
   /** Other skills in the same "A, B or C" list, where any one is enough. */
   orElse?: Skill[];
+  /** Other degrees in an "M.Com or CA" list, where any one is enough. */
+  orDegree?: Degree[];
 }
 
 export interface Terms {
@@ -449,6 +451,11 @@ export function termsOf(text: string): Terms {
     if (first) specials.push(make(first));
   };
   for (const degree of DEGREES) takeOut(degree.pattern, (label) => ({ label, degree }));
+  // A post that names several degrees takes any of them, unless it says "and".
+  const degrees = specials.flatMap((s) => (s.degree ? [s.degree] : []));
+  if (degrees.length > 1 && /\bor\b|\//i.test(text)) {
+    for (const special of specials) special.orDegree = degrees.filter((d) => d !== special.degree);
+  }
   for (const synonym of SYNONYMS) takeOut(synonym.asked, (label) => ({ label, synonym }));
 
   const mentions = skillsIn(rest);
@@ -678,10 +685,14 @@ export function degreeShown(degree: Degree, cv: CvIndex): boolean {
 
 /** True when this skill is not in the CV, but another from its "A, B or C" list is. */
 export const answeredByAnother = (special: SpecialTerm, cv: CvIndex) =>
-  special.skill !== undefined &&
-  special.orElse !== undefined &&
-  showsSkill(special.skill, cv.skills) === null &&
-  special.orElse.some((s) => showsSkill(s, cv.skills) !== null);
+  (special.degree !== undefined &&
+    special.orDegree !== undefined &&
+    !degreeShown(special.degree, cv) &&
+    special.orDegree.some((d) => degreeShown(d, cv))) ||
+  (special.skill !== undefined &&
+    special.orElse !== undefined &&
+    showsSkill(special.skill, cv.skills) === null &&
+    special.orElse.some((s) => showsSkill(s, cv.skills) !== null));
 
 function checkRequirement(
   requirement: JobRequirement,

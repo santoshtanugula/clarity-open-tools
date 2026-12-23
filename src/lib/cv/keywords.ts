@@ -76,7 +76,7 @@ translate resolve solve champion shape turn move start know love value welcome o
   );
 /** Other words that are too general to be a keyword when they stand alone or at an edge. */
 const PLAIN_WORDS =
-  `end timely regular weekly monthly daily quarterly annual overall area areas range goal goals
+  `down up overdue end timely regular weekly monthly daily quarterly annual overall area areas range goal goals
 result results success outcome outcomes objective objectives activity activities issue issues need needs way ways
 thing things opportunity opportunities member members internal external appropriate necessary effective efficient
 efficiently clear clearly right key core main major world class leading high quality hoc continuous ongoing
@@ -285,7 +285,10 @@ export function matchKeywords(
         if (line && said)
           shown = { status: "close", cvLine: line.text, cvWords: [said], lacking: [] };
       }
-      if (special.orElse) {
+      if (special.orDegree) {
+        const names = terms.specials.filter((s) => s.degree).map((s) => s.label);
+        shown = { ...shown, oneOf: names };
+      } else if (special.orElse) {
         const names = terms.specials.filter(
           (s) => s === special || (s.skill && special.orElse?.includes(s.skill)),
         );

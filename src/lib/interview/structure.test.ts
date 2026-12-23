@@ -97,10 +97,14 @@ describe("the question that may come next", () => {
     ).toBe("Can you give me one real example of that?");
   });
 
-  it("asks how a number was measured", () => {
-    expect(ask(answer("a failure with a lesson"))).toMatch(
-      /^You said .+ How did you measure that\?$/,
-    );
+  it("asks where a lesson was used", () => {
+    expect(ask(answer("a failure with a lesson"))).toBe("Where have you used that lesson since?");
+  });
+
+  it("asks about the number in the result, not the first number said", () => {
+    const next = analyseAnswer(answer("speech with no full stops"), null, "story").next;
+    expect(next?.text).toBe("How did you measure that result?");
+    expect(next?.why).toContain("eleven percent to two percent");
   });
 
   it("stays quiet on a very short answer", () => {

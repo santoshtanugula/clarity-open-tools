@@ -432,7 +432,11 @@ export function analyseAnswer(
     }
     const hedges = hedgeWords(text);
     if (hedges.length >= SHAPE_LIMITS.minHedges) {
-      const kinds = [...new Set(hedges)].slice(0, 2).map((h) => `"${h}"`);
+      const kinds = [
+        ...new Set(hedges.map((h) => h.replace(/^\w/, (c) => (c === "I" ? c : c.toLowerCase())))),
+      ]
+        .slice(0, 2)
+        .map((h) => `"${h}"`);
       add(
         "hedging",
         "improve",

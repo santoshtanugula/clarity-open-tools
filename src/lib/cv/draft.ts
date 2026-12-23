@@ -154,6 +154,10 @@ export const nameIn = (cv: ParsedCv): string => readHeader(cv.preamble.slice(0, 
 // Experience, in the order it was written
 // ---------------------------------------------------------------------------
 
+/** "Job Responsibilities:" above the bullets of a job tells a reader nothing. */
+const DUTIES_LABEL =
+  /^(?:(?:job|key|main|major|core|roles?|and|&) ){0,4}(?:responsibilit(?:y|ies)|duties)\s?[:–-]{0,2}$/i;
+
 const datesOf = (role: CvRole) =>
   role.startDate ? `${role.startDate} – ${role.endDate ?? ""}`.trim() : "";
 
@@ -199,6 +203,12 @@ function readExperience(
       const fits = (heading: Set<string>) =>
         wanted.length > 0 && wanted.every((w) => heading.has(w));
       if (open && !open.draft.lines.length && fits(open.source.heading)) continue;
+      if (DUTIES_LABEL.test(line)) continue;
+      // The dates on a line of their own, however they are written.
+      const own = findDateRange(line);
+      const onlyDates =
+        own && !/[a-z0-9]/i.test(line.slice(0, own.index) + line.slice(own.index + own.length));
+      if (onlyDates && open && own.start === open.source.role.startDate) continue;
       const next = waiting[0];
       if (next && fits(next.heading)) {
         waiting.shift();
@@ -408,7 +418,7 @@ export function printable(draft: CvDraft): CvDraft {
 }
 
 const IGNORED = new Set([
-  ..."curriculum vitae cv resume résumé biodata page of email e mail id phone mobile mob tel contact no linkedin address location city to till until organisation organization company employer designation position title role duration period tenure working worked currently presently employed as in at with from since onwards name the an".split(
+  ..."curriculum vitae cv resume résumé biodata page of email e mail id phone mobile mob tel contact no linkedin address location city to till until organisation organization company employer designation position title role duration period tenure working worked job key main major core roles and responsibility responsibilities duties currently presently employed as in at with from since onwards name the an".split(
     " ",
   ),
 ]);

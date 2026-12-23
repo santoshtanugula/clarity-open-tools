@@ -17,12 +17,21 @@ export interface LineScore {
 
 /** Openers that describe a duty rather than something done. */
 const WEAK_START =
-  /^(responsible for|worked (on|with)|helped|involved in|assisted|participated|part of|duties|tasked with|handled)\b/i;
-/** A first word ending in -ed or -t reads as past tense ("Managed", "Spent"). */
-const VERB_START = /^[A-Z]?[a-z]{1,40}(ed|t)\b/;
-/** Common strong verbs, including ones the past-tense pattern would miss ("Led", "Ran", "Grew"). */
-const STRONG_VERB =
-  /^(built|led|ran|cut|grew|won|made|set up|launched|designed|redesigned|created|drove|delivered|owned|halved|doubled|saved|reduced|increased|improved|trained|negotiated|closed|scaled|shipped|founded|started|hired|automated|rebuilt|turned)\b/i;
+  /^(responsible for|in charge of|work(?:ed|ing)? (?:on|with)|help(?:ed|ing)?|involved in|assist(?:ed|ing)?|participat(?:ed|e|ing)|part of|duties|tasked with|handl(?:ed|e|ing))\b/i;
+/** "Successfully led", "Also built": the verb is the next word. */
+const LEADING_ADVERB = /^(?:also|then|personally|[a-z]{3,20}ly)\s{1,3}(?=[a-z])/i;
+/** A first word ending in -ed reads as past tense ("Managed"), except for these few. */
+const PAST_VERB = /^(?!(?:need|feed|speed|seed|breed|indeed|embed)\b)[a-z]{2,40}ed\b/i;
+/** Past forms that do not end in -ed. */
+const IRREGULAR_VERB =
+  /^(?:built|led|ran|cut|grew|won|made|set|drove|wrote|rewrote|rebuilt|sold|bought|brought|taught|kept|spent|sent|met|took|held|oversaw|began|gave|found|chose|drew|spoke|dealt|sought|put|split|paid|laid|rose|undertook|overcame|foresaw|spun|shot|got|told)\b/i;
+/**
+ * The present tense is right for a job someone still holds ("Run payroll for 3 plants").
+ * Using it for a job that has ended is a separate check. Words that are as often a noun at
+ * the start of a line ("Design", "Support", "Market") are left out.
+ */
+const PRESENT_VERB =
+  /^(?:run|manage|lead|own|drive|build|create|develop|deliver|oversee|coordinate|maintain|prepare|monitor|execute|establish|analy[sz]e|mentor|train|coach|teach|negotiate|close|sell|hire|write|review|plan|reduce|increase|improve|grow|launch|implement|ensure|define|supervise|conduct|organi[sz]e|automate|reconcile|audit|treat|care for|look after|serve|spend|head|guide|advise|report to|track|test|fix|ship|set up|bring|keep|hold)s?\b(?!\s{0,2}[:&/-])/i;
 /** "from 12% to 5%" or "12 → 5". */
 const BEFORE_AFTER = /\bfrom\s{1,5}[^,;]{1,30}\bto\b|\d\s{0,3}(→|->)\s{0,3}\d/i;
 /** A team size, a count of people or places, or a rupee amount. */
@@ -42,6 +51,11 @@ export function hasMetric(line: string): boolean {
   return METRIC.test(line.replace(YEAR, ""));
 }
 
+function startsWithVerb(line: string): boolean {
+  const plain = line.replace(LEADING_ADVERB, "");
+  return PAST_VERB.test(plain) || IRREGULAR_VERB.test(plain) || PRESENT_VERB.test(plain);
+}
+
 export function lineScore(text: string): LineScore {
   const line = String(text ?? "").trim();
   if (!line) return { score: 0, has: [], missing: ["Write the line"] };
@@ -53,7 +67,7 @@ export function lineScore(text: string): LineScore {
   const weak = WEAK_START.exec(line);
   if (weak) {
     missing.push(`Start with what you did, not "${weak[0].toLowerCase()}"`);
-  } else if (STRONG_VERB.test(line) || VERB_START.test(line)) {
+  } else if (startsWithVerb(line)) {
     score += 2;
     has.push("Starts with what you did");
   } else {

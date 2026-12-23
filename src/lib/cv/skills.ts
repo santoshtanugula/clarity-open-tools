@@ -69,7 +69,7 @@ ACLS | advanced cardiac life support | advanced cardiovascular life support
 EMR | EHR | electronic medical records | electronic health records
 last mile delivery | last mile | last mile logistics
 3PL | third party logistics
-FMCG | CPG | consumer goods | fast moving consumer goods | consumer packaged goods
+FMCG | CPG | consumer goods | packaged foods | fast moving consumer goods | consumer packaged goods
 BFSI | banking and financial services | banking financial services and insurance
 edtech | ed tech | education technology
 fintech | fin tech | financial technology

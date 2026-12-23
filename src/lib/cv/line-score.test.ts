@@ -72,10 +72,30 @@ describe("lineScore", () => {
     expect(lineScore("coordinated the regional planning process").score).toBe(4);
   });
 
-  it("does not count a present-tense or noun opener as what you did", () => {
-    const result = lineScore("Manage vendor relationships and monthly reviews");
-    expect(result.score).toBe(2);
-    expect(result.missing[0]).toBe("Start with what you did");
+  it.each([
+    "Wrote the weekly newsletter",
+    "Sold annual plans to schools",
+    "Oversaw the plant shutdown",
+    "Successfully led the regional rollout",
+    "Personally trained every new joiner",
+  ])("sees the verb in %j", (line) => {
+    expect(lineScore(line).has).toContain("Starts with what you did");
+  });
+
+  it.each(["Run payroll every month", "Close monthly books", "Manage vendor reviews"])(
+    "accepts the present tense, which is right for a current job, in %j",
+    (line) => expect(lineScore(line).has).toContain("Starts with what you did"),
+  );
+
+  it.each([
+    "Product roadmap and monthly reviews",
+    "Support tickets and follow-ups",
+    "Account management and renewals",
+    "Client meetings every week",
+    "Test: weekly checks",
+    "Daily reports to the head office",
+  ])("does not take a noun for a verb in %j", (line) => {
+    expect(lineScore(line).missing[0]).toBe("Start with what you did");
   });
 
   it.each([

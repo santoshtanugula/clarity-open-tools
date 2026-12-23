@@ -121,6 +121,13 @@ export const JUDGED: JudgedPair[] = [
     cv: "Planned 40 events",
     want: { Java: "missing", Python: "missing", "C#": "missing" },
   },
+  { job: "M.Com or CA", cv: "Finished M.Com while working", want: { "M.Com": "same", CA: "none" } },
+  { job: "M.Com or CA", cv: "Planned 40 events", want: { "M.Com": "missing", CA: "missing" } },
+  {
+    job: "Bring down overdue bills",
+    cv: "Planned 40 events",
+    want: { "overdue bills": "none", bills: "missing" },
+  },
   // All of a list is wanted
   {
     job: "Python, SQL and Tableau",
