@@ -1,6 +1,37 @@
+<div align="center">
+
 # Clarity Open Tools
 
-Free, open career tools for mid-career professionals in India, made by [Clarity Lane](https://claritylane.me). No sign-up.
+**Free, open career tools for mid-career professionals in India.**<br>
+Check your CV line by line. Practise interviews out loud. No sign-up, and your CV never leaves your browser.
+
+<a href="https://clarity-open-tools.lovable.app"><img alt="Try it live" src="https://img.shields.io/badge/Try_it_live-%E2%86%92-0b5a7a?style=for-the-badge"></a>
+&nbsp;
+<a href="https://github.com/santoshtanugula/clarity-open-tools/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/santoshtanugula/clarity-open-tools?style=for-the-badge&logo=github&label=Stars&color=e3a008"></a>
+&nbsp;
+<a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-555?style=for-the-badge"></a>
+
+<br><br>
+
+<img src="docs/screenshots/cv-check-results.png" alt="CV Check: every line of a made-up CV scored out of 10, with what each line has and what it is missing" width="760">
+
+<sub>CV Check on a made-up CV. Every score comes from a fixed rule you can read.</sub>
+
+<br><br>
+
+<img src="docs/screenshots/mock-interview.png" alt="Mock Interview: pick a role, a round and how many questions" width="560">
+&nbsp;
+<img src="docs/screenshots/home-phone.png" alt="The home page on a phone" width="180">
+
+<sub>Mock Interview on a laptop, and the home page on a phone.</sub>
+
+**If these tools help you, a ⭐ helps other job seekers find them.**
+
+</div>
+
+---
+
+Made by [Clarity Lane](https://claritylane.me).
 
 | Tool               | What it does                                                                                                             | Status                                   |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |

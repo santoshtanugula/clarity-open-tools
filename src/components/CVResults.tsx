@@ -1,3 +1,4 @@
+import { StarPrompt } from "./StarPrompt";
 import { useState, type ReactNode, type Ref } from "react";
 import { Check, Circle } from "lucide-react";
 import { SampleNotice } from "./PageHeading";
@@ -244,6 +245,7 @@ export function CVResults({ review, fit, headingRef, lineAction }: CVResultsProp
         </section>
         {sample ? <CVFit analysis={SAMPLE_FIT} overrides={{}} sample /> : (fit ?? <FitPrompt />)}
       </div>
+      {!sample && <StarPrompt />}
     </section>
   );
 }
