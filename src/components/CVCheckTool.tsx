@@ -16,9 +16,11 @@ import { DEMO_CV, DEMO_JOB, DEMO_OTHER_JOBS, isMadeUp } from "@/lib/cv/demo";
 import { buildDraft, draftToText, editLine, scoredLines, type CvDraft } from "@/lib/cv/draft";
 import { undoAll, type Tailored } from "@/lib/cv/tailor";
 import type { LetterChoices } from "@/lib/cv/letter";
+import type { LinkedInChoices } from "@/lib/cv/linkedin";
 import { withJob, type Corrections } from "@/lib/cv/compare-jobs";
 import { CompareJobs } from "./CompareJobs";
 import { CoverLetter } from "./CoverLetter";
+import { LinkedInPage } from "./LinkedInPage";
 import { TailorCv } from "./TailorCv";
 import { matchKeywords } from "@/lib/cv/keywords";
 import { CvReadError, readCvFile } from "@/lib/cv/read-file";
@@ -82,6 +84,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
   const [tailored, setTailored] = useState<Tailored | null>(before.tailored);
   const [base, setBase] = useState(before.base);
   const [letter, setLetter] = useState<LetterChoices>(before.letter);
+  const [linkedin, setLinkedin] = useState<LinkedInChoices>(before.linkedin);
   const [jobs, setJobs] = useState(before.jobs);
   const [fitShown, setFitShown] = useState(0);
   const fitHeading = useRef<HTMLHeadingElement>(null);
@@ -106,6 +109,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       tailored,
       base,
       letter,
+      linkedin,
       jobs,
     });
   }, [
@@ -121,6 +125,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
     tailored,
     base,
     letter,
+    linkedin,
     jobs,
   ]);
 
@@ -157,6 +162,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
     setTailored(null);
     setBase({ draft: fresh, tailored: null });
     setLetter({});
+    setLinkedin({});
   };
 
   /** Checks the text and shows the results. Returns the review, or null if it could not. */
@@ -432,6 +438,16 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
         letter={
           draft && fit && fit.analysis.requirements.length > 0 ? (
             <CoverLetter draft={draft} job={fit.job} choices={letter} onChoices={setLetter} />
+          ) : undefined
+        }
+        linkedin={
+          review && draft ? (
+            <LinkedInPage
+              draft={draft}
+              job={fit?.job ?? ""}
+              choices={linkedin}
+              onChoices={setLinkedin}
+            />
           ) : undefined
         }
         progress={

@@ -9,6 +9,7 @@ export function PaperText({
   className = "",
   placeholder,
   field,
+  paragraphs = false,
   onChange,
   onFocus,
   onEnter,
@@ -20,6 +21,8 @@ export function PaperText({
   placeholder?: string;
   /** Marks the box of one line, so that it can be found and focused. */
   field?: string;
+  /** Keeps line breaks, for text of more than one paragraph. */
+  paragraphs?: boolean;
   onChange: (value: string) => void;
   onFocus?: () => void;
   onEnter?: () => void;
@@ -53,11 +56,11 @@ export function PaperText({
       placeholder={placeholder}
       data-line={field}
       value={value}
-      onChange={(e) => onChange(e.target.value.replace(/\n+/g, " "))}
+      onChange={(e) => onChange(paragraphs ? e.target.value : e.target.value.replace(/\n+/g, " "))}
       onFocus={onFocus}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return;
-        if (e.key === "Enter") {
+        if (e.key === "Enter" && !paragraphs) {
           e.preventDefault();
           onEnter?.();
         } else if (e.key === "Backspace" && !value && onEmptyBackspace) {

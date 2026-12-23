@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, Copy, Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { Check, Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 
 import type { CvDraft } from "@/lib/cv/draft";
 import {
@@ -14,6 +14,7 @@ import {
   type LetterChoices,
   type LetterLine,
 } from "@/lib/cv/letter";
+import { CopyButton } from "./CopyButton";
 import { DownloadBar } from "./DownloadButtons";
 import { PaperText } from "./PaperText";
 
@@ -39,7 +40,6 @@ export function CoverLetter({
   const letter = useMemo(() => writeLetter(facts, choices), [facts, choices]);
   const page = useMemo(() => letterPage(letter, facts), [letter, facts]);
   const [active, setActive] = useState<string | null>(null);
-  const [copied, setCopied] = useState<{ text: string; ok: boolean } | null>(null);
   if (!facts.points.length) return null;
 
   const text = letterText(letter, facts.name);
@@ -55,14 +55,6 @@ export function CoverLetter({
   };
   const edit = (id: string, value: string) =>
     onChoices({ ...choices, edits: { ...choices.edits, [id]: value } });
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied({ text, ok: true });
-    } catch {
-      setCopied({ text, ok: false });
-    }
-  };
 
   const row = (line: LetterLine, i: number) => {
     const { pointId } = line;
@@ -154,16 +146,7 @@ export function CoverLetter({
       </div>
 
       <DownloadBar page={page} what="Cover-Letter">
-        <button type="button" className="button secondary letter-copy" onClick={() => void copy()}>
-          {copied?.ok && copied.text === text ? (
-            <Check size={15} aria-hidden="true" />
-          ) : (
-            <Copy size={15} aria-hidden="true" />
-          )}
-          <span aria-live="polite">
-            {copied?.text === text ? (copied.ok ? "Copied" : "Could not copy") : "Copy"}
-          </span>
-        </button>
+        <CopyButton text={text} />
       </DownloadBar>
 
       <div className="clean-body letter-body">

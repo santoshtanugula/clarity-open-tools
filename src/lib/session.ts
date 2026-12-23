@@ -12,6 +12,7 @@ import type { Corrections } from "@/lib/cv/compare-jobs";
 import type { CvDraft } from "@/lib/cv/draft";
 import type { FitAnalysis, Override } from "@/lib/cv/fit";
 import type { CvReview } from "@/lib/cv/review";
+import type { LinkedInChoices } from "@/lib/cv/linkedin";
 import type { LetterChoices } from "@/lib/cv/letter";
 import type { Tailored } from "@/lib/cv/tailor";
 import type { FileLayout } from "@/lib/cv/robot";
@@ -37,6 +38,8 @@ export interface CareerSession {
   base: { draft: CvDraft; tailored: Tailored | null } | null;
   /** What the person chose and typed for the cover letter. */
   letter: LetterChoices;
+  /** The same for the LinkedIn profile. */
+  linkedin: LinkedInChoices;
   /** Every job compared on this visit. */
   jobs: string[];
   /** True once an interview built from this CV has been finished. */
@@ -56,6 +59,7 @@ const EMPTY: CareerSession = {
   tailored: null,
   base: null,
   letter: {},
+  linkedin: {},
   jobs: [],
   practised: false,
 };

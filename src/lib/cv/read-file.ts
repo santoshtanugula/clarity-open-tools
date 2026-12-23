@@ -7,6 +7,7 @@
  * turning positioned PDF text into lines, the size limit) carry the tests.
  */
 
+import { fromLinkedInFile } from "./linkedin-file";
 import { findGutter, splitAtGutter } from "./columns";
 import type { FileLayout } from "./robot";
 
@@ -314,7 +315,7 @@ async function readPdf(bytes: Uint8Array): Promise<CvFileText> {
           : across,
       );
     }
-    const text = pageTexts.filter(Boolean).join("\n\n");
+    const text = fromLinkedInFile(pageTexts.filter(Boolean).join("\n\n"));
     if (!hasReadableText(text)) throw new CvReadError("no-text");
     const layout: FileLayout = {
       kind: "pdf",

@@ -125,6 +125,21 @@ function readHeader(lines: string[], cv: ParsedCv): Header {
       header.name = line === line.toUpperCase() ? titleCase(line) : line;
       continue;
     }
+    // "Finance Manager | FP&A | Power BI" has the bars of a contact line, and is a headline.
+    const [first = ""] = line.split(/\s*[|•·]\s*/);
+    if (
+      header.name &&
+      !header.title &&
+      first !== line &&
+      line.length <= 220 &&
+      !hasDetail &&
+      phoneIn(line) === undefined &&
+      !cityIn(line) &&
+      TITLE_WORD.test(first)
+    ) {
+      header.title = line;
+      continue;
+    }
     if (wordsOf(line).length >= (isContact ? 26 : 9)) {
       header.prose.push(line);
       continue;

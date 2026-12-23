@@ -88,7 +88,7 @@ export function CVInput({
             <Upload size={26} />
             <strong>{file.status === "idle" ? "Upload your CV: PDF or Word" : file.name}</strong>
             <span>{fileHint(file)}</span>
-            <small>PDF or DOCX, up to 5 MB</small>
+            <small>PDF or DOCX, up to 5 MB. LinkedIn’s “Save to PDF” file works too.</small>
             <input
               aria-label="Upload your CV: PDF or Word"
               type="file"
