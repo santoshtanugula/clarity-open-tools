@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach } from "vitest";
 
+import { progressStore } from "@/lib/progress";
 import { sessionStore } from "@/lib/session";
 
 Object.defineProperty(window, "scrollTo", {
@@ -22,7 +23,11 @@ Object.defineProperty(window, "matchMedia", {
   }),
 });
 
+// jsdom has no canvas. Without this it writes an error for every picture we try to draw.
+HTMLCanvasElement.prototype.getContext = () => null;
+
 // What one test brings to the tools must not be there for the next one.
 afterEach(() => {
   sessionStore.reset();
+  progressStore.forget();
 });

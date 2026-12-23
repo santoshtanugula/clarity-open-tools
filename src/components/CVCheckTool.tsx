@@ -5,18 +5,22 @@ import { CVFit } from "./CVFit";
 import { CVInput, type FileState } from "./CVInput";
 import { CVResults } from "./CVResults";
 import { CleanCv } from "./CleanCv";
+import { ProgressPanel } from "./ProgressPanel";
+import { ShareCard } from "./ShareCard";
 import { RobotView } from "./RobotView";
 import { JobKeywords } from "./JobKeywords";
 import { PractiseBand } from "./PractiseBand";
 import type { FitExplainInput } from "@/lib/ai/types";
 import { analyseFit, fitOutcome, type FitAnalysis, type Override } from "@/lib/cv/fit";
-import { DEMO_CV, DEMO_JOB } from "@/lib/cv/demo";
+import { DEMO_CV, DEMO_JOB, isMadeUp } from "@/lib/cv/demo";
 import { buildDraft, draftToText, editLine, scoredLines, type CvDraft } from "@/lib/cv/draft";
 import { matchKeywords } from "@/lib/cv/keywords";
 import { CvReadError, readCvFile } from "@/lib/cv/read-file";
 import { reviewCv, type CvReview } from "@/lib/cv/review";
 import type { FileLayout } from "@/lib/cv/robot";
 import { previewQuestions } from "@/lib/interview/tailored";
+import { cvEntries, progressStore, useProgress } from "@/lib/progress";
+import { cvFacts } from "@/lib/share-card";
 import { sessionStore } from "@/lib/session";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -72,6 +76,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
   const latestRead = useRef(0);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const aiEnabled = useAiEnabled();
+  const shareFacts = cvFacts(cvEntries(useProgress()));
 
   useEffect(() => {
     sessionStore.set({
@@ -122,6 +127,13 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
         ? ` from ${count(next.parsed.roles.length, "role", "roles")}`
         : "";
       setReview(next);
+      if (next.overall.kind === "scored" && !isMadeUp(text))
+        progressStore.add({
+          kind: "cv",
+          at: Date.now(),
+          score: next.overall.score,
+          lines: next.lines.length,
+        });
       // Checking the same text again keeps the edits already made to the clean CV.
       if (text !== review?.text || !draft) setDraft(buildDraft(next.parsed));
       setCvError("");
@@ -278,7 +290,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       <CVResults
         review={review}
         headingRef={resultsHeading}
-        madeUp={review?.text === DEMO_CV}
+        madeUp={review !== null && isMadeUp(review.text)}
         keywords={
           keywords && keywords.keywords.length > 0 ? (
             <JobKeywords key={`${fitShown}-${resultsShown}`} match={keywords} />
@@ -314,6 +326,14 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
               onCheck={handleCheckDraft}
             />
           )
+        }
+        progress={
+          review?.overall.kind === "scored" && !isMadeUp(review.text) && shareFacts ? (
+            <div className="results-pair" id="cv-progress">
+              <ProgressPanel kind="cv" />
+              <ShareCard facts={shareFacts} />
+            </div>
+          ) : undefined
         }
         lineAction={
           aiEnabled && review

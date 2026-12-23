@@ -50,3 +50,6 @@ Good to have
 - Power BI or Tableau
 - Cold chain experience
 - Lean or Six Sigma certification`;
+
+/** True for the made-up CV, also after someone has edited it. Its scores are nobody's progress. */
+export const isMadeUp = (text: string) => text.includes("kavya.raman@example.com");

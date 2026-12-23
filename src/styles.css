@@ -759,8 +759,15 @@ input::placeholder {
   margin-bottom: 23px;
 }
 .score-ring {
-  border: 5px solid var(--primary);
-  border-right-color: var(--border);
+  /* The ring is as full as the score. */
+  border: 5px solid transparent;
+  background:
+    linear-gradient(var(--soft-teal), var(--soft-teal)) padding-box,
+    conic-gradient(
+        var(--primary) calc(var(--score, 0) * 1%),
+        color-mix(in oklch, var(--primary) 18%, transparent) 0
+      )
+      border-box;
   border-radius: 50%;
   width: 93px;
   height: 93px;
@@ -2207,7 +2214,8 @@ legend {
 #job-match,
 #cv-lines,
 #robot-view,
-#clean-cv {
+#clean-cv,
+#cv-progress {
   scroll-margin-top: 74px;
 }
 
@@ -2701,5 +2709,156 @@ legend {
   }
   .paper-tools button {
     min-height: 40px;
+  }
+}
+
+/* Progress over time, and the picture to share. */
+.results-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 24px;
+}
+.results-pair > .panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.progress-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin: 18px 0 0;
+}
+.progress-tiles > div {
+  display: flex;
+  flex-direction: column;
+}
+.progress-tiles dd {
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.15;
+  font-weight: 650;
+  letter-spacing: -1px;
+}
+.progress-tiles dt {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.progress-chart-title {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 26px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.progress-chart-title small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.trend {
+  margin-top: 8px;
+}
+.trend svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.trend text {
+  fill: var(--muted-foreground);
+  font-size: 12px;
+}
+.trend .trend-value {
+  fill: var(--foreground);
+  font-size: 14px;
+  font-weight: 650;
+}
+.trend-grid {
+  stroke: var(--border);
+}
+.trend-cross {
+  stroke: var(--muted-foreground);
+}
+.trend-line {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.trend-dot {
+  fill: var(--primary);
+  stroke: var(--background);
+  stroke-width: 2;
+}
+.trend g:focus {
+  outline: none;
+}
+.trend g:focus-visible .trend-dot {
+  stroke: var(--foreground);
+}
+.progress-empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 150px;
+  margin-top: 22px;
+  padding: 24px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  text-align: center;
+}
+.progress-keep {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-top: auto;
+  padding-top: 22px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.share-preview {
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: 380px;
+  margin: 18px auto;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--soft-teal);
+}
+.share-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.share-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: auto;
+}
+.share-actions .button {
+  flex: 1;
+  gap: 8px;
+  font-size: 13px;
+}
+.share-panel .input-hint {
+  min-height: 17px;
+  margin-top: 10px;
+}
+@media (max-width: 760px) {
+  .results-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .progress-tiles dd {
+    font-size: 27px;
+  }
+  .trend text {
+    font-size: 16px;
+  }
+  .trend .trend-value {
+    font-size: 18px;
   }
 }

@@ -1,5 +1,5 @@
 import { StarPrompt } from "./StarPrompt";
-import { useState, type ReactNode, type Ref } from "react";
+import { useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { Check, Circle } from "lucide-react";
 import { SampleNotice } from "./PageHeading";
 import { CVFit } from "./CVFit";
@@ -26,7 +26,7 @@ function Summary({ overall }: { overall: Overall }) {
   }
   return (
     <div className="summary-card" id="cv-score">
-      <div className="score-ring">
+      <div className="score-ring" style={{ "--score": overall.score } as CSSProperties}>
         <strong data-testid="overall-score">{overall.score}</strong>
         <span>/ 100</span>
       </div>
@@ -186,6 +186,8 @@ interface CVResultsProps {
   robot?: ReactNode;
   /** The clean CV to edit and download. */
   clean?: ReactNode;
+  /** Scores over time, and the picture to share. */
+  progress?: ReactNode;
   /** True when these are the results of the built-in made-up CV. */
   madeUp?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
@@ -200,6 +202,7 @@ export function CVResults({
   practise,
   robot,
   clean,
+  progress,
   madeUp = false,
   headingRef,
   lineAction,
@@ -243,6 +246,7 @@ export function CVResults({
             ["cv-lines", "Lines"],
             robot ? ["robot-view", "Robot view"] : null,
             clean ? ["clean-cv", "Clean CV"] : null,
+            progress ? ["cv-progress", "Progress"] : null,
           ]}
         />
       )}
@@ -306,6 +310,7 @@ export function CVResults({
       </div>
       {!sample && robot}
       {!sample && clean}
+      {!sample && progress}
       {!sample && <StarPrompt />}
     </section>
   );

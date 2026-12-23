@@ -45,13 +45,14 @@ Both tools also have [optional AI features](#ai-features-optional): an interview
 3. Open the robot view: your page beside the plain text simple hiring software gets, with mixed-up lines marked.
 4. Edit the clean CV, watch the score move, and download it as Word or PDF. The files are made in your browser.
 5. **Mock Interview** asks about both, in a natural recorded voice: "This line on your CV caught my eye…", "This job asks for something I could not find on your CV…". Then it checks whether you said the number that is on your CV.
+6. **Your progress** draws a line through your scores, and makes a picture of your own numbers to share. It never carries your name or CV.
 
 No CV to hand? Press **Try a made-up one** in CV Check. Every question quotes your own text word for word; the sentences around the quotes are hand-written in [`tailored.ts`](src/lib/interview/tailored.ts), not made up by AI.
 
 ## How it works
 
 - **Fixed rules first.** Every score and every piece of fixed feedback comes from a rule you can read in `src/lib/`. The same input always gives the same result. This always works, with or without AI.
-- **Your CV stays in your browser.** Files are read on your own device. Nothing is uploaded and nothing is stored: moving from CV Check to Mock Interview keeps your CV in the page's memory, and a reload forgets it. The only exception is an AI feature you choose to use, after you agree to it (see below).
+- **Your CV stays in your browser.** Files are read on your own device. Nothing is uploaded and no word of it is stored: moving from CV Check to Mock Interview keeps your CV in the page's memory, and a reload forgets it. If you press **Keep my scores on this device**, dates and numbers stay in your browser until you delete them. The only exception is an AI feature you choose to use, after you agree to it (see below).
 - **Voice uses what your browser already has.** The interviewer's voice and the speech-to-text are the browser's own. In Chrome, the audio goes to Google to be turned into text; nothing is sent to this site.
 
 ## AI features (optional)

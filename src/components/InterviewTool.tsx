@@ -1,12 +1,14 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { useAiClient, useAiEnabled } from "./ai/context";
 import { InterviewResults } from "./InterviewResults";
 import { InterviewSession } from "./InterviewSession";
 import { InterviewSetup } from "./InterviewSetup";
 import { askFollowup } from "@/lib/interview/ai-followup";
+import { buildReport } from "@/lib/interview/report";
 import { pickTailored } from "@/lib/interview/tailored";
 import { useInterview, type InterviewAdapters } from "@/lib/interview/useInterview";
+import { progressStore } from "@/lib/progress";
 import { sessionStore, useSession } from "@/lib/session";
 
 /**
@@ -38,6 +40,24 @@ export function InterviewTool({
   useEffect(() => {
     if (personalDone) sessionStore.set({ practised: true });
   }, [personalDone]);
+
+  // Each finished interview counts once.
+  const { finished } = interview;
+  const counted = useRef(finished);
+  useEffect(() => {
+    if (!finished || counted.current === finished) return;
+    counted.current = finished;
+    const { summary } = buildReport(finished);
+    if (summary.answered === 0) return;
+    progressStore.add({
+      kind: "interview",
+      at: Date.now(),
+      answered: summary.answered,
+      words: summary.totalWords,
+      fillers: summary.totalFillers,
+      pace: summary.averageWordsPerMinute,
+    });
+  }, [finished]);
 
   return (
     <>

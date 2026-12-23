@@ -5,10 +5,14 @@ import { ArrowRight, Check, Copy, Info, MessageSquare, RotateCcw } from "lucide-
 import { useAnswerReviews, type ReviewState } from "./ai/useAnswerReviews";
 import { QuestionQuoteBlock } from "./QuestionQuoteBlock";
 import { AiReviewBlock, AiReviewOffer } from "./InterviewAiReview";
+import { ProgressPanel } from "./ProgressPanel";
+import { ShareCard } from "./ShareCard";
 import { SampleNotice } from "./PageHeading";
 import type { FeedbackLine, OverallSummary } from "@/lib/interview/delivery";
 import { answersAsText, buildReport, formatDuration } from "@/lib/interview/report";
 import type { ReportItem } from "@/lib/interview/report";
+import { interviewEntries, useProgress } from "@/lib/progress";
+import { interviewFacts } from "@/lib/share-card";
 import type { RoundId } from "@/lib/interview/questions";
 import type { RecordedAnswer } from "@/lib/interview/useInterview";
 
@@ -163,6 +167,7 @@ function RealResults({
   onPractiseAgain: () => void;
 }) {
   const report = useMemo(() => buildReport(answers), [answers]);
+  const shareFacts = interviewFacts(interviewEntries(useProgress()));
   const reviews = useAnswerReviews(answers, setup, aiEnabled);
   const [copyState, setCopyState] = useState<{
     for: RecordedAnswer[];
@@ -237,6 +242,12 @@ function RealResults({
             value={answersAsText(report)}
             onFocus={(event) => event.target.select()}
           />
+        </div>
+      )}
+      {report.summary.answered > 0 && shareFacts && (
+        <div className="results-pair">
+          <ProgressPanel kind="interview" />
+          <ShareCard facts={shareFacts} />
         </div>
       )}
     </>
