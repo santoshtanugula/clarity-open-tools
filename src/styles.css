@@ -3476,3 +3476,131 @@ legend {
     font-size: 16px;
   }
 }
+
+/* An answer built from the person's CV, with gaps only they can fill. */
+.model-answer {
+  margin-top: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.model-answer summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.model-answer summary::-webkit-details-marker {
+  display: none;
+}
+.model-chevron {
+  flex: none;
+  color: var(--muted-foreground);
+}
+.model-answer[open] .model-chevron {
+  rotate: 180deg;
+}
+.model-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--primary);
+}
+.model-answer summary small {
+  flex: none;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.model-answer dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 16px 16px;
+}
+.model-answer dl > div {
+  padding: 12px 14px;
+  border-left: 3px solid var(--part-ink);
+  border-radius: 0 8px 8px 0;
+  background: var(--part-soft);
+}
+.model-answer dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.model-answer dd {
+  margin: 0;
+}
+.model-answer dd p {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.model-answer dd .model-gap {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px dashed var(--part-ink);
+  border-radius: 8px;
+  background: var(--background);
+  font-size: 13px;
+}
+.model-gap svg {
+  flex: none;
+  margin-top: 3px;
+}
+.add-cv-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+.practice-file {
+  margin-top: 24px;
+}
+.practice-file .clean-bar {
+  position: static;
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .add-cv-band {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .add-cv-band .button {
+    justify-content: center;
+  }
+  .model-answer summary {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 12px;
+  }
+  .model-answer summary small {
+    grid-row: 2;
+    margin-left: 24px;
+  }
+  .model-chevron {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+  .practice-file .clean-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .practice-file .clean-downloads {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .practice-file .button {
+    justify-content: center;
+  }
+}

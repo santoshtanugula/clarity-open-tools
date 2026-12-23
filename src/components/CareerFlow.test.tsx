@@ -14,6 +14,21 @@ const tryDemo = () => fireEvent.click(screen.getByRole("button", { name: /made-u
 const adapters = () => fakeInterviewAdapters({ canListen: false }).adapters;
 
 describe("CV to job to interview", () => {
+  it("offers to use a CV after an interview without one", () => {
+    const add = vi.fn();
+    render(<InterviewTool adapters={adapters()} onAddCv={add} />);
+    fireEvent.change(screen.getByLabelText("Role title"), { target: { value: "Planner" } });
+    fireEvent.click(screen.getByRole("radio", { name: "3" }));
+    fireEvent.click(screen.getByRole("button", { name: /Start interview/ }));
+    for (let i = 0; i < 3; i += 1) {
+      fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "I plan." } });
+      fireEvent.click(screen.getByRole("button", { name: /Next question|See my results/ }));
+    }
+    expect(screen.queryByText("An answer from your own CV")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add my CV" }));
+    expect(add).toHaveBeenCalledOnce();
+  });
+
   it("colours the job's keywords and explains the one that is chosen", () => {
     render(<CVCheckTool />);
     tryDemo();
@@ -52,6 +67,12 @@ describe("CV to job to interview", () => {
     expect(session.getByText("From the job post")).toBeInTheDocument();
     answer("I have not used it.");
     expect(screen.getByText(/Your CV has the proof/)).toBeInTheDocument();
+    // Each answer is followed by the one the CV gives, and all of it can be kept.
+    const own = screen.getAllByText("An answer from your own CV");
+    expect(own.length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("For you to add:").length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "Keep this practice" })).toBeInTheDocument();
+    expect(screen.queryByText("See what you could have said")).not.toBeInTheDocument();
     expect(sessionStore.get().practised).toBe(true);
     second.unmount();
 
