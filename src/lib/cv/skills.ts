@@ -293,6 +293,11 @@ export function sameThing(said: string, asked: string): string | null {
   // A plain name keeps the job's hyphens but not its capital: "month-end close".
   return /^[a-z]/.test(b.spelling) ? asked.toLowerCase() : b.spelling;
 }
+/** A near-enough phrase in plain words ("monthly books"). A name such as "GA4" is not one. */
+export const isLoosePhrase = (said: string) => {
+  const name = NAMES.get(keyOf(said));
+  return Boolean(name?.loose && /^[a-z]/.test(name.spelling));
+};
 const stemmed = (name: string) =>
   name
     .toLowerCase()

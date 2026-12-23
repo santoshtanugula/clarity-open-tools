@@ -100,6 +100,11 @@ describe("tailorCv", () => {
     expect(kinds(cvWith([line]), job(asked))["wording"]).toBeUndefined();
   });
 
+  it("does not list a phrase that is only near what the job asks", () => {
+    const draft = cvWith(["Close monthly books for 3 plants."], "Word, Excel");
+    expect(kinds(draft, job("Month-end close"))["skills"]).toBeUndefined();
+  });
+
   it("lists a skill the jobs show, and puts what the job wants first", () => {
     const draft = cvWith(["Built 12 Tableau dashboards."], "Word, Excel, SQL");
     expect(kinds(draft, job("BI tools", "SQL"))["skills"]).toBe(

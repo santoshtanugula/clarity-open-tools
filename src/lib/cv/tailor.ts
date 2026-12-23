@@ -26,7 +26,7 @@ import {
 import { analyseFit, experienceMonths, stem, termsOf, type FitAnalysis } from "./fit";
 import { matchKeywords, PLAIN, TITLE_WORD, type JobKeyword } from "./keywords";
 import { parseCv } from "./parse";
-import { sameThing, showsSkill, skillsIn, skillsShown, type Skill } from "./skills";
+import { isLoosePhrase, sameThing, showsSkill, skillsIn, skillsShown, type Skill } from "./skills";
 
 export type TailorChange =
   | { id: string; kind: "wording"; why: string; lineId: string; before: string; after: string }
@@ -231,6 +231,7 @@ function skillsChange(draft: CvDraft, wanted: Wanted[], fit: FitAnalysis): Tailo
     if (NOT_A_SKILL.has(skill.id)) continue;
     const own = body.get(skill.id);
     if (own && !have.has(skill.id)) {
+      if (isLoosePhrase(own.said)) continue;
       const other = sameThing(own.said, label);
       if (!other || isShort(own.said)) added.push(firstCapital(own.said));
       else if (isShort(other)) added.push(`${firstCapital(own.said)} (${other})`);
