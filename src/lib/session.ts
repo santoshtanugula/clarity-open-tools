@@ -28,6 +28,8 @@ export interface CareerSession {
   overrides: Record<string, Override>;
   /** The changes made for this job, each of which can be undone. */
   tailored: Tailored | null;
+  /** The clean CV as it was when it was last checked, for "Undo all edits". */
+  base: { draft: CvDraft; tailored: Tailored | null } | null;
   /** True once an interview built from this CV has been finished. */
   practised: boolean;
 }
@@ -42,6 +44,7 @@ const EMPTY: CareerSession = {
   fit: null,
   overrides: {},
   tailored: null,
+  base: null,
   practised: false,
 };
 

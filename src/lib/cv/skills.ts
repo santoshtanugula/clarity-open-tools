@@ -23,8 +23,9 @@ export interface Skill {
  * One skill to a line, its names apart by "|". Names of up to four capitals ("ETL"), and
  * names marked "=", must keep their capitals: "Excel" is a program, "excel" is not.
  *
- * A name marked "~" is near enough to count as a match, but not the same thing. It is never
- * written into someone's CV for them.
+ * A name marked "~" is near enough to count as a match, but not the same thing: a part of it
+ * ("packaged foods" and FMCG), a level of it ("Black Belt" and Six Sigma) or a version of it
+ * (GA4). It is never written into someone's CV for them. When in doubt, mark it.
  */
 const SAME = `
 KPI | KPIs | key performance indicator | key performance indicators
@@ -47,10 +48,10 @@ O2C | OTC | order to cash
 R2R | RTR | record to report
 GST | goods and services tax
 TDS | tax deducted at source
-accounts payable | vendor invoices | supplier invoices
-accounts receivable | customer collections
+accounts payable | ~vendor invoices | ~supplier invoices
+accounts receivable | ~customer collections
 bank reconciliation | bank reconciliations | reconciled bank accounts
-month end close | month end closing | monthly close | monthly books
+month end close | month end closing | monthly close | ~monthly books
 IFRS | international financial reporting standards
 SOX | Sarbanes Oxley
 QA | quality assurance
@@ -59,20 +60,20 @@ EHS | HSE | environment health and safety | health safety and environment
 TPM | total productive maintenance
 OEE | overall equipment effectiveness
 5S | five S
-preventive maintenance | preventative maintenance | planned maintenance
+preventive maintenance | preventative maintenance | ~planned maintenance
 L&D | learning and development | learning & development
 HRBP | HR business partner | HR business partnering | human resources business partner
 talent acquisition | recruitment | recruiting | ~hiring
-onboarding | induction | new joiner induction
-attrition | employee turnover | staff turnover
-ICU | intensive care unit | intensive care | critical care
+onboarding | ~induction | ~new joiner induction
+attrition | ~employee turnover | ~staff turnover
+ICU | intensive care unit | intensive care | ~critical care
 OPD | outpatient department | outpatient
 BLS | basic life support
 ACLS | advanced cardiac life support | advanced cardiovascular life support
-EMR | EHR | electronic medical records | electronic health records
+EMR | ~EHR | electronic medical records | ~electronic health records
 last mile delivery | last mile | last mile logistics
 3PL | third party logistics
-FMCG | CPG | consumer goods | packaged foods | fast moving consumer goods | consumer packaged goods
+FMCG | CPG | ~consumer goods | ~packaged foods | fast moving consumer goods | consumer packaged goods
 BFSI | banking and financial services | banking financial services and insurance
 edtech | ed tech | education technology
 fintech | fin tech | financial technology
@@ -93,17 +94,17 @@ GenAI | generative AI | gen AI
 RAG | retrieval augmented generation
 RPA | robotic process automation
 ETL | ~ELT | extract transform load | ~data pipelines
-OOP | object oriented programming | object oriented design
+OOP | object oriented programming | ~object oriented design
 TDD | test driven development
 UAT | user acceptance testing | user acceptance test
 SDLC | software development life cycle | software development lifecycle
-CI/CD | CICD | continuous integration | continuous delivery | continuous deployment
+CI/CD | CICD | ~continuous integration | ~continuous delivery | ~continuous deployment
 IaC | infrastructure as code
 API | APIs | application programming interface
 REST | REST API | REST APIs | RESTful API | RESTful APIs | RESTful services | RESTful web services
 SaaS | software as a service
 microservices | micro services | microservice architecture | microservices architecture
-JavaScript | =JS | ES6
+JavaScript | =JS | ~ES6
 TypeScript | =TS
 Python
 Java
@@ -119,7 +120,7 @@ C++ | CPP
 const KINDS = `
 cloud platforms | cloud platform | cloud services | cloud computing | cloud infrastructure | cloud technologies | public cloud | cloud > AWS | Amazon Web Services ; =Azure | Microsoft Azure ; GCP | Google Cloud | Google Cloud Platform
 BI tools | BI tool | business intelligence | business intelligence tools | data visualisation | data visualization | data visualisation tools | data visualization tools | dashboarding tools > =Tableau ; Power BI | PowerBI | MS Power BI | Microsoft Power BI ; =Looker | ~Looker Studio | ~Google Data Studio ; Qlik | ~QlikView | ~Qlik Sense ; Metabase
-SQL | relational databases | relational database | RDBMS | SQL databases > PostgreSQL | Postgres ; MySQL ; SQL Server | MS SQL | Microsoft SQL Server | MSSQL ; Oracle Database | Oracle DB | PL/SQL ; MariaDB
+SQL | relational databases | relational database | RDBMS | SQL databases > PostgreSQL | Postgres ; MySQL ; SQL Server | MS SQL | Microsoft SQL Server | MSSQL ; Oracle Database | Oracle DB | ~PL/SQL ; MariaDB
 NoSQL | NoSQL databases | non relational databases > MongoDB | Mongo DB ; DynamoDB ; Cassandra ; Couchbase
 CRM | CRM software | CRM tools | CRM tool | CRM system | CRM systems | customer relationship management > Salesforce | =SFDC | Salesforce.com ; HubSpot | Hub Spot ; Zoho CRM ; Microsoft Dynamics | Dynamics 365 ; LeadSquared ; Pipedrive
 ERP | ERP software | ERP system | ERP systems | enterprise resource planning > SAP | SAP S/4HANA | SAP ERP | ~SAP HANA ; Oracle ERP | ~Oracle Financials | ~Oracle Fusion ; NetSuite | Oracle NetSuite ; Odoo
@@ -138,13 +139,13 @@ data warehouse | data warehousing | data warehouses > Snowflake ; BigQuery ; Red
 deep learning | deep learning frameworks | ML frameworks > PyTorch ; TensorFlow ; Keras
 statistical software | statistical tools | statistical packages > SPSS ; =SAS ; Stata ; Minitab
 front end frameworks | frontend frameworks | front end framework | JavaScript frameworks > =React | React.js | ReactJS ; =Angular | AngularJS ; Vue | Vue.js | VueJS ; Next.js | NextJS ; Svelte
-back end frameworks | backend frameworks | web frameworks > Spring Boot | Spring framework ; Django ; =Flask ; FastAPI ; Express.js | ExpressJS ; Ruby on Rails ; Laravel ; ASP.NET | .NET Core
+back end frameworks | backend frameworks | web frameworks > Spring Boot | ~Spring framework ; Django ; =Flask ; FastAPI ; Express.js | ExpressJS ; Ruby on Rails ; Laravel ; ASP.NET | ~.NET Core
 mobile app development | mobile development > Flutter ; React Native ; Kotlin ; SwiftUI ; Android development ; iOS development
 project management tools | project management software | project tracking tools > =Jira | =JIRA ; Asana ; Trello ; Monday.com ; MS Project | Microsoft Project ; Basecamp ; ClickUp
 design tools | design software | prototyping tools > Figma ; =Sketch ; Adobe XD ; InVision
 graphic design tools | graphic design software | Adobe Creative Suite | Adobe Creative Cloud > Photoshop | Adobe Photoshop ; Illustrator | Adobe Illustrator ; InDesign ; Canva ; CorelDRAW | Corel Draw
-performance marketing | paid media | paid marketing | paid campaigns | digital advertising | PPC | pay per click > Google Ads | Google AdWords | AdWords ; Meta Ads | Facebook Ads | Instagram Ads ; LinkedIn Ads ; Bing Ads | Microsoft Ads
-web analytics | web analytics tools | digital analytics > Google Analytics | GA4 ; Adobe Analytics ; Mixpanel ; Amplitude ; Hotjar
+performance marketing | paid media | paid marketing | paid campaigns | digital advertising | PPC | pay per click > Google Ads | Google AdWords | AdWords ; Meta Ads | Facebook Ads | ~Instagram Ads ; LinkedIn Ads ; Bing Ads | Microsoft Ads
+web analytics | web analytics tools | digital analytics > Google Analytics | ~GA4 ; Adobe Analytics ; Mixpanel ; Amplitude ; Hotjar
 email marketing | email marketing tools | marketing automation > Mailchimp ; Klaviyo ; Marketo ; Pardot ; Brevo ; CleverTap ; MoEngage
 SEO tools > Semrush ; Ahrefs ; Search Console | Google Search Console ; Screaming Frog
 ticketing tools | ticketing system | ticketing systems | helpdesk software | ITSM | ITSM tools > ServiceNow | Service Now ; Zendesk ; Freshdesk ; Freshservice ; BMC Remedy
@@ -152,7 +153,7 @@ CAD | CAD software | CAD tools | computer aided design > AutoCAD | Auto CAD ; So
 building management | BIM | building information modelling > Navisworks ; Tekla
 MS Office | Microsoft Office | Office 365 | Microsoft 365 | MS Office suite > =Excel | MS Excel | Microsoft Excel | advanced Excel | =EXCEL ; PowerPoint | MS PowerPoint | Power Point ; MS Word | Microsoft Word
 statutory compliance | labour law compliance | labor law compliance > PF and ESI | PF & ESI | PF/ESI | PF, ESI | ~provident fund ; POSH Act | POSH
-process improvement | continuous improvement | process excellence > Six Sigma | Lean Six Sigma | Green Belt | Black Belt ; Kaizen ; Lean manufacturing | ~lean management
+process improvement | continuous improvement | process excellence > Six Sigma | Lean Six Sigma | ~Green Belt | ~Black Belt ; Kaizen ; Lean manufacturing | ~lean management
 `;
 
 const SKILLS = new Map<string, Skill>();

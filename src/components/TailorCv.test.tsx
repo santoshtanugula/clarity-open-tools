@@ -39,6 +39,27 @@ describe("tailoring in CV Check", () => {
     expect(draft()).toBe(before);
   });
 
+  it("can still undo everything after the tailored version is checked", () => {
+    const before = draft();
+    press(/tailor my cv/i);
+    fireEvent.click(screen.getByRole("button", { name: /check this version/i }));
+    expect(panel().getByRole("button", { name: /undo all/i })).toBeInTheDocument();
+    press(/undo all/i);
+    expect(draft()).toBe(before);
+  });
+
+  it("takes one job's changes out before the next, also from the checked version", () => {
+    const before = draft();
+    press(/tailor my cv/i);
+    fireEvent.click(screen.getByRole("button", { name: /check this version/i }));
+    fireEvent.change(screen.getByLabelText(/paste a job description/i), {
+      target: { value: "Requirements\n- Kafka" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /check my fit/i }));
+    expect(draft()).toBe(before);
+    expect(sessionStore.get().review?.text).not.toContain("People management");
+  });
+
   it("goes back to the person's own CV when they check another job", () => {
     const before = draft();
     press(/tailor my cv/i);

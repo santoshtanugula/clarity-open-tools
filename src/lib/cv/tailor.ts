@@ -210,7 +210,7 @@ function shownByDoing(draft: CvDraft, fit: FitAnalysis): string[] {
       // "Managing teams" is a sentence, not the name of a skill.
       if (!synonym || !/(?:management|engagement|leadership)$/i.test(label)) continue;
       if (listedText.includes(label.toLowerCase())) continue;
-      if (lines.some((l) => synonym.shown.test(l)))
+      if (lines.some((l) => synonym.done?.test(l)))
         out.set(label.toLowerCase(), firstCapital(label.toLowerCase()));
     }
   return [...out.values()];

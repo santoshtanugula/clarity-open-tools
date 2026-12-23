@@ -92,6 +92,9 @@ describe("tailorCv", () => {
     ["the two are only alike", "Grew D2C sales by 20%.", "B2C"],
     ["it would read as a stutter", "Built 12 reports in Excel.", "MS Excel"],
     ["it is a different tool", "Built 12 Tableau dashboards.", "Power BI"],
+    ["it is a level of the thing", "Applied Six Sigma to cut waste by 20%.", "Black Belt"],
+    ["it is only a part of it", "Sold packaged foods in 4 cities.", "FMCG"],
+    ["it is a version of it", "Built reports in Google Analytics.", "GA4"],
     ["it is only the kind of tool", "Used BI tools every week.", "Tableau"],
   ])("leaves the wording alone when %s", (_, line, asked) => {
     expect(kinds(cvWith([line]), job(asked))["wording"]).toBeUndefined();
@@ -102,6 +105,22 @@ describe("tailorCv", () => {
     expect(kinds(draft, job("BI tools", "SQL"))["skills"]).toBe(
       "BI tools (Tableau), SQL, Word, Excel",
     );
+  });
+
+  it.each([
+    ["Vendor management", "Managed 9 key vendors for packaging.", true],
+    ["Vendor management", "Sent vendor invoices to accounts every month.", false],
+    ["Vendor management", "Managed invoices for vendors.", false],
+    ["People management", "Led a team of 24 across 6 warehouses.", true],
+    ["People management", "Mentored 4 engineers.", true],
+    ["People management", "Worked in a team of 5.", false],
+    ["People management", "Managed 12 accounts.", false],
+    ["People management", "Led the team meeting every week.", false],
+    ["Stakeholder management", "Managed senior stakeholders in 3 countries.", true],
+    ["Stakeholder management", "Sent stakeholder reports every week.", false],
+  ])("lists %s for “%s”: %s", (skill, line, listed) => {
+    const after = kinds(cvWith([line], "Word, Excel"), job(skill))["skills"] ?? "";
+    expect(after.includes(skill)).toBe(listed);
   });
 
   it("names what the CV does not show, and does not add it", () => {
