@@ -1371,7 +1371,7 @@ legend {
     margin-left: 0;
   }
   .line-evidence p {
-    font-size: 10px;
+    font-size: 12px;
   }
   .star-prompt {
     flex-wrap: wrap;
@@ -3259,7 +3259,18 @@ legend {
   scroll-margin-top: 74px;
 }
 .jobs-panel {
-  margin-top: 24px;
+  margin: 24px 0;
+}
+.line-more {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.line-more summary {
+  width: fit-content;
+  padding: 6px 0;
+  color: var(--primary);
+  font-weight: 550;
+  cursor: pointer;
 }
 .jobs-key {
   display: flex;

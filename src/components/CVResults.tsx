@@ -46,6 +46,9 @@ function Summary({ overall }: { overall: Overall }) {
   );
 }
 
+/** The most useful things to add come first. The rest wait behind a tap. */
+const FIRST_MISSING = 2;
+
 function Line({
   line,
   position,
@@ -78,8 +81,19 @@ function Line({
         <p>
           <Circle size={12} />
           <strong>Missing</strong>{" "}
-          {line.missing.length ? line.missing.join(" · ") : "Nothing. This line has it all."}
+          {line.missing.length
+            ? line.missing.slice(0, FIRST_MISSING).join(" · ")
+            : "Nothing. This line has it all."}
         </p>
+        {line.missing.length > FIRST_MISSING && (
+          <details className="line-more">
+            <summary>
+              {line.missing.length - FIRST_MISSING} more{" "}
+              {line.missing.length - FIRST_MISSING === 1 ? "idea" : "ideas"}
+            </summary>
+            {line.missing.slice(FIRST_MISSING).join(" · ")}
+          </details>
+        )}
       </div>
       {action}
     </article>

@@ -146,11 +146,7 @@ Budget: INR 40 crore`,
 export const UNSEEN_POSTS: JobPost[] = [
   {
     id: "a remote role with a day in the life",
-    must: [
-      "Fluent written English.",
-      "2+ years answering customers by chat or email.",
-      "You know Zendesk or Freshdesk.",
-    ],
+    must: ["2+ years answering customers by chat or email.", "You know Zendesk or Freshdesk."],
     nice: ["Answer 40 chats a day.", "Write help articles.", "French is a bonus."],
     text: `Customer Support Specialist (Remote)
 
@@ -162,7 +158,6 @@ A day in the role
 - Write help articles.
 
 What we need from you
-- Fluent written English.
 - 2+ years answering customers by chat or email.
 - You know Zendesk or Freshdesk.
 - French is a bonus.

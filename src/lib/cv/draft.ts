@@ -6,6 +6,9 @@
  * lost: every line that fits no known part stays where it was as plain text, and
  * `leftOut` reports anything that still slipped through so the screen can say so.
  */
+import { withCapitals } from "./capitals";
+import { TITLE_WORD } from "./keywords";
+import { isTimeAway } from "./lines";
 import {
   cityIn,
   CONTACT_HEADING,
@@ -95,6 +98,10 @@ const DOCUMENT_TITLE = /^(curriculum vitae|cv|resume|résumé|bio-?data)$/i;
 const CONTACT_LABEL =
   /\b(e-?mail(?: id)?|phone|mobile|mob|tel|contact(?: no)?|linkedin|address|location|city)\b\s{0,2}[.:–-]{0,2}/gi;
 
+/** "Name: Anil Kumar" */
+const NAME_LABEL = /^(?:full )?name\s{0,2}[:–-]\s{0,3}/i;
+const CONTACT_MARK = /[|•·●◆♦■▪]/;
+
 interface Header {
   name: string;
   title: string;
@@ -108,16 +115,17 @@ function readHeader(lines: string[], cv: ParsedCv): Header {
   const header: Header = { name: "", title: "", contact: [], prose: [] };
   const places: string[] = [];
   const extras: string[] = [];
-  for (const line of lines.map(cleanText).filter(Boolean)) {
-    if (DOCUMENT_TITLE.test(line)) continue;
+  for (const whole of lines.map(cleanText).filter(Boolean)) {
+    if (DOCUMENT_TITLE.test(whole)) continue;
+    const line = whole.replace(NAME_LABEL, "");
     const hasDetail =
       EMAIL.test(line) || LINKEDIN.test(line) || /https?:|www\.|\.com\/|@/i.test(line);
-    const isContact = hasDetail || phoneIn(line) !== undefined || /[|•·]/.test(line);
+    const isContact = hasDetail || phoneIn(line) !== undefined || CONTACT_MARK.test(line);
     if (!isContact && !header.name && line.length <= 60 && !cityIn(line)) {
       header.name = line === line.toUpperCase() ? titleCase(line) : line;
       continue;
     }
-    if (!isContact && wordsOf(line).length >= 9) {
+    if (wordsOf(line).length >= (isContact ? 26 : 9)) {
       header.prose.push(line);
       continue;
     }
@@ -125,15 +133,18 @@ function readHeader(lines: string[], cv: ParsedCv): Header {
       header.title = line;
       continue;
     }
-    for (const part of line.split(/\s*[|•·]\s*/)) {
+    for (const part of line.split(/\s*[|•·●◆♦■▪]\s*/)) {
       let rest = part;
       for (const known of [email, phone, linkedin]) if (known) rest = rest.replace(known, " ");
       const useful = rest.replace(CONTACT_LABEL, " ").replace(/\s+/g, " ").trim();
       const tidy = useful.replace(/^[\s,;:–-]+|[\s,;:–-]+$/g, "");
       if (!/[\p{L}\p{N}]{2}/u.test(tidy)) continue;
       // "Kavya Raman | Bengaluru | ...": the name can share the contact line.
-      if (!header.name && !cityIn(tidy) && /^[\p{L}. ']{3,50}$/u.test(tidy)) header.name = tidy;
+      if (!header.name && !cityIn(tidy) && /^[\p{L}. ']{3,50}$/u.test(tidy))
+        header.name = tidy === tidy.toUpperCase() ? titleCase(tidy) : tidy;
       else if (cityIn(tidy)) places.push(tidy);
+      else if (header.name && !header.title && !/\d/.test(tidy) && TITLE_WORD.test(tidy))
+        header.title = tidy;
       else extras.push(tidy);
     }
   }
@@ -161,6 +172,9 @@ const DUTIES_LABEL =
 
 const datesOf = (role: CvRole) =>
   role.startDate ? `${role.startDate} – ${role.endDate ?? ""}`.trim() : "";
+
+/** "Jan 2023 to Present": the words that join the dates are not kept with them. */
+const BETWEEN_DATES = new Set(["to", "till", "until", "from", "since"]);
 
 function readExperience(
   lines: string[],
@@ -202,7 +216,7 @@ function readExperience(
     if (!isBulletLine(line)) {
       const wanted = wordsOf(line.replace(/\([^()]{0,40}\)/g, " "));
       const fits = (heading: Set<string>) =>
-        wanted.length > 0 && wanted.every((w) => heading.has(w));
+        wanted.length > 0 && wanted.every((w) => heading.has(w) || BETWEEN_DATES.has(w));
       if (open && !open.draft.lines.length && fits(open.source.heading)) continue;
       if (DUTIES_LABEL.test(line)) continue;
       // The dates on a line of their own, however they are written.
@@ -265,7 +279,8 @@ export function buildDraft(cv: ParsedCv): CvDraft {
     );
     // Go up from the first role's dates until its whole heading is covered.
     let from = top.findIndex((l) => first.startDate && l.includes(first.startDate));
-    const fits = (l: string) => wordsOf(l).length > 0 && wordsOf(l).every((x) => heading.has(x));
+    const fits = (l: string) =>
+      wordsOf(l).length > 0 && wordsOf(l).every((x) => heading.has(x) || BETWEEN_DATES.has(x));
     const covered = () => {
       const seen = new Set(top.slice(from, from + 4).flatMap(wordsOf));
       return wordsOf(first.heading).every((w) => seen.has(w));
@@ -403,9 +418,8 @@ export const addSummary = (draft: CvDraft): CvDraft =>
         ],
       };
 
-const NOT_A_JOB = /\b(?:career break|sabbatical|maternity|parental leave|gap)\b/i;
 export const isJob = (role: { heading: string }) =>
-  Boolean(role.heading.trim()) && !NOT_A_JOB.test(role.heading);
+  Boolean(role.heading.trim()) && !isTimeAway(role.heading);
 
 /**
  * The job that ended last, by its dates, wherever it stands in the CV. Null when there are
@@ -483,6 +497,7 @@ export function draftChanges(cv: ParsedCv, original: string, draft: CvDraft): st
   const kinds = cv.sections.map((s) => ORDER.indexOf(s.kind));
   if (kinds.some((k, i) => i > 0 && k < (kinds[i - 1] ?? 0)))
     out.push("Parts put in the order recruiters read them");
+  if (withCapitals(original) !== original) out.push("Capital letters put in");
   if (/[\uE000-\uF8FF\uFFFD]/.test(original)) out.push("Icon symbols taken out");
   return out;
 }

@@ -65,7 +65,7 @@ export interface Tailored extends Tailoring {
 }
 
 const SKILLS_LINE = "skills-line";
-const SEPARATOR = /\s{0,3}[,|•;]\s{0,3}/;
+const SEPARATOR = /\s{0,3}[,|•▪●;]\s{0,3}/;
 
 export interface Wanted {
   skill: Skill;
@@ -290,7 +290,9 @@ function skillsChange(draft: CvDraft, wanted: Wanted[], fit: FitAnalysis): Tailo
 /** "Accounts Manager, Contoso Foods" gives "Accounts Manager". */
 function latestTitle(draft: CvDraft, now: Date): string {
   const role = latestRole(draft, now);
-  const parts = (role?.heading ?? "").split(/\s*(?:,|\||\(|\s[-–—]\s|\sat\s)\s*/).filter(Boolean);
+  const parts = (role?.heading ?? "")
+    .split(/\s*(?:,|\||\(|\s[-–—]\s|\sat\s|\s[·•]\s)\s*/)
+    .filter(Boolean);
   return parts.find((p) => TITLE_WORD.test(p) && p.split(" ").length <= 6) ?? "";
 }
 

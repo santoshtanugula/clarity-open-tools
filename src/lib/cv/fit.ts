@@ -12,6 +12,7 @@
  * at once, which is why every result shows the words it found and did not
  * find, and why the person can overrule any line.
  */
+import { withCapitals } from "./capitals";
 import {
   nearSkill,
   oneIsEnough,
@@ -22,6 +23,7 @@ import {
   type SkillsShown,
 } from "./skills";
 import { jobLines, UNKNOWN_HEADING } from "./job-lines";
+import { isTimeAway } from "./lines";
 import { isBulletLine, monthIndex, type CvRole, type ParsedCv } from "./parse";
 
 const MAX_JOB_CHARS = 60_000;
@@ -101,6 +103,8 @@ const IRREGULAR: Record<string, string> = {
   paid: "pay",
   sent: "send",
   undertook: "undertake",
+  /** Canva is a design tool, and Canvas is where courses are kept. */
+  canvas: "canvas",
   analysis: "analys",
   analyses: "analys",
   analyse: "analys",
@@ -191,10 +195,10 @@ year years yrs yr level levels high highly hands like using use used ensure ensu
 many much key effectively effective successfully successful need needs needed looking look someone person
 people environment fast paced team teams large small big complex senior junior mid full part time day days
 based responsibility responsibilities responsible duties duty degree field discipline institute institution
-university college reputed recognised recognized premier tier accredited qualification qualifications qualified
+university college exp reputed recognised recognized premier tier accredited qualification qualifications qualified
 attitude mindset passion passionate motivated self starter player oriented orientation driven comfortable
 willing willingness eager keen proactive dynamic best better just only very really quite one first second
-least there here get gets got make makes take takes come comes help helps join joining advantage optional
+least there here get gets got inter min proficient proficiency proficiently procedure procedures know knows knowing make makes take takes come comes help helps join joining advantage optional
 added would great have having mandatory essential must should excellent communication interpersonal
 please note apply applying job jobs opportunity company organisation organization firm business unit`;
 /** Words kept even though the list above would drop them. "business" and "communication" carry meaning. */
@@ -352,9 +356,9 @@ const SYNONYMS: Synonym[] = [
   },
   {
     asked:
-      /people management|people leadership|team management|team leadership|man[- ]management|managing (?:a |large |small )?teams?|leading (?:a |large |small )?teams?|lead (?:a |large |small )?teams?|manage (?:a |large |small )?teams?/gi,
+      /people management|people leadership|team management|team handling|handling (?:a |large |small )?teams?|team leadership|man[- ]management|managing (?:a |large |small )?teams?|leading (?:a |large |small )?teams?|lead (?:a |large |small )?teams?|manage (?:a |large |small )?teams?/gi,
     shown:
-      /team of \d|(?:managed|led|leading|managing|headed|built|grew) (?:a |the |an? )?(?:\d{1,4}[- ]\w{1,12} )?team|\d{1,4}\+? (?:direct )?reports|people management|team management|team lead|(?:managed|led|mentored|supervised) \d{1,4} /i,
+      /team of \d|(?:managed|led|leading|managing|headed|built|grew) (?:a |the |an? )?(?:\d{1,4}[- ]\w{1,12} )?team|\d{1,4}\+? (?:direct )?reports|people management|team management|team lead|(?:managed|led|mentored|supervised|handled|handling) (?:a team|(?:\d{1,4}|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty) )/i,
     done: didTo(
       `${RAN}|mentor(?:s|ed|ing)?`,
       "(?:\\w{2,14} )?teams?(?! (?:meeting|event|building|outing|lunch))|people|staff|engineers|developers|analysts|designers|nurses|teachers|technicians|agents|executives|recruiters|accountants|associates|(?:direct )?reports(?= *(?:[.,;]|$|and|across|in))",
@@ -420,6 +424,7 @@ export function experienceMonths(roles: CvRole[], now: Date = new Date()): Exper
   const spans: [number, number][] = [];
   let complete = true;
   for (const role of roles) {
+    if (isTimeAway(role.heading)) continue;
     const start = monthIndex(role.startDate, now, "start");
     const end = monthIndex(role.endDate, now, "end");
     if (start === null || end === null || end < start) complete = false;
@@ -500,8 +505,20 @@ export function termsOf(text: string): Terms {
   return { years: asked?.needed ?? null, specials, words: keyWords(rest), rest };
 }
 
+/**
+ * "Clear written communication", "Fluent English": nobody shows these by naming them, so a CV
+ * without the words lacks nothing. With anything else beside them, the line is read as usual.
+ */
+const SAID_OF_EVERYONE = new Set(
+  "communication communicate communicator written write writing verbal verbally oral spoken speaking speak english fluent fluency fluently clear clearly articulate listening listener presentation"
+    .split(" ")
+    .map(stem),
+);
+
 const hasSomethingToCheck = (terms: Terms) =>
-  terms.years !== null || terms.specials.length > 0 || terms.words.length > 0;
+  terms.years !== null ||
+  terms.specials.length > 0 ||
+  terms.words.some((w) => !SAID_OF_EVERYONE.has(w.stem));
 
 // ---------------------------------------------------------------------------
 // Requirement lines from the job description
@@ -512,11 +529,11 @@ export type JobSection = RequirementSource | "ignore" | "none";
 /** Words a section heading in a job description is built from. */
 const HEADING_WORDS = new Set(
   `key required requirements requirement minimum basic essential essentials job role roles core your the our main
-primary desired preferred additional technical professional educational education qualifications qualification
+primary desired preferred after additional technical professional educational education qualifications qualification
 skills skill experience and what whats you youll will ll need bring we are were re looking for must have haves
 should nice good to bonus plus points responsibilities responsibility duties do be doing who about us company
 benefits perks offer why join in this is a an ideal candidate profile competencies knowledge abilities day
-overview summary description eligibility criteria it takes expect from expected desirable advantage mandatory
+needs overview summary description eligibility criteria it takes expect from expected desirable advantage mandatory
 functional behavioural behavioral accountabilities result areas deliverables tasks scope of work location
 compensation salary how apply expertise attributes traits personal other general specific position purpose
 objectives team life at culture values tools technologies tech stack on hands great would make success
@@ -538,9 +555,9 @@ const NICE_HEADING =
 const IGNORED_HEADING =
   /\b(about us|about the company|about company|who we are|benefits|perks|what we offer|why join|why us|compensation|salary|location|how to apply|our values|our culture|life at|company overview|whats in it for you|what you ?(?:ll|will)? get|equal opportunity|equal opportunities|equal employment opportunity|diversity|our commitment|disclaimer|privacy notice|rewards)\b/;
 const DUTIES_HEADING =
-  /\b(responsibilit(y|ies)|duties|what you ?(will|ll)? ?(do|be doing|own)|what youll (do|be doing|own)|the role|your role|about the role|role overview|role summary|role description|job description|job summary|day to day|accountabilities|key result areas|deliverables|tasks|scope of work|position purpose)\b/;
+  /\b(responsibilit(y|ies)|duties|what you ?(will|ll)? ?(do|be doing|own)|^you ?(?:ll|will)? ?(?:own|do|be doing)|what youll (do|be doing|own)|the role|your role|about the role|role overview|role summary|role description|job description|job summary|day to day|accountabilities|key result areas|deliverables|tasks|scope of work|position purpose)\b/;
 const MUST_HEADING =
-  /\b(requirements?|required|qualifications?|must haves?|skills|eligibility|essentials?|mandatory|competencies|candidate profile|ideal candidate|who you are|about you|what you ?(will|ll)? ?(need|bring)|what youll (need|bring)|what we (?:need|ask|expect|want)|what we are looking for|what were looking for|who we are looking for|what it takes|you should have|you have|experience|education|expertise|your profile)\b/;
+  /\b(requirements?|required|qualifications?|must haves?|skills|eligibility|essentials?|mandatory|competencies|candidate profile|ideal candidate|who you are|about you|what you ?(will|ll)? ?(need|bring)|what youll (need|bring)|what we (?:need|ask|expect|want)|what we are looking for|what were looking for|what we are after|what were after|who we are looking for|what it takes|you should have|you have|experience|education|expertise|your profile)\b/;
 
 /** Says which kind of section a job description heading opens, or null when the line is not a heading. */
 export function jobHeading(line: string): JobSection | null {
@@ -548,6 +565,7 @@ export function jobHeading(line: string): JobSection | null {
   const key = headingKeyOf(line);
   if (!key) return null;
   const parts = key.split(" ");
+  if (/^(?:we |you )?needs?$/.test(key)) return "requirements";
   if (parts.length > 9 || !parts.every((w) => HEADING_WORDS.has(w))) return null;
   if (key === "desired candidate profile") return "requirements";
   if (NICE_HEADING.test(key)) return "preferred";
@@ -560,9 +578,13 @@ export function jobHeading(line: string): JobSection | null {
 /** A line that calls itself optional, whatever section it sits in. */
 const NICE_LINE =
   /\b(preferred|preferably|nice to have|good to have|bonus|desirable|desired|advantage|advantageous|ideally|optional|(?:a|an added|big|huge|definite|be a|is a) plus)\b|\bplus[.!)]?$/i;
+/** "8 years in marketing, ideally beauty": only the end of the line is optional. */
+const NICE_ENDING = /^(?=(?:\S+ ){3}).{12,300},\s(?:ideally|preferably)\b/i;
 /** With no sections to go by, these words mark a line as a requirement. */
 const MUST_LINE = /\bmust\b|\brequired?\b|\bminimum\b|\bat least\b|\bmandatory\b|\bessential\b/i;
 
+/** "Basic English and Kannada", not "The hospital offers meals." */
+const isShortPoint = (text: string) => text.length <= 90 && !/[.!?:]$/.test(text);
 const SENTENCE_BREAK = /(?<=[.;!?])\s{1,3}(?=[A-Z0-9])/;
 const INLINE_HEADING = /^([A-Za-z][A-Za-z'’ -]{2,40}):\s{1,3}(\S.{0,590})$/;
 
@@ -634,11 +656,12 @@ export function extractRequirements(jobText: string): {
     requirements.push({ id: `r${requirements.length + 1}`, text: tidy, kind, source });
   };
 
+  let inShortList = false;
   for (const group of grouped) {
     if (group.section === "ignore") continue;
     const pieces = group.bullet ? [group.text] : group.text.split(SENTENCE_BREAK).slice(0, 12);
     for (const piece of pieces) {
-      const saysOptional = NICE_LINE.test(piece);
+      const saysOptional = NICE_LINE.test(piece) && !NICE_ENDING.test(piece);
       if (group.section === "requirements")
         add(piece, saysOptional ? "nice" : "must", "requirements");
       else if (group.section === "preferred") add(piece, "nice", "preferred");
@@ -647,7 +670,12 @@ export function extractRequirements(jobText: string): {
         // No requirements section anywhere: fall back to the wording of each line.
         const saysMust = MUST_LINE.test(piece) || yearsAsked(piece) !== null;
         if (saysOptional) add(piece, "nice", "keywords");
-        else if (saysMust) add(piece, "must", "keywords");
+        else if (saysMust) {
+          add(piece, "must", "keywords");
+          inShortList = true;
+        } else if (inShortList && group.section === "none" && isShortPoint(piece))
+          // A forwarded message: short lines, one thing asked in each.
+          add(piece, "nice", "keywords");
       }
     }
   }
@@ -672,7 +700,7 @@ export interface CvIndex {
 }
 
 export function indexCv(cvText: string): CvIndex {
-  const text = cvText.slice(0, 200_000);
+  const text = withCapitals(cvText.slice(0, 200_000));
   const stems = new Set<string>();
   const pairs = new Set<string>();
   let previous = "";
@@ -716,6 +744,19 @@ export const answeredByAnother = (special: SpecialTerm, cv: CvIndex) =>
     special.orElse !== undefined &&
     showsSkill(special.skill, cv.skills) === null &&
     special.orElse.some((s) => showsSkill(s, cv.skills) !== null));
+
+/** "BPO / contact centre", "Sales or business development": either one is what they ask for. */
+function oneChoiceShown(rest: string, cv: CvIndex): boolean {
+  const choices = rest.split(/\s?\/\s?|,?\s(?:or|and\/or)\s/i).map(keyWords);
+  return (
+    choices.length > 1 && choices.some((c) => c.length > 0 && c.every((w) => cv.stems.has(w.stem)))
+  );
+}
+
+/** "Excel (Python required)" asks for a second thing. "Excel (pivot tables)" does not. */
+const asksForMore = (inside: string) =>
+  skillsIn(inside).length > 0 ||
+  /\b(?:must|required?|mandatory|need(?:ed|s)?|essential)\b/i.test(inside);
 
 function checkRequirement(
   requirement: JobRequirement,
@@ -767,7 +808,24 @@ function checkRequirement(
   const matched =
     specials.length - notFound.filter((n) => specials.some((s) => s.label === n)).length;
   const wordsMatched = inCv.filter(Boolean).length;
-  const enoughTerms = total === 0 || (matched + wordsMatched) / total >= ENOUGH_TERMS;
+  // "MS Excel (VLOOKUP, pivot tables)": the brackets spell out what is asked for before them.
+  const plain = requirement.text
+    .replace(/\s\(([^()]{0,120})\)/g, (all, inside: string) => (asksForMore(inside) ? all : ""))
+    .trim();
+  // "Marketing, ideally in beauty": what comes after "ideally" is not a condition.
+  const mainPart = NICE_ENDING.test(requirement.text)
+    ? requirement.text.replace(/,\s(?:ideally|preferably)\b.*$/i, "")
+    : null;
+  const enoughTerms =
+    total === 0 ||
+    (matched + wordsMatched) / total >= ENOUGH_TERMS ||
+    (!specials.length && oneChoiceShown(terms.rest, cv)) ||
+    (mainPart !== null &&
+      checkRequirement({ ...requirement, text: mainPart }, cv, experience).status === "met") ||
+    (matched > 0 &&
+      plain !== requirement.text &&
+      termsOf(plain).specials.length > 0 &&
+      checkRequirement({ ...requirement, text: plain }, cv, experience).status === "met");
   const degreeMissing = degreesAsked > 0 && degreesShown === 0;
 
   let years: YearsCheck | null = null;

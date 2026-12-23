@@ -33,3 +33,27 @@ export function looksLikeTitle(line: string): boolean {
   const capitalised = long.filter((w) => /^[^A-Za-z]{0,2}[A-Z]/.test(w)).length;
   return capitalised / long.length >= 0.6;
 }
+
+/** Time away from work. It has dates like a job, but it is not years of experience. */
+const TIME_AWAY =
+  /^(?:(?:planned|personal|family|short|study)\s)?(?:(?:career|employment)\s(?:break|gap)|break$|gap year|sabbatical|maternity|paternity|parental leave)\b/i;
+/** Read part by part: "Store Manager, Gap Retail" is a job at a company of that name. */
+export const isTimeAway = (heading: string) =>
+  heading.split(/\s*[,|–—·:(]\s*|\s-\s/).some((part) => TIME_AWAY.test(part.trim()));
+
+const SHORT_FORM =
+  /\b(?:Rs|No|Nos|Pvt|Ltd|Dr|Mr|Ms|Mrs|vs|approx|e\.g|i\.e|etc|St|Inc|Co|[A-Z])\.$/i;
+
+/** The sentences of a paragraph. "Rs. 80 lakh" and "Contoso Pvt. Ltd." do not end one. */
+export function sentencesIn(text: string): string[] {
+  const out: string[] = [];
+  let open = "";
+  for (const piece of text.split(/(?<=[.!?])\s{1,3}(?=[A-Z0-9₹])/)) {
+    open = open ? `${open} ${piece}` : piece;
+    if (SHORT_FORM.test(open)) continue;
+    out.push(open.trim());
+    open = "";
+  }
+  if (open.trim()) out.push(open.trim());
+  return out;
+}

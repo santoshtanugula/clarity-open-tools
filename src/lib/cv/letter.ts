@@ -94,7 +94,7 @@ export function headingParts(heading: string): { title: string; company: string 
   const cut = (text: string) =>
     text
       .replace(/\s*\([^()]{0,60}\)/g, "")
-      .split(/\s*(?:,|\s[-–—]\s|\sat\s|\s@\s)\s*/)
+      .split(/\s*(?:,|\s[-–—]\s|\sat\s|\s@\s|\s[·•]\s)\s*/)
       .map((p) => p.trim())
       .filter(Boolean);
   if (right) {
@@ -112,6 +112,7 @@ export function headingParts(heading: string): { title: string; company: string 
 const NOBODY = { title: "", company: "" };
 /** "NORTHWIND CEMENT LTD" is printed as "Northwind Cement Ltd". One word or a field is left out. */
 function named(company: string): string {
+  if (/^client:/i.test(company)) return "";
   if (company.split(" ").length > 6 || FIELD.test(company)) return "";
   return company.length > 5 && company === company.toUpperCase()
     ? company
@@ -203,13 +204,16 @@ export function bestPoints(points: LetterPoint[]): string[] {
 }
 
 function openingOf(draft: CvDraft, cvText: string, now: Date): LetterFacts["opening"] {
-  const experience = experienceMonths(parseCv(cvText).roles, now);
-  const years = experience?.complete ? Math.floor(experience.months / 12) : 0;
+  const { roles } = parseCv(cvText);
+  const experience = experienceMonths(roles, now);
+  // "2017 – 2019" may have begun in December, and a letter must not say a year too many.
+  const unsure = roles.some((r) => /^\d{4}$/.test(r.startDate ?? "")) ? 11 : 0;
+  const years = experience?.complete ? Math.floor((experience.months - unsure) / 12) : 0;
   const role = latestRole(draft, now);
   const { title, company } = headingParts(role?.heading ?? "");
   const have = years >= 1 ? `I have ${years} ${years === 1 ? "year" : "years"} of experience` : "";
   if (!title) return have ? { text: `${have}.`, from: "The dates of your jobs" } : null;
-  const post = company ? `${title} at ${company}` : title;
+  const post = company ? `${title} at ${company.replace(/\.$/, "")}` : title;
   const still = STILL.test(role?.dates ?? "");
   const text = have
     ? `${have}${still ? " and now work as" : ", most recently as"} ${anA(title)} ${post}.`

@@ -46,12 +46,11 @@ M&A | mergers and acquisitions | mergers & acquisitions
 P2P | PTP | procure to pay | purchase to pay
 O2C | OTC | order to cash
 R2R | RTR | record to report
-GST | goods and services tax
-TDS | tax deducted at source
+TDS | tax deducted at source | ~TDS returns | ~TDS filing
 accounts payable | ~vendor invoices | ~supplier invoices
 accounts receivable | ~customer collections
-bank reconciliation | bank reconciliations | reconciled bank accounts
-month end close | month end closing | monthly close | ~monthly books
+bank reconciliation | bank reconciliations | bank reconciliation statement | reconciled bank accounts | ~bank recon | ~matched bank statement | ~matched bank statements | ~matching bank statement | ~matching bank statements
+month end close | month end closing | monthly close | ~monthly books | ~closed the books | ~close the books | ~closing the books
 IFRS | international financial reporting standards
 SOX | Sarbanes Oxley
 QA | quality assurance
@@ -119,13 +118,14 @@ C++ | CPP
 /** A kind of tool, then ">", then the tools of that kind, each with its own names by "|". */
 const KINDS = `
 cloud platforms | cloud platform | cloud services | cloud computing | cloud infrastructure | cloud technologies | public cloud | cloud > AWS | Amazon Web Services ; =Azure | Microsoft Azure ; GCP | Google Cloud | Google Cloud Platform
+GST | goods and services tax > GST returns | GST return | GST return filing | ~GST filing | ~GST filings | ~GSTR 1 | ~GSTR 3B
 BI tools | BI tool | business intelligence | business intelligence tools | data visualisation | data visualization | data visualisation tools | data visualization tools | dashboarding tools > =Tableau ; Power BI | PowerBI | MS Power BI | Microsoft Power BI ; =Looker | ~Looker Studio | ~Google Data Studio ; Qlik | ~QlikView | ~Qlik Sense ; Metabase
 SQL | relational databases | relational database | RDBMS | SQL databases > PostgreSQL | Postgres ; MySQL ; SQL Server | MS SQL | Microsoft SQL Server | MSSQL ; Oracle Database | Oracle DB | ~PL/SQL ; MariaDB
 NoSQL | NoSQL databases | non relational databases > MongoDB | Mongo DB ; DynamoDB ; Cassandra ; Couchbase
-CRM | CRM software | CRM tools | CRM tool | CRM system | CRM systems | customer relationship management > Salesforce | =SFDC | Salesforce.com ; HubSpot | Hub Spot ; Zoho CRM ; Microsoft Dynamics | Dynamics 365 ; LeadSquared ; Pipedrive
+CRM | CRM software | CRM tools | CRM tool | CRM system | CRM systems | customer relationship management > Salesforce | =SFDC | Salesforce.com | ~Salesforce Service Cloud | ~Salesforce Sales Cloud ; HubSpot | Hub Spot ; Zoho CRM ; Microsoft Dynamics | Dynamics 365 ; LeadSquared ; Pipedrive
 ERP | ERP software | ERP system | ERP systems | enterprise resource planning > SAP | SAP S/4HANA | SAP ERP | ~SAP HANA ; Oracle ERP | ~Oracle Financials | ~Oracle Fusion ; NetSuite | Oracle NetSuite ; Odoo
 accounting software | accounting packages | accounting tools > =Tally | Tally ERP | Tally ERP 9 | TallyPrime | Tally Prime ; QuickBooks | Quick Books ; Zoho Books ; =Xero ; =Busy
-HRMS | HRIS | HR software | HR systems | human resource management system > Workday ; Darwinbox ; Keka ; greytHR ; SuccessFactors | SAP SuccessFactors ; BambooHR
+HRMS | HRIS | HR software | HR systems | human resource management system > Workday ; Darwinbox ; Keka ; greytHR ; Zoho People ; SuccessFactors | SAP SuccessFactors ; BambooHR
 ATS | applicant tracking system | applicant tracking systems > Greenhouse ; =Lever ; Taleo ; iCIMS ; Naukri RMS
 test automation | automated testing | automation testing | automated tests | automated test > Selenium | Selenium WebDriver ; Cypress ; Playwright ; Appium ; TestNG ; Katalon
 version control | version control systems | source control > =Git ; GitHub ; GitLab ; Bitbucket
@@ -149,11 +149,23 @@ web analytics | web analytics tools | digital analytics > Google Analytics | ~GA
 email marketing | email marketing tools | marketing automation > Mailchimp ; Klaviyo ; Marketo ; Pardot ; Brevo ; CleverTap ; MoEngage
 SEO tools > Semrush ; Ahrefs ; Search Console | Google Search Console ; Screaming Frog
 ticketing tools | ticketing system | ticketing systems | helpdesk software | ITSM | ITSM tools > ServiceNow | Service Now ; Zendesk ; Freshdesk ; Freshservice ; BMC Remedy
+LMS | learning management system | learning management systems > Moodle ; =Canvas | Canvas LMS ; Google Classroom ; Blackboard Learn ; TalentLMS ; Cornerstone OnDemand
+e-learning authoring tools | elearning authoring tools > Articulate Storyline | =Storyline | ~Articulate 360 | ~Articulate Rise ; Adobe Captivate | =Captivate ; Camtasia ; Lectora
 CAD | CAD software | CAD tools | computer aided design > AutoCAD | Auto CAD ; SolidWorks | Solid Works ; CATIA ; =Creo ; Revit ; Siemens NX
 building management | BIM | building information modelling > Navisworks ; Tekla
 MS Office | Microsoft Office | Office 365 | Microsoft 365 | MS Office suite > =Excel | MS Excel | Microsoft Excel | advanced Excel | =EXCEL ; PowerPoint | MS PowerPoint | Power Point ; MS Word | Microsoft Word
 statutory compliance | labour law compliance | labor law compliance > PF and ESI | PF & ESI | PF/ESI | PF, ESI | ~provident fund ; POSH Act | POSH
 process improvement | continuous improvement | process excellence > Six Sigma | Lean Six Sigma | ~Green Belt | ~Black Belt ; Kaizen ; Lean manufacturing | ~lean management
+`;
+
+/**
+ * A field of work, then ">", then tools that nobody uses outside it. Unlike the kinds above,
+ * these tools do not stand in for one another.
+ */
+const FIELDS = `
+back end development | backend development | back end systems | backend systems | back end services | backend services | back end engineering | backend engineering | server side development > Spring Boot ; Django ; =Flask ; FastAPI ; Express.js ; Laravel ; Ruby on Rails ; ASP.NET ; microservices
+front end development | frontend development | front end engineering | frontend engineering > =React ; =Angular ; Vue ; Next.js ; Svelte
+event driven systems | event driven architecture | event driven services > Kafka ; RabbitMQ ; ActiveMQ
 `;
 
 const SKILLS = new Map<string, Skill>();
@@ -199,6 +211,23 @@ for (const line of KINDS.trim().split("\n")) {
   for (const member of members)
     SKILLS.get(member)?.siblings.push(...members.filter((m) => m !== member));
 }
+
+for (const line of FIELDS.trim().split("\n")) {
+  const [field = "", tools = ""] = line.split(">");
+  SKILLS.get(addSkill(field))?.members.push(...tools.split(";").map(addSkill));
+}
+
+/** A name as it is usually written: "power bi" is "Power BI". */
+export const usualSpelling = (said: string) => NAMES.get(keyOf(said))?.spelling ?? said;
+
+/** One-word names that are written with a capital, by their small letters: "excel" is "Excel". */
+export const capitalNames = new Map(
+  [...NAMES.values()]
+    .flatMap((n) => n.exact ?? [n.spelling])
+    .filter((name) => /[A-Z]/.test(name) && !/\s/.test(name))
+    .reverse()
+    .map((name) => [name.toLowerCase(), name]),
+);
 
 const COUNTED = "reconciled(?:\\s(?:\\d{1,4}|all|the))?";
 /** Longest first, so "Google Cloud" is never read as "cloud". Spaces and hyphens are one. */

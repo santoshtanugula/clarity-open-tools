@@ -134,9 +134,15 @@ const partsOf = (word: string) =>
 const tokensOf = (line: string): Token[] =>
   partsOf(line.replace(/[^A-Za-z0-9+#/]+/g, " ")).map((raw) => ({ raw, stem: stem(raw) }));
 
+interface Phrase {
+  words: string[];
+  start: number;
+  end: number;
+}
+
 /** Runs of neighbouring words that mean something, without general words at either end. */
-function phrasesOf(line: string): string[][] {
-  const runs: string[][] = [];
+function phrasesOf(line: string): Phrase[] {
+  const runs: { word: string; at: number }[][] = [];
   let lastEnd = -1;
   let open = false;
   for (const m of line.matchAll(PHRASE_WORD)) {
@@ -147,21 +153,32 @@ function phrasesOf(line: string): string[][] {
       (word.length >= 3 || acronym) &&
       parts.some((p) => !STOP.has(p.toLowerCase()) && !STOP.has(stem(p)));
     const touching = open && /^ {1,2}$/.test(line.slice(lastEnd, m.index));
-    if (keep && touching) runs[runs.length - 1]?.push(word);
-    else if (keep) runs.push([word]);
+    if (keep && touching) runs[runs.length - 1]?.push({ word, at: m.index });
+    else if (keep) runs.push([{ word, at: m.index }]);
     open = keep;
     lastEnd = m.index + word.length;
   }
-  const out: string[][] = [];
+  const out: Phrase[] = [];
+  const keepRun = (run: { word: string; at: number }[]) => {
+    const [first, last] = [run[0], run[run.length - 1]];
+    if (first && last)
+      out.push({
+        words: run.map((r) => r.word),
+        start: first.at,
+        end: last.at + last.word.length,
+      });
+  };
   for (const run of runs) {
     let from = 0;
     let to = run.length;
-    while (from < to && PLAIN.has((run[from] ?? "").toLowerCase())) from++;
-    while (to > from && PLAIN_NOUNS.has((run[to - 1] ?? "").toLowerCase())) to--;
+    while (from < to && PLAIN.has((run[from]?.word ?? "").toLowerCase())) from++;
+    while (to > from && PLAIN_NOUNS.has((run[to - 1]?.word ?? "").toLowerCase())) to--;
     const kept = run.slice(from, to);
     if (!kept.length) continue;
-    if (kept.length <= MAX_PHRASE_WORDS) out.push(kept);
-    else for (let i = 0; i < kept.length; i += 2) out.push(kept.slice(i, i + 2));
+    // "Kerala Nursing Council registration": a name is not cut in two.
+    const isOneName = kept.length <= 5 && kept.slice(0, 3).every((r) => /^[A-Z][a-z]/.test(r.word));
+    if (kept.length <= MAX_PHRASE_WORDS || isOneName) keepRun(kept);
+    else for (let i = 0; i < kept.length; i += 2) keepRun(kept.slice(i, i + 2));
   }
   return out;
 }
@@ -301,11 +318,24 @@ export function matchKeywords(
         special.label.toLowerCase().replace(/[^a-z0-9&]/g, "");
       add(`special:${key}`, words, requirement.kind, shown);
     }
-    for (const phrase of phrasesOf(terms.rest)) {
-      const key = phrase.flatMap(partsOf).map(stem).join(" ");
-      const startsLine = requirement.text.startsWith(phrase[0] ?? "");
-      add(key, phrase, requirement.kind, phraseShown(phrase, startsLine, cv));
-    }
+    const phrases = phrasesOf(terms.rest).map((phrase) => ({
+      ...phrase,
+      shown: phraseShown(phrase.words, requirement.text.startsWith(phrase.words[0] ?? ""), cv),
+    }));
+    phrases.forEach((phrase, i) => {
+      // "Instructional design or teaching": with one of the two shown, the other is not asked.
+      const either = (a: Phrase | undefined, b: Phrase | undefined) =>
+        a && b && /^\s?(?:\/|,?\s(?:or|and\/or)\s)\s?$/i.test(terms.rest.slice(a.end, b.start));
+      const other = [phrases[i - 1], phrases[i + 1]].some(
+        (near, j) =>
+          near &&
+          near.shown.status !== "missing" &&
+          (j === 0 ? either(near, phrase) : either(phrase, near)),
+      );
+      if (phrase.shown.status === "missing" && other) return;
+      const key = phrase.words.flatMap(partsOf).map(stem).join(" ");
+      add(key, phrase.words, requirement.kind, phrase.shown);
+    });
   }
 
   // Where each keyword sits in the post. Longer keywords win where two overlap.
@@ -372,7 +402,7 @@ export function keywordNote(keyword: JobKeyword): string {
 const TITLE_LABEL =
   /^(?:job title|title|position|role|designation|job role)\s{0,2}[:–-]\s{0,3}(.{2,80})$/i;
 export const TITLE_WORD =
-  /\b(manager|lead|leader|engineer|analyst|director|head|consultant|executive|specialist|designer|developer|officer|associate|architect|president|vp|avp|svp|partner|scientist|accountant|coordinator|administrator|recruiter|writer|editor|controller|strategist|owner|representative|advis[eo]r|buyer|planner|supervisor|counsel|marketer|auditor|trainer|teacher|professor|nurse|pharmacist|programmer|tester|clerk|cashier|assistant|intern|trainee|tutor|lecturer|principal|founder|chef|doctor|physician|therapist|lawyer|operator|technician|electrician|mechanic|journalist|photographer|producer|agent|superintendent|chief|c[efomt]o)\b/i;
+  /\b(manager|lead|leader|engineer|analyst|director|head|consultant|executive|specialist|designer|developer|officer|associate|architect|president|vp|avp|svp|partner|scientist|accountant|coordinator|administrator|recruiter|writer|editor|controller|strategist|owner|representative|advis[eo]r|buyer|planner|supervisor|counsel|marketer|auditor|trainer|teacher|professor|nurse|pharmacist|programmer|tester|clerk|cashier|assistant|intern|trainee|tutor|lecturer|principal|founder|chef|doctor|physician|therapist|lawyer|operator|technician|electrician|mechanic|journalist|photographer|producer|agent|superintendent|driver|rider|receptionist|telecaller|cook|waiter|steward|welder|plumber|carpenter|salesman|saleswoman|salesperson|storekeeper|guard|housekeeper|beautician|chief|c[efomt]o)\b/i;
 
 /** The role title from the top of a job post, or "" when no line plainly states one. */
 export function jobTitle(jobText: string): string {
