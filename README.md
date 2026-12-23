@@ -13,11 +13,11 @@ Check your CV line by line. Practise interviews out loud. No sign-up, and your C
 
 <br><br>
 
-<img src="docs/screenshots/cv-check-phone.png" alt="CV Check on a phone: a made-up CV scored 45 out of 100, with each line scored out of 10" width="300">
+<img src="docs/screenshots/demo.gif" alt="Demo: pasting a made-up CV into CV Check on a phone, then scrolling through its score and line-by-line review" width="300">
 &nbsp;&nbsp;
 <img src="docs/screenshots/mock-interview-phone.png" alt="Mock Interview on a phone: pick a role, a round and how many questions" width="300">
 
-<sub>CV Check on a made-up CV, and Mock Interview. Every score comes from a fixed rule you can read.</sub>
+<sub>CV Check on a made-up CV (demo), and Mock Interview. Every score comes from a fixed rule you can read.</sub>
 
 <br><br>
 
