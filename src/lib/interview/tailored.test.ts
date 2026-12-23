@@ -51,6 +51,16 @@ describe("pickTailored", () => {
     expect([...na.gap, ...na.proof].map((q) => q.text)).not.toContain("Working knowledge of SAP");
   });
 
+  it("asks about a tool the person nearly has, instead of calling it a gap", () => {
+    const cv = `${DEMO_CV}\nTally Prime`;
+    const job = "Requirements\n- Zoho Books, GST returns, TDS\n- Kubernetes";
+    const quotes = quotesFor(source(cv, job), NOW);
+    expect(quotes.near.map((q) => q.text)).toEqual(["Zoho Books"]);
+    expect(quotes.gap.map((q) => q.text)).toEqual(["Kubernetes"]);
+    const picked = pickTailored(source(cv, job), "manager", 5, () => 0, NOW);
+    expect(picked.find((q) => q.quote?.text === "Zoho Books")?.id).toBe("job-near-tool");
+  });
+
   it("never says it could not find something the CV half shows", () => {
     const job = "Requirements\n- Power BI, Tableau, Looker and Qlik\n- Kubernetes";
     const quotes = quotesFor(source(DEMO_CV, job), NOW);

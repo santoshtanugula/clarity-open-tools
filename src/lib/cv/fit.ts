@@ -13,6 +13,7 @@
  * find, and why the person can overrule any line.
  */
 import {
+  nearSkill,
   oneIsEnough,
   showsSkill,
   skillsIn,
@@ -54,6 +55,8 @@ export interface RequirementResult extends JobRequirement {
   notFound: string[];
   years: YearsCheck | null;
   status: RequirementStatus;
+  /** A tool the line asks for that is not in the CV, and one of the same kind that is. */
+  near?: { asked: string; have: string };
 }
 
 export interface Experience {
@@ -701,6 +704,7 @@ function checkRequirement(
   const found: string[] = [];
   const notFound: string[] = [];
 
+  let near: RequirementResult["near"];
   let degreesAsked = 0;
   let degreesShown = 0;
   // Where one of a list is enough and the CV has it, the rest of the list is not asked for.
@@ -715,6 +719,8 @@ function checkRequirement(
       degreesAsked++;
       if (shown) degreesShown++;
     }
+    const like = !shown && special.skill ? nearSkill(special.skill, cv.skills) : null;
+    if (like) near ??= { asked: special.label, have: like.said };
     (shown ? found : notFound).push(special.label);
   }
 
@@ -759,7 +765,7 @@ function checkRequirement(
   else if (years && years.ok === null) status = "unknown";
   else status = "met";
 
-  return { ...requirement, found, notFound, years, status };
+  return { ...requirement, found, notFound, years, status, ...(near ? { near } : {}) };
 }
 
 /** Compares a job description with a CV that has been read. */

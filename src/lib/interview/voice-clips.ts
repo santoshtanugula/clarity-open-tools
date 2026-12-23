@@ -136,6 +136,10 @@ export const VOICE_CLIPS: Readonly<Record<string, string>> = {
     "This job asks for something I could not find on your CV. What is the closest experience you have?",
   "job-gap-learn":
     "This is a must-have for the job, and your CV does not show it. How would you get up to speed in your first 90 days?",
+  "job-near-tool":
+    "Your CV does not name the tool this job asks for, but it does name one like it. What would carry over, and what would you need to learn?",
+  "job-near-switch":
+    "This job uses a different tool from the one on your CV. Tell me about a time you had to switch tools at work.",
   "job-years":
     "This job asks for more years of experience than your CV shows. Why should we still talk to you?",
   "job-proof-time": "This is a must-have for the job. Tell me about a time you did exactly this.",
