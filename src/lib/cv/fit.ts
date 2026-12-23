@@ -20,7 +20,8 @@ import {
   type Skill,
   type SkillsShown,
 } from "./skills";
-import { isBulletLine, monthIndex, stripBullet, type CvRole, type ParsedCv } from "./parse";
+import { jobLines, UNKNOWN_HEADING } from "./job-lines";
+import { isBulletLine, monthIndex, type CvRole, type ParsedCv } from "./parse";
 
 const MAX_JOB_CHARS = 60_000;
 const MAX_LINE_CHARS = 600;
@@ -494,7 +495,8 @@ overview summary description eligibility criteria it takes expect from expected 
 functional behavioural behavioral accountabilities result areas deliverables tasks scope of work location
 compensation salary how apply expertise attributes traits personal other general specific position purpose
 objectives team life at culture values tools technologies tech stack on hands great would make success
-successful looks like get getting succeed with qualities`.split(/\s+/),
+successful looks like get getting succeed with qualities equal opportunity opportunities employer employment
+diversity inclusion commitment disclaimer privacy notice rewards own from ask want`.split(/\s+/),
 );
 
 const headingKeyOf = (line: string) =>
@@ -509,11 +511,11 @@ const headingKeyOf = (line: string) =>
 const NICE_HEADING =
   /\b(preferred|nice to haves?|good to haves?|bonus|plus|pluses|desirable|desired|advantage|optional|additional (skills|qualifications)|would be great)\b/;
 const IGNORED_HEADING =
-  /\b(about us|about the company|about company|who we are|benefits|perks|what we offer|why join|why us|compensation|salary|location|how to apply|our values|our culture|life at|company overview)\b/;
+  /\b(about us|about the company|about company|who we are|benefits|perks|what we offer|why join|why us|compensation|salary|location|how to apply|our values|our culture|life at|company overview|whats in it for you|what you ?(?:ll|will)? get|equal opportunity|equal opportunities|equal employment opportunity|diversity|our commitment|disclaimer|privacy notice|rewards)\b/;
 const DUTIES_HEADING =
   /\b(responsibilit(y|ies)|duties|what you ?(will|ll)? ?(do|be doing|own)|what youll (do|be doing|own)|the role|your role|about the role|role overview|role summary|role description|job description|job summary|day to day|accountabilities|key result areas|deliverables|tasks|scope of work|position purpose)\b/;
 const MUST_HEADING =
-  /\b(requirements?|required|qualifications?|must haves?|skills|eligibility|essentials?|mandatory|competencies|candidate profile|ideal candidate|who you are|about you|what you ?(will|ll)? ?(need|bring)|what youll (need|bring)|what we are looking for|what were looking for|who we are looking for|what it takes|you should have|you have|experience|education|expertise|your profile)\b/;
+  /\b(requirements?|required|qualifications?|must haves?|skills|eligibility|essentials?|mandatory|competencies|candidate profile|ideal candidate|who you are|about you|what you ?(will|ll)? ?(need|bring)|what youll (need|bring)|what we (?:need|ask|expect|want)|what we are looking for|what were looking for|who we are looking for|what it takes|you should have|you have|experience|education|expertise|your profile)\b/;
 
 /** Says which kind of section a job description heading opens, or null when the line is not a heading. */
 export function jobHeading(line: string): JobSection | null {
@@ -551,29 +553,25 @@ export function extractRequirements(jobText: string): {
   requirements: JobRequirement[];
   hadSections: boolean;
 } {
-  const lines = String(jobText ?? "")
-    .slice(0, MAX_JOB_CHARS)
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((l) =>
-      l
-        .slice(0, MAX_LINE_CHARS)
-        .replace(/\s{1,40}/g, " ")
-        .trim(),
-    );
+  const lines = jobLines(String(jobText ?? "").slice(0, MAX_JOB_CHARS), isBulletLine);
 
   // Group the lines by section, joining a wrapped line back onto the one before.
   const grouped: { section: JobSection; text: string; bullet: boolean }[] = [];
   let section: JobSection = "none";
   let canJoin = false;
-  for (const line of lines) {
+  for (const { text: line, bullet, experience } of lines) {
     if (!line) {
       canJoin = false;
       continue;
     }
-    const bullet = isBulletLine(line);
-    if (!bullet) {
-      const heading = jobHeading(line);
+    if (experience) {
+      grouped.push({ section: "requirements", text: line, bullet });
+      canJoin = false;
+      continue;
+    }
+    // An emoji can mark a heading as well as a point, so a marked line may be either.
+    const heading = jobHeading(line) ?? (UNKNOWN_HEADING.test(line) ? "ignore" : null);
+    if (!bullet || heading) {
       if (heading) {
         section = heading;
         canJoin = false;
@@ -593,7 +591,7 @@ export function extractRequirements(jobText: string): {
         continue;
       }
     }
-    grouped.push({ section, text: bullet ? stripBullet(line) : line, bullet });
+    grouped.push({ section, text: line, bullet });
     canJoin = true;
   }
 
