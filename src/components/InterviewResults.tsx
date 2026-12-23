@@ -9,8 +9,16 @@ import { ProgressPanel } from "./ProgressPanel";
 import { ShareCard } from "./ShareCard";
 import { SampleNotice } from "./PageHeading";
 import type { FeedbackLine, OverallSummary } from "@/lib/interview/delivery";
-import { answersAsText, buildReport, formatDuration } from "@/lib/interview/report";
+import {
+  answersAsText,
+  buildReport,
+  formatDuration,
+  PART_LABELS,
+  PARTS,
+  shapeAsText,
+} from "@/lib/interview/report";
 import type { ReportItem } from "@/lib/interview/report";
+import type { StoryShape } from "@/lib/interview/structure";
 import { interviewEntries, useProgress } from "@/lib/progress";
 import { interviewFacts } from "@/lib/share-card";
 import type { RoundId } from "@/lib/interview/questions";
@@ -351,6 +359,36 @@ function ToneIcon({ tone }: { tone: FeedbackLine["tone"] }) {
   return <Info size={14} aria-hidden="true" />;
 }
 
+/** The person's own words, coloured by what each part does, with a bar of the shares. */
+function ShapedAnswer({ shape }: { shape: StoryShape }) {
+  return (
+    <>
+      <div className="story-bar" role="img" aria-label={shapeAsText(shape.share)}>
+        {PARTS.map((part) =>
+          shape.share[part] > 0 ? (
+            <span key={part} data-part={part} style={{ flexGrow: shape.share[part] }} />
+          ) : null,
+        )}
+      </div>
+      <ul className="story-key" aria-hidden="true">
+        {PARTS.map((part) => (
+          <li key={part} data-part={part}>
+            <strong>{shape.share[part]}%</strong>
+            {PART_LABELS[part]}
+          </li>
+        ))}
+      </ul>
+      <p className="story-text break-words whitespace-pre-wrap">
+        {shape.pieces.map((piece, i) => (
+          <span key={i} data-part={piece.part}>
+            {piece.text}
+          </span>
+        ))}
+      </p>
+    </>
+  );
+}
+
 function AnswerCard({
   item,
   number,
@@ -401,7 +439,11 @@ function AnswerCard({
       {answered && (
         <div className="transcript-box">
           <span className="mini-label">YOUR ANSWER</span>
-          <p className="break-words whitespace-pre-wrap">{answer.text}</p>
+          {analysis.shape ? (
+            <ShapedAnswer shape={analysis.shape} />
+          ) : (
+            <p className="break-words whitespace-pre-wrap">{answer.text}</p>
+          )}
         </div>
       )}
       {answer.followup && (
@@ -430,6 +472,13 @@ function AnswerCard({
           </li>
         ))}
       </ul>
+      {analysis.next && (
+        <div className="next-question">
+          <span className="mini-label">THEY MAY ASK NEXT</span>
+          <p>{analysis.next.text}</p>
+          <small>{analysis.next.why}</small>
+        </div>
+      )}
       <h4 className="field-label mt-5">What a good answer contains</h4>
       <p className="muted">{answer.question.lookFor}</p>
       {review && <AiReviewBlock state={review} />}

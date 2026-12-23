@@ -2862,3 +2862,87 @@ legend {
     font-size: 18px;
   }
 }
+
+/* The shape of an interview answer: background, what you did, what changed. */
+.story-bar {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+  margin-top: 11px;
+}
+.story-bar span {
+  flex-basis: 0;
+  min-width: 4px;
+  border-radius: 3px;
+  background: var(--part-ink);
+}
+.story-key {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.story-key li {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+.story-key strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.story-key strong::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--part-ink);
+}
+.transcript-box .story-text {
+  margin-top: 14px;
+  line-height: 1.85;
+  color: var(--foreground);
+}
+.story-text span {
+  padding: 2px 0;
+  background: var(--part-soft);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+[data-part="scene"] {
+  --part-ink: var(--star);
+  --part-soft: var(--close-soft);
+}
+[data-part="action"] {
+  --part-ink: var(--primary);
+  --part-soft: var(--soft-teal);
+}
+[data-part="result"] {
+  --part-ink: var(--success);
+  --part-soft: var(--good-soft);
+}
+.next-question {
+  margin-top: 18px;
+  padding: 15px 18px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: 10px;
+}
+.next-question p {
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.next-question small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}

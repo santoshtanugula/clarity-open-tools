@@ -7,6 +7,16 @@
  */
 
 import type { AnswerStyle } from "./questions";
+import {
+  findChange,
+  generalWords,
+  hedgeWords,
+  nextQuestion,
+  SHAPE_LIMITS,
+  storyShape,
+  type NextQuestion,
+  type StoryShape,
+} from "./structure";
 
 // ── The thresholds, in one place ────────────────────────────────────────────────
 
@@ -57,7 +67,12 @@ export type RuleId =
   | "number-no"
   | "ownership-we"
   | "result-yes"
-  | "result-no";
+  | "result-no"
+  | "shape-good"
+  | "shape-long-scene"
+  | "shape-no-action"
+  | "general-talk"
+  | "hedging";
 
 /** "good": something that went well. "improve": something to work on. "note": a plain fact. */
 export type Tone = "good" | "improve" | "note";
@@ -87,6 +102,10 @@ export interface AnswerAnalysis {
   weCount: number;
   /** The words that showed a result, or `null`. */
   resultPhrase: string | null;
+  /** Background, action and result. Only for questions that ask for a story. */
+  shape: StoryShape | null;
+  /** What an interviewer would most likely ask after this. */
+  next: NextQuestion | null;
   feedback: FeedbackLine[];
 }
 
@@ -341,7 +360,8 @@ export function analyseAnswer(
   const fillerTotal = scan.fillers.reduce((sum, filler) => sum + filler.count, 0);
   const wordsPerMinute = spokenSeconds === null ? null : Math.round((words / spokenSeconds) * 60);
   const number = findNumber(text);
-  const resultPhrase = findResultPhrase(text);
+  const resultPhrase = findResultPhrase(text) ?? findChange(text);
+  const shape = style === "story" ? storyShape(text) : null;
 
   const feedback: FeedbackLine[] = [];
   const add = (rule: RuleId, tone: Tone, line: string) => feedback.push({ rule, tone, text: line });
@@ -356,6 +376,18 @@ export function analyseAnswer(
     iCount: scan.i,
     weCount: scan.we,
     resultPhrase,
+    shape,
+    next:
+      style === "story"
+        ? nextQuestion({
+            text,
+            shape,
+            number,
+            change: resultPhrase,
+            iCount: scan.i,
+            weCount: scan.we,
+          })
+        : null,
     feedback,
   };
 
@@ -365,6 +397,49 @@ export function analyseAnswer(
   }
 
   const wantsExample = style !== "brief";
+
+  // The shape of the story comes first: it is what an interviewer notices first.
+  if (style === "story") {
+    const general = generalWords(text);
+    const isGeneral = general.length >= SHAPE_LIMITS.minGeneral;
+    if (isGeneral) {
+      add(
+        "general-talk",
+        "improve",
+        `You spoke about what usually happens ("${general[0]}", ${times(general.length)} in all). Choose one time and tell that story.`,
+      );
+    }
+    if (shape && shape.firstAction === null) {
+      if (!isGeneral) {
+        add(
+          "shape-no-action",
+          "improve",
+          'This answer is all background: no sentence starts with something you did, such as "I called" or "I built". Say your first step.',
+        );
+      }
+    } else if (shape && shape.share.scene > SHAPE_LIMITS.longScene) {
+      add(
+        "shape-long-scene",
+        "improve",
+        `${shape.share.scene}% of this answer is background. What you did starts after ${plural(shape.wordsBeforeAction ?? 0, "word")}. Set the scene in two sentences, then say what you did.`,
+      );
+    } else if (shape && shape.share.result > 0 && shape.share.scene <= SHAPE_LIMITS.goodScene) {
+      add(
+        "shape-good",
+        "good",
+        "Good shape: a short background, then what you did, then what changed.",
+      );
+    }
+    const hedges = hedgeWords(text);
+    if (hedges.length >= SHAPE_LIMITS.minHedges) {
+      const kinds = [...new Set(hedges)].slice(0, 2).map((h) => `"${h}"`);
+      add(
+        "hedging",
+        "improve",
+        `You sounded unsure ${times(hedges.length)} (${kinds.join(", ")}). Say it plainly: you were there.`,
+      );
+    }
+  }
 
   if (spokenSeconds === null) {
     add("typed", "note", "Typed answer, so pace is not measured.");
@@ -539,17 +614,22 @@ export interface OverallSummary {
 
 /** Things to work on, most useful first. Used to break ties between equally common ones. */
 const IMPROVE_ORDER: RuleId[] = [
+  "shape-no-action",
+  "general-talk",
+  "shape-long-scene",
   "result-no",
   "number-no",
   "ownership-we",
   "length-short",
   "length-long",
+  "hedging",
   "fillers-many",
   "pace-fast",
   "pace-slow",
 ];
 
 const GOOD_ORDER: RuleId[] = [
+  "shape-good",
   "result-yes",
   "number-yes",
   "length-good",
@@ -576,6 +656,16 @@ function summaryText(rule: RuleId, count: number, answered: number): string {
       return `${of} were fast, at over ${LIMITS.fastPace} words a minute. Slow down a little.`;
     case "pace-slow":
       return `${of} were on the slow side, at under ${LIMITS.slowPace} words a minute.`;
+    case "shape-no-action":
+      return `${of} never said what you did. Start one sentence with "I" and a doing word.`;
+    case "general-talk":
+      return `${of} said what usually happens. Tell one real story instead.`;
+    case "shape-long-scene":
+      return `${of} spent more than half on background. Get to what you did sooner.`;
+    case "hedging":
+      return `${of} sounded unsure ("I think", "maybe"). Say it plainly.`;
+    case "shape-good":
+      return `${of} had a clear story: background, what you did, what changed.`;
     case "result-yes":
       return `You said what changed in ${of}.`;
     case "number-yes":
