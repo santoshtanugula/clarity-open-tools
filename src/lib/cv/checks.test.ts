@@ -443,18 +443,18 @@ Operations Manager, Contoso Foods    Jun 2014 – Mar 2018
 describe("overallSummary", () => {
   it("shows the average line score out of 100 with honest wording", () => {
     const lines = scoreLines([
-      "Led a team of 8 area managers", // 7
-      "Improved forecast accuracy from 71% to 84%", // 7
-      "Responsible for weekly reporting", // 2
-      "Rebuilt the planning process", // 4
+      "Led a team of 8 area managers", // 6
+      "Improved forecast accuracy from 71% to 84%", // 8
+      "Responsible for weekly reporting", // 1
+      "Rebuilt the planning process", // 3
     ]);
-    expect(lines.map((l) => l.score)).toEqual([7, 7, 2, 4]);
+    expect(lines.map((l) => l.score)).toEqual([6, 8, 1, 3]);
     const summary = overallSummary(lines, tidy());
     expect(summary).toMatchObject({
       kind: "scored",
-      score: 50,
+      score: 45,
       linesChecked: 4,
-      strongLines: 2,
+      strongLines: 1,
       label: "Average line strength",
     });
     if (summary.kind !== "scored") throw new Error("expected a score");
@@ -469,22 +469,22 @@ describe("overallSummary", () => {
       "Rebuilt the planning process",
       "Rebuilt the audit process",
     ]);
-    // (7 + 4 + 4) / 3 = 5, times 10
-    expect(overallSummary(lines, tidy())).toMatchObject({ kind: "scored", score: 50 });
+    // (6 + 3 + 3) / 3 = 4, times 10
+    expect(overallSummary(lines, tidy())).toMatchObject({ kind: "scored", score: 40 });
     const uneven = scoreLines([
       "Led a team of 8 area managers",
       "Led a team of 9 area managers",
       "Rebuilt the audit process",
     ]);
-    // (7 + 7 + 4) / 3 = 6, times 10
-    expect(overallSummary(uneven, tidy())).toMatchObject({ kind: "scored", score: 60 });
+    // (6 + 6 + 3) / 3 = 5, times 10
+    expect(overallSummary(uneven, tidy())).toMatchObject({ kind: "scored", score: 50 });
     const thirds = scoreLines([
       "Led a team of 8 area managers",
       "Rebuilt the audit process",
       "Weekly reporting and updates",
     ]);
-    // (7 + 4 + 2) / 3 = 4.33, times 10 = 43.3
-    expect(overallSummary(thirds, tidy())).toMatchObject({ kind: "scored", score: 43 });
+    // (6 + 3 + 1) / 3 = 3.33, times 10 = 33.3
+    expect(overallSummary(thirds, tidy())).toMatchObject({ kind: "scored", score: 33 });
   });
 
   it("points at the most useful thing that most lines lack", () => {
@@ -505,24 +505,25 @@ describe("overallSummary", () => {
       if (summary.kind !== "scored") throw new Error("expected a score");
       return [summary.score, summary.headline];
     };
-    expect(headline(["Led a team of 8", "Led a team of 9", "Led a team of 7"])).toEqual([
+    expect(headline(["Cut waste by 8%", "Cut waste by 9%", "Cut waste by 7%"])).toEqual([
       70,
       "Strong lines. Keep them this clear.",
     ]);
-    expect(headline(["Led a team of 8", "Led a team of 9", "Rebuilt the audit process"])).toEqual([
-      60,
+    expect(headline(["Cut waste by 8%", "Cut waste by 9%", "Rebuilt the audit process"])).toEqual([
+      57,
       "A good foundation. Make the impact clearer.",
     ]);
-    expect(
-      headline(["Led a team of 8", "Rebuilt the rota process", "Rebuilt the audit process"]),
-    ).toEqual([50, "A good foundation. Make the impact clearer."]);
+    expect(headline(["Cut waste by 8%", "Led a team of 9", "Rebuilt the audit process"])).toEqual([
+      53,
+      "A good foundation. Make the impact clearer.",
+    ]);
     expect(
       headline([
         "Rebuilt the rota process",
         "Rebuilt the audit process",
         "Weekly reporting and updates",
       ]),
-    ).toEqual([33, "The experience is there. The lines do not show it yet."]);
+    ).toEqual([23, "The experience is there. The lines do not show it yet."]);
   });
 
   it("gives general advice when no single gap is shared by most lines", () => {
