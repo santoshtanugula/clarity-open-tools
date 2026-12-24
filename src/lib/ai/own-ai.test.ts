@@ -120,6 +120,23 @@ describe("the connection", () => {
     expect(localStorage.getItem(KEY_STORAGE)).toBeNull();
   });
 
+  it("follows changes another tab made on this device while this one slept", () => {
+    ownAi.connect(KEY, true);
+    ownAi.setPaid(true);
+    localStorage.setItem(KEY_STORAGE, JSON.stringify({ key: KEY, paid: false }));
+    window.dispatchEvent(new Event("focus"));
+    expect(ownAi.get()).toEqual({ key: KEY, remember: true, paid: false });
+    localStorage.removeItem(KEY_STORAGE);
+    window.dispatchEvent(new Event("storage"));
+    expect(ownAi.get().key).toBeNull();
+  });
+
+  it("does not lose a key the person chose not to have remembered", () => {
+    ownAi.connect(KEY, false);
+    window.dispatchEvent(new Event("focus"));
+    expect(ownAi.get().key).toBe(KEY);
+  });
+
   it("reads how many free answers are left, and copes when OpenRouter does not say", async () => {
     const daily = { data: { free_model_daily_requests: { used: 3, remaining: 47, limit: 50 } } };
     expect(

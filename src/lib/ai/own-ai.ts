@@ -103,15 +103,17 @@ function start() {
       apply({ key, remember: remember !== false, paid: paid === true });
     };
   }
-  // A phone can put this tab to sleep while the person signs in, and miss the message.
+  // A phone can put this tab to sleep, and it then misses messages from other tabs.
+  window.addEventListener("storage", catchUp);
   window.addEventListener("focus", catchUp);
   document.addEventListener("visibilitychange", catchUp);
 }
 
+/** Matches the device: connected, disconnected or changed in another tab. */
 function catchUp() {
-  if (own.key) return;
-  const saved = stored();
-  if (saved) apply(saved);
+  // A key the person did not want remembered is never on the device, so there is nothing to match.
+  if (own.key && !own.remember) return;
+  apply(stored() ?? NONE);
 }
 
 export const ownAi = {

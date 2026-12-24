@@ -92,6 +92,17 @@ describe("when AI is not switched on", () => {
   });
 });
 
+describe("connecting an own account on a site without AI", () => {
+  it("turns the AI on in a page that is already open", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));
+    await renderTool(mockClient({ status: vi.fn(async () => ownAi.get().key !== null) }));
+    expect(aiSwitch()).not.toBeInTheDocument();
+    await act(async () => ownAi.connect("sk-or-v1-made-up-key", false));
+    expect(aiSwitch()).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("the AI interviewer", () => {
   it("is offered, and on, when AI is switched on", async () => {
     await renderTool(mockClient());
