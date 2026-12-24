@@ -125,6 +125,24 @@ describe("the scorecard", () => {
     expect(delivery?.why).toMatch(/filler words in 24 seconds/);
   });
 
+  it("leaves voice and pace out of a score the AI marked", () => {
+    const ids = ["manager-opener", "manager-failure", "manager-scope"];
+    const marks: AiMark[] = ids.map(() => ({ rating: 3, improve: "x" }));
+    const typed = cardFor(
+      ids.map((id) => asked(id, GOOD)),
+      "manager",
+      marks,
+    );
+    const mumbled = cardFor(
+      ids.map((id) => asked(id, `um um um um um ${GOOD}`, 15)),
+      "manager",
+      marks,
+    );
+    expect(mumbled.areas.at(-1)?.id).toBe("delivery");
+    expect(mumbled.areas.at(-1)?.checks).toMatch(/not in the score/);
+    expect([mumbled.score, mumbled.verdict]).toEqual([typed.score, typed.verdict]);
+  });
+
   it("tells someone who hardly answered what the question is after", () => {
     const card = cardFor([asked("hr-why-company", "I like it."), asked("hr-culture", "")], "hr");
     expect(card.answers[0]?.fix).toMatch(/^This is too thin to judge\. Aim for: /);
@@ -192,9 +210,7 @@ describe("the scorecard", () => {
 
   it("has an example that adds up like a real one", () => {
     for (const a of SAMPLE_SCORECARD.areas) expect(a.level).toBe(levelOf(a.score));
-    const [one, two, three, talk] = SAMPLE_SCORECARD.areas.map((a) => a.score) as number[];
-    expect(SAMPLE_SCORECARD.score).toBe(
-      Math.round(((one! + two! + three!) / 3) * 0.9 + talk! * 0.1),
-    );
+    const [one, two, three] = SAMPLE_SCORECARD.areas.map((a) => a.score) as number[];
+    expect(SAMPLE_SCORECARD.score).toBe(Math.round((one! + two! + three!) / 3));
   });
 });

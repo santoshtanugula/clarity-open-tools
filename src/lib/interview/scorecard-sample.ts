@@ -1,6 +1,6 @@
 /** The example shown before the first interview. Made up, and always labelled as an example. */
 import { AREAS, type AreaId } from "./areas";
-import { levelOf, type AreaMark, type Scorecard } from "./scorecard";
+import { DELIVERY_APART, levelOf, type AreaMark, type Scorecard } from "./scorecard";
 
 const area = (
   id: AreaId,
@@ -43,7 +43,7 @@ const areas: AreaMark[] = [
   {
     id: "delivery",
     label: "How you came across",
-    checks: "Are you easy to follow, and sure of yourself?",
+    checks: DELIVERY_APART,
     score: 80,
     level: 4,
     why: "Your pace was 132 words a minute. That is easy to follow.",
@@ -53,7 +53,7 @@ const areas: AreaMark[] = [
 
 export const SAMPLE_SCORECARD: Scorecard = {
   source: "ai",
-  score: 72,
+  score: 71,
   verdict: {
     id: "nearly",
     title: "Nearly ready for a hiring manager",

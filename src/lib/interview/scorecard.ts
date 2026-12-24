@@ -167,8 +167,10 @@ function firstLine(
 
 /** An AI rating as a score, in the middle of its level. */
 const RATING_SCORES: Record<Level, number> = { 1: 20, 2: 50, 3: 72, 4: 92 };
-/** How much of the score is how the person came across, rather than what they said. */
+/** How much of a rules score is how the person came across, rather than how they told it. */
 const DELIVERY_SHARE = 0.1;
+/** Voice and pace are counted by rules, so an AI score shows them and leaves them out. */
+export const DELIVERY_APART = "Counted from your recording, not by the AI. It is not in the score.";
 /** "What is your notice period?" counts for less than a story does. */
 const BRIEF_WEIGHT = 0.5;
 /** Fewer questions than this is a try at an answer, not an interview. */
@@ -303,7 +305,7 @@ export function buildScorecard(
     areas.push({
       id: "delivery",
       label: "How you came across",
-      checks: "Are you easy to follow, and sure of yourself?",
+      checks: source === "ai" ? DELIVERY_APART : "Are you easy to follow, and sure of yourself?",
       score,
       level: levelOf(score),
       why:
@@ -345,7 +347,8 @@ export function buildScorecard(
   const content =
     answers.reduce((sum, a, i) => sum + a.score * (weights[i] ?? 1), 0) /
     weights.reduce((sum, w) => sum + w, 0);
-  const delivery = areas.find((a) => a.id === "delivery")?.score ?? content;
+  const delivery =
+    (source === "rules" ? areas.find((a) => a.id === "delivery")?.score : null) ?? content;
   const score = Math.round(content * (1 - DELIVERY_SHARE) + delivery * DELIVERY_SHARE);
   const verdict = verdictFor({
     source,
