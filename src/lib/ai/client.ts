@@ -14,7 +14,7 @@ import {
   aiInterviewReview,
   aiStatus,
 } from "./ai.functions";
-import { ownAi } from "./own-ai";
+import { ownAi, type OwnAi } from "./own-ai";
 import {
   AI_ERROR_CODES,
   type AiErrorCode,
@@ -63,12 +63,21 @@ export function freeAgainAt(now = new Date()): string {
   return reset.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
 }
 
-/** `own` is true when the person's own account was used, so the message is about theirs. */
-export function messageFor(code: AiErrorCode, own = ownAi.get().key !== null): string {
-  if (own && code === "daily_limit")
-    return `Your account’s free AI answers for today are used up. They start again at ${freeAgainAt()}.`;
-  if (own && code === "no_credit")
-    return "Your OpenRouter account has no credit left. Turn off “Use my credits”, or add credit at OpenRouter.";
+/** With an own account, the message is about that account and the model chosen for it. */
+export function messageFor(code: AiErrorCode, { key, model }: OwnAi = ownAi.get()): string {
+  if (key && model) {
+    if (code === "no_credit" || code === "daily_limit")
+      return "Your OpenRouter account has no credit for this AI. Add credit, or choose Free.";
+    if (code === "busy") return `${model.name} is busy right now. Try again, or choose another AI.`;
+    if (code === "no_private_model")
+      return `No private provider offers ${model.name} right now. Choose another AI.`;
+    if (code === "failed")
+      return `${model.name} could not answer just now. Try again, or choose another AI.`;
+  }
+  if (key && code === "daily_limit")
+    return `Your account’s free AI answers for today are used up. They start again at ${freeAgainAt()}, or choose a paid AI.`;
+  if (key && code === "no_credit")
+    return "Your OpenRouter account owes credit, which also stops free answers. Add credit to carry on.";
   if (code === "daily_limit")
     return `Today’s free AI answers for everyone on this site are used up. They start again at ${freeAgainAt()}. The fixed-rule feedback still works.`;
   return AI_MESSAGES[code] ?? AI_MESSAGES.failed;

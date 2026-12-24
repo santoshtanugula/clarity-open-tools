@@ -59,7 +59,7 @@ export function ConnectAiReturn() {
             <h1>Your own AI</h1>
             <p className="muted">
               Everyone on this site shares a small number of free AI answers a day. With your own
-              account, you get your own.
+              account, you get your own, and can choose a stronger paid AI if you wish.
             </p>
             <ConnectAi open />
             <p className="connect-links">

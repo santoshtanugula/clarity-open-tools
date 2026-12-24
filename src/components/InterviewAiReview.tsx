@@ -51,7 +51,7 @@ export function AiReviewBlock({ state, onRetry }: { state: ReviewState; onRetry:
         {state.status === "loading" && (
           <p className="muted" role="status">
             <span className="ai-dots" aria-hidden="true" />{" "}
-            {state.again ? "The free AI is busy. Trying again…" : "Reviewing this answer…"}
+            {state.again ? "The AI is busy. Trying again…" : "Reviewing this answer…"}
           </p>
         )}
         {state.status === "error" && (

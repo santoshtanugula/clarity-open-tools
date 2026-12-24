@@ -28,7 +28,7 @@ function RequestStatus<T>({ state, loading }: { state: AiRequestState<T>; loadin
         {state.status === "loading" && (
           <>
             <span className="ai-dots" aria-hidden="true" />{" "}
-            {state.again ? "The free AI is busy. Trying again…" : loading}
+            {state.again ? "The AI is busy. Trying again…" : loading}
           </>
         )}
         {state.status === "error" && state.message}

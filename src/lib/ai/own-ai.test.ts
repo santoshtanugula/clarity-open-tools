@@ -10,10 +10,11 @@ import {
   PENDING_STORAGE,
   signInAddress,
 } from "./own-ai";
-import { FREE_MODELS, PAID_MODELS } from "./openrouter";
+import { FREE_MODELS } from "./openrouter";
 import { runOwn } from "./own-client";
 
 const KEY = "sk-or-v1-made-up-key";
+const MODEL = { id: "acme/writer-2", name: "Writer 2" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const answering = (...replies: (() => Response)[]) =>
   vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => {
@@ -56,7 +57,7 @@ describe("signing in at OpenRouter", () => {
       code_verifier: verifier,
       code_challenge_method: "S256",
     });
-    expect(ownAi.get()).toEqual({ key: KEY, remember: true, paid: false });
+    expect(ownAi.get()).toEqual({ key: KEY, remember: true, model: null });
     expect(localStorage.getItem(KEY_STORAGE)).toContain(KEY);
     expect(pending()).toBeNull();
   });
@@ -113,8 +114,11 @@ describe("signing in at OpenRouter", () => {
 describe("the connection", () => {
   it("is forgotten everywhere on disconnect", () => {
     ownAi.connect(KEY, true);
-    ownAi.setPaid(true);
-    expect(JSON.parse(localStorage.getItem(KEY_STORAGE)!)).toEqual({ key: KEY, paid: true });
+    ownAi.setModel(MODEL);
+    expect(JSON.parse(localStorage.getItem(KEY_STORAGE)!)).toEqual({
+      key: KEY,
+      model: MODEL,
+    });
     ownAi.disconnect();
     expect(ownAi.get().key).toBeNull();
     expect(localStorage.getItem(KEY_STORAGE)).toBeNull();
@@ -122,10 +126,10 @@ describe("the connection", () => {
 
   it("follows changes another tab made on this device while this one slept", () => {
     ownAi.connect(KEY, true);
-    ownAi.setPaid(true);
-    localStorage.setItem(KEY_STORAGE, JSON.stringify({ key: KEY, paid: false }));
+    ownAi.setModel(MODEL);
+    localStorage.setItem(KEY_STORAGE, JSON.stringify({ key: KEY, model: null }));
     window.dispatchEvent(new Event("focus"));
-    expect(ownAi.get()).toEqual({ key: KEY, remember: true, paid: false });
+    expect(ownAi.get()).toEqual({ key: KEY, remember: true, model: null });
     localStorage.removeItem(KEY_STORAGE);
     window.dispatchEvent(new Event("storage"));
     expect(ownAi.get().key).toBeNull();
@@ -147,15 +151,17 @@ describe("the connection", () => {
     ).toEqual({
       status: "works",
       free: { left: 47, limit: 50 },
+      everPaid: true,
     });
     expect(
       await checkKey(
         KEY,
-        answering(() => json({ data: {} })),
+        answering(() => json({ data: { is_free_tier: true } })),
       ),
     ).toEqual({
       status: "works",
       free: null,
+      everPaid: false,
     });
     expect(
       await checkKey(
@@ -197,10 +203,25 @@ describe("asking the AI with an own account", () => {
     expect(body.provider).toEqual({ data_collection: "deny" });
   });
 
-  it("uses a paid model only when the person turned that on", async () => {
+  it("uses the paid model the person chose, and never swaps it for another", async () => {
+    const own = { key: KEY, remember: true, model: MODEL };
     const fetchMock = answering(good);
-    await runOwn("cv_rewrite", input, { key: KEY, remember: true, paid: true }, fetchMock);
-    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body)).models).toEqual([...PAID_MODELS]);
+    await runOwn("cv_rewrite", input, own, fetchMock);
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1]!.body));
+    expect(body.models).toEqual([MODEL.id]);
+    expect(body.provider).toEqual({ data_collection: "deny" });
+    expect(body).not.toHaveProperty("temperature");
+    const busy = answering(() => json({}, 503));
+    expect(await runOwn("cv_rewrite", input, own, busy)).toEqual({ ok: false, code: "busy" });
+    expect(busy).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a stored model that is not one", () => {
+    ownAi.connect(KEY, true);
+    ownAi.setModel(MODEL);
+    localStorage.setItem(KEY_STORAGE, JSON.stringify({ key: KEY, model: { id: "x", name: "x" } }));
+    window.dispatchEvent(new Event("focus"));
+    expect(ownAi.get().model).toBeNull();
   });
 
   it("disconnects, and says so, when OpenRouter no longer accepts the key", async () => {

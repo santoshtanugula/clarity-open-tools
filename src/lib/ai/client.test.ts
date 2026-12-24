@@ -16,9 +16,12 @@ describe("plain messages for each error code", () => {
   });
 
   it("says when the free answers start again, and whose they are", () => {
-    expect(messageFor("daily_limit", false)).toMatch(/everyone on this site.*start again at \d/);
-    expect(messageFor("daily_limit", true)).toMatch(/^Your account’s free AI answers.*at \d/);
-    expect(messageFor("no_credit", true)).toMatch(/Your OpenRouter account has no credit left/);
+    const own = { key: "sk-or-v1-made-up-key", remember: true, model: null };
+    const paid = { ...own, model: { id: "acme/writer-2", name: "Writer 2" } };
+    expect(messageFor("daily_limit")).toMatch(/everyone on this site.*start again at \d/);
+    expect(messageFor("daily_limit", own)).toMatch(/^Your account’s free AI answers.*at \d/);
+    expect(messageFor("no_credit", paid)).toMatch(/no credit for this AI/);
+    expect(messageFor("busy", paid)).toMatch(/^Writer 2 is busy/);
     const sameMoment = new Date(Date.UTC(2026, 11, 25)).toLocaleTimeString("en-IN", {
       hour: "numeric",
       minute: "2-digit",
