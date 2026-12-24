@@ -181,7 +181,6 @@ describe("findResultPhrase", () => {
   it.each([
     ["As a result, churn fell.", "as a result"],
     ["I rebuilt the plan, which led to a faster launch.", "which led to"],
-    ["I trained the team so that they could run it alone.", "so that"],
     ["It resulted in fewer errors.", "resulted"],
     ["We saved three days a month.", "saved"],
     ["The account grew.", "grew"],

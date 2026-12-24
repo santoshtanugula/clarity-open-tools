@@ -239,8 +239,9 @@ describe("a whole interview by voice", () => {
     expect(
       first.getByText("Your pace was 120 words a minute. That is easy to follow."),
     ).toBeInTheDocument();
+    // The number in the ending ("from nine days to four"), not the 12 people trained.
     expect(
-      first.getByText('You gave a number ("12"). That makes it concrete.'),
+      first.getByText('You gave a number ("nine"). That makes it concrete.'),
     ).toBeInTheDocument();
 
     const second = within(cards[1] as HTMLElement);
