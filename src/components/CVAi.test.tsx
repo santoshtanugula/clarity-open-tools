@@ -7,6 +7,8 @@ import { CVCheckTool } from "./CVCheckTool";
 import { openStep } from "./open-step";
 import { AI_MESSAGES, type AiClient } from "@/lib/ai/client";
 import { consentStore } from "@/lib/ai/consent";
+import { ownAi } from "@/lib/ai/own-ai";
+import { RETRY } from "@/lib/ai/retry";
 import type { AiResult, FitExplanation, Rewrite } from "@/lib/ai/types";
 
 // Every name, firm and number here is made up.
@@ -100,8 +102,11 @@ const lineCard = (text: string) => {
   return within(line?.closest("article") as HTMLElement);
 };
 
+RETRY.waitMs = 0;
+
 afterEach(() => {
   cleanup();
+  ownAi.reset();
   consentStore.reset();
   vi.restoreAllMocks();
 });

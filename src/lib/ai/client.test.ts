@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AI_MESSAGES, disabledAiClient, messageFor, serverAiClient } from "./client";
+import { AI_MESSAGES, disabledAiClient, freeAgainAt, messageFor, serverAiClient } from "./client";
 import { consentStore } from "./consent";
 import { AI_ERROR_CODES } from "./types";
 
@@ -10,9 +10,21 @@ describe("plain messages for each error code", () => {
   });
 
   it("says the fixed rules still work when the AI is busy", () => {
-    expect(AI_MESSAGES.busy).toBe(
-      "The free AI is busy right now. The fixed-rule feedback above still works. Try again in a few minutes.",
-    );
+    for (const code of ["busy", "daily_limit", "visitor_limit", "no_credit"] as const) {
+      expect(AI_MESSAGES[code]).toContain("The fixed-rule feedback still works.");
+    }
+  });
+
+  it("says when the free answers start again, and whose they are", () => {
+    expect(messageFor("daily_limit", false)).toMatch(/everyone on this site.*start again at \d/);
+    expect(messageFor("daily_limit", true)).toMatch(/^Your account’s free AI answers.*at \d/);
+    expect(messageFor("no_credit", true)).toMatch(/Your OpenRouter account has no credit left/);
+    const sameMoment = new Date(Date.UTC(2026, 11, 25)).toLocaleTimeString("en-IN", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+    expect(freeAgainAt(new Date(Date.UTC(2026, 11, 24, 9)))).toBe(sameMoment);
   });
 
   it("says plainly when no private model is free", () => {

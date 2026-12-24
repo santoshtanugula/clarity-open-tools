@@ -4,6 +4,7 @@ import { ArrowRight, Check, Copy, Info, MessageSquare, RotateCcw } from "lucide-
 
 import { useAnswerReviews, type ReviewState } from "./ai/useAnswerReviews";
 import { QuestionQuoteBlock } from "./QuestionQuoteBlock";
+import { ConnectAi } from "./ai/ConnectAi";
 import { AiReviewBlock, AiReviewOffer } from "./InterviewAiReview";
 import { DownloadBar } from "./DownloadButtons";
 import { ModelAnswerBlock } from "./ModelAnswerBlock";
@@ -251,6 +252,7 @@ function RealResults({
           onDecline={reviews.decline}
         />
       )}
+      {reviews.ownHelps && <ConnectAi open lead="Get these reviews with your own free AI" />}
       {!source && onAddCv && report.summary.answered > 0 && (
         <div className="panel add-cv-band">
           <div>
@@ -269,6 +271,7 @@ function RealResults({
             number={i + 1}
             key={item.answer.question.id}
             review={reviews.items[i]}
+            onRetryReview={() => reviews.retry(i)}
             model={models[i] ?? null}
             openModel={i === firstModel}
           />
@@ -452,6 +455,7 @@ function AnswerCard({
   item,
   number,
   review,
+  onRetryReview,
   model,
   openModel,
 }: {
@@ -459,6 +463,7 @@ function AnswerCard({
   number: number;
   /** The AI review of this answer, when AI is on and the person agreed to it. */
   review?: ReviewState | undefined;
+  onRetryReview: () => void;
   /** What the CV has to say to this question. */
   model: ModelAnswer | null;
   openModel: boolean;
@@ -546,7 +551,7 @@ function AnswerCard({
       {model && <ModelAnswerBlock model={model} open={openModel} />}
       <h4 className="field-label mt-5">What a good answer contains</h4>
       <p className="muted">{answer.question.lookFor}</p>
-      {review && <AiReviewBlock state={review} />}
+      {review && <AiReviewBlock state={review} onRetry={onRetryReview} />}
     </article>
   );
 }

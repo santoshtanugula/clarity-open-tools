@@ -6,7 +6,9 @@ import { AI_CONSENT_TEXT } from "./ai/AiConsentNotice";
 import { InterviewTool } from "./InterviewTool";
 import { AI_MESSAGES, type AiClient } from "@/lib/ai/client";
 import { consentStore } from "@/lib/ai/consent";
-import type { AiResult, Followup, Review } from "@/lib/ai/types";
+import { ownAi } from "@/lib/ai/own-ai";
+import { RETRY } from "@/lib/ai/retry";
+import type { AiErrorCode, AiResult, Followup, Review, ReviewInput } from "@/lib/ai/types";
 import { fakeInterviewAdapters } from "@/lib/interview/speech.fakes";
 
 const FOLLOWUP = "You said the team was 12 people. What did they change first?";
@@ -62,8 +64,11 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 
+RETRY.waitMs = 0;
+
 afterEach(() => {
   cleanup();
+  ownAi.reset();
   consentStore.reset();
   vi.restoreAllMocks();
 });
@@ -84,6 +89,20 @@ describe("when AI is not switched on", () => {
     press(/next question/i);
     expect(session().getByText("QUESTION 2 OF 3")).toBeInTheDocument();
     expect(client.followup).not.toHaveBeenCalled();
+  });
+});
+
+describe("connecting an own account on a site without AI", () => {
+  it("turns the AI on in a page that is already open", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}")),
+    );
+    await renderTool(mockClient({ status: vi.fn(async () => ownAi.get().key !== null) }));
+    expect(aiSwitch()).not.toBeInTheDocument();
+    await act(async () => ownAi.connect("sk-or-v1-made-up-key", false));
+    expect(aiSwitch()).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 });
 
@@ -194,7 +213,7 @@ describe("the AI interviewer", () => {
     press(/continue/i);
     await act(async () => {});
     expect(session().getByText("QUESTION 2 OF 3")).toBeInTheDocument();
-    expect(session().getByRole("status")).toHaveTextContent(/The free AI is busy right now/);
+    expect(session().getByRole("status")).toHaveTextContent(/The free AI is overloaded right now/);
   });
 
   it("asks no follow-up for an empty answer", async () => {
@@ -262,24 +281,60 @@ describe("the AI review in the results", () => {
     expect(within(cards[2] as HTMLElement).queryByLabelText("AI review")).not.toBeInTheDocument();
   });
 
-  it("shows a failed review for that answer only", async () => {
-    const client = mockClient({
-      review: vi
-        .fn<AiClient["review"]>()
-        .mockResolvedValueOnce({ ok: false, code: "busy" })
-        .mockResolvedValueOnce({ ok: true, data: REVIEW, adjusted: false }),
-    });
+  const second = { ok: true, data: REVIEW, adjusted: false } as const;
+  /** The first answer's review fails with `code`, however often it is asked for, until told to work. */
+  function failingClient(code: AiErrorCode) {
+    const now = { works: false };
+    const review = vi.fn(async (input: ReviewInput): Promise<AiResult<Review>> =>
+      now.works || input.answer === "A second answer." ? second : { ok: false, code },
+    );
+    return { client: mockClient({ review }), now, review };
+  }
+  const firstCard = () => within(results().getAllByRole("article")[0] as HTMLElement);
+
+  it("tries a busy review once more by itself, then says so for that answer only", async () => {
+    const { client, review } = failingClient("busy");
     await finishWithAi(client);
-    const cards = results().getAllByRole("article");
+    await waitFor(() => expect(firstCard().getByText(AI_MESSAGES.busy)).toBeInTheDocument());
+    await waitFor(() => expect(results().getByText("What worked")).toBeInTheDocument());
+    expect(review).toHaveBeenCalledTimes(3);
+  });
+
+  it("tries again when the person asks", async () => {
+    const { client, now } = failingClient("daily_limit");
+    await finishWithAi(client);
     await waitFor(() =>
-      expect(within(cards[0] as HTMLElement).getByText(AI_MESSAGES.busy)).toBeInTheDocument(),
+      expect(firstCard().getByText(/for everyone on this site are used up/)).toBeInTheDocument(),
     );
+    now.works = true;
+    fireEvent.click(firstCard().getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(firstCard().getByText("What worked")).toBeInTheDocument());
+  });
+
+  it("offers the person's own AI when the shared one ran out, and then loads the reviews by itself", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}")),
+    );
+    const { client, now, review } = failingClient("daily_limit");
+    await finishWithAi(client);
     await waitFor(() =>
-      expect(within(cards[1] as HTMLElement).getByText("What worked")).toBeInTheDocument(),
+      expect(results().getByText("Get these reviews with your own free AI")).toBeInTheDocument(),
     );
-    expect(
-      within(cards[1] as HTMLElement).queryByText(/We removed a number/),
-    ).not.toBeInTheDocument();
+    now.works = true;
+    act(() => ownAi.connect("sk-or-v1-made-up-key", false));
+    await waitFor(() => expect(firstCard().getByText("What worked")).toBeInTheDocument());
+    // Only the failed one was asked for again.
+    expect(review).toHaveBeenCalledTimes(3);
+    expect(results().queryByText(/with your own free AI/)).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("does not offer it for a problem an own account would not fix", async () => {
+    const { client } = failingClient("bad_output");
+    await finishWithAi(client);
+    await waitFor(() => expect(firstCard().getByText(AI_MESSAGES.bad_output)).toBeInTheDocument());
+    expect(results().queryByText(/with your own free AI/)).not.toBeInTheDocument();
   });
 
   it("offers a review, behind consent, when the AI interviewer was off", async () => {

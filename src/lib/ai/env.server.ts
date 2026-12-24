@@ -14,16 +14,7 @@
  * there yet when modules load.
  */
 
-export const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
-
-export interface AiServerEnv {
-  /** The OpenRouter key, or undefined when none is set. Never sent to the browser. */
-  apiKey: string | undefined;
-  /** Where chat requests go. Only changed for local testing against a fake server. */
-  baseUrl: string;
-  /** "deny" (the default) asks OpenRouter to use only providers that do not store or train on data. */
-  dataCollection: "deny" | "allow";
-}
+import { DEFAULT_BASE_URL, type AiEnv } from "./openrouter";
 
 type EnvSource = Record<string, unknown>;
 
@@ -46,7 +37,7 @@ function cleanBaseUrl(value: string | undefined): string {
 }
 
 /** `source` is for tests; on the server the values are read from the runtime. */
-export function readAiEnv(source?: EnvSource): AiServerEnv {
+export function readAiEnv(source?: EnvSource): AiEnv {
   const get = (name: string) => {
     const value = source ? source[name] : runtimeValue(name);
     return typeof value === "string" && value.trim() ? value.trim() : undefined;

@@ -2,8 +2,9 @@
  * The browser's side of the AI features: one small client that calls the server
  * functions and turns error codes into plain messages.
  *
- * The browser never talks to OpenRouter and never sees the key: every call goes to this
- * site's own server functions. If anything goes wrong, the result is an error code, and
+ * Two ways to reach the AI: this site's own server functions, whose key the browser never
+ * sees, or, for a person who connected their own OpenRouter account, straight from their
+ * browser to OpenRouter (own-client.ts). If anything goes wrong, the result is an error code, and
  * the fixed-rule feedback on the page carries on as before.
  */
 import {
@@ -13,9 +14,12 @@ import {
   aiInterviewReview,
   aiStatus,
 } from "./ai.functions";
+import { ownAi } from "./own-ai";
 import {
   AI_ERROR_CODES,
   type AiErrorCode,
+  type AiJob,
+  type AiJobTypes,
   type AiResult,
   type FitExplainInput,
   type FitExplanation,
@@ -40,14 +44,41 @@ export interface AiClient {
 export const AI_MESSAGES: Record<AiErrorCode, string> = {
   not_configured:
     "AI is not switched on for this site right now. The fixed-rule feedback still works.",
-  busy: "The free AI is busy right now. The fixed-rule feedback above still works. Try again in a few minutes.",
+  busy: "The free AI is overloaded right now. The fixed-rule feedback still works.",
+  daily_limit:
+    "Today’s free AI answers for everyone on this site are used up. The fixed-rule feedback still works.",
+  visitor_limit:
+    "You have used this hour’s share of the site’s free AI. The fixed-rule feedback still works.",
+  no_credit: "The free AI is overloaded right now. The fixed-rule feedback still works.",
+  reconnect: "Your AI account is no longer connected. Connect it again to carry on.",
   no_private_model: "No private AI model is free right now. Try again later.",
   too_long: "This text is too long for the AI to look at. The fixed-rule feedback still works.",
   bad_output: "The AI gave an answer we could not use. Try again.",
   failed: "The AI could not answer just now. Try again in a moment.",
 };
 
-export const messageFor = (code: AiErrorCode) => AI_MESSAGES[code] ?? AI_MESSAGES.failed;
+/** When the free answers for the day start again: midnight UTC, on the person's own clock. */
+export function freeAgainAt(now = new Date()): string {
+  const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  return reset.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
+}
+
+/** `own` is true when the person's own account was used, so the message is about theirs. */
+export function messageFor(code: AiErrorCode, own = ownAi.get().key !== null): string {
+  if (own && code === "daily_limit")
+    return `Your account’s free AI answers for today are used up. They start again at ${freeAgainAt()}.`;
+  if (own && code === "no_credit")
+    return "Your OpenRouter account has no credit left. Turn off “Use my credits”, or add credit at OpenRouter.";
+  if (code === "daily_limit")
+    return `Today’s free AI answers for everyone on this site are used up. They start again at ${freeAgainAt()}. The fixed-rule feedback still works.`;
+  return AI_MESSAGES[code] ?? AI_MESSAGES.failed;
+}
+
+/** The problems that connecting an own account gets a person past. */
+export const ownAccountHelps = (code: AiErrorCode) =>
+  ["busy", "daily_limit", "visitor_limit", "no_credit", "no_private_model", "reconnect"].includes(
+    code,
+  );
 
 function isResult(value: unknown): value is AiResult<unknown> {
   if (!value || typeof value !== "object" || !("ok" in value)) return false;
@@ -68,7 +99,7 @@ async function safely<T>(call: () => Promise<unknown>): Promise<AiResult<T>> {
 
 let statusOnce: Promise<boolean> | undefined;
 
-/** The real client, used on the site. The status is asked for once per page load. */
+/** The client that uses the site's own key. The status is asked for once per page load. */
 export const serverAiClient: AiClient = {
   status() {
     statusOnce ??= aiStatus()
@@ -80,6 +111,26 @@ export const serverAiClient: AiClient = {
   review: (data) => safely(() => aiInterviewReview({ data })),
   rewrite: (data) => safely(() => aiCvRewrite({ data })),
   explainFit: (data) => safely(() => aiFitExplain({ data })),
+};
+
+/** Uses the person's own account when one is connected, and the site's otherwise. */
+function through<J extends AiJob>(
+  job: J,
+  input: AiJobTypes[J]["input"],
+  site: () => Promise<AiResult<AiJobTypes[J]["output"]>>,
+): Promise<AiResult<AiJobTypes[J]["output"]>> {
+  const own = ownAi.get();
+  if (!own.key) return site();
+  return safely(async () => (await import("./own-client")).runOwn(job, input, own));
+}
+
+/** The real client, used on the site. */
+export const siteAiClient: AiClient = {
+  status: async () => ownAi.get().key !== null || serverAiClient.status(),
+  followup: (data) => through("interview_followup", data, () => serverAiClient.followup(data)),
+  review: (data) => through("interview_review", data, () => serverAiClient.review(data)),
+  rewrite: (data) => through("cv_rewrite", data, () => serverAiClient.rewrite(data)),
+  explainFit: (data) => through("fit_explain", data, () => serverAiClient.explainFit(data)),
 };
 
 const off = async () => ({ ok: false, code: "not_configured" }) as const;

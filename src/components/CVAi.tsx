@@ -2,6 +2,7 @@ import { useState } from "react";
 import { FileCheck2, Sparkles } from "lucide-react";
 
 import { AiConsentNotice } from "./ai/AiConsentNotice";
+import { ConnectAi } from "./ai/ConnectAi";
 import { AdjustedNote, AiText, CopyButton } from "./ai/AiText";
 import { useAiClient } from "./ai/context";
 import { useAiRequest, type AiRequestState } from "./ai/useAiRequest";
@@ -22,14 +23,18 @@ function AiLabel({ children }: { children: string }) {
 /** Loading and error lines for an AI request, read out to screen readers as they change. */
 function RequestStatus<T>({ state, loading }: { state: AiRequestState<T>; loading: string }) {
   return (
-    <p role="status" className="muted text-[12px]">
-      {state.status === "loading" && (
-        <>
-          <span className="ai-dots" aria-hidden="true" /> {loading}
-        </>
-      )}
-      {state.status === "error" && state.message}
-    </p>
+    <>
+      <p role="status" className="muted text-[12px]">
+        {state.status === "loading" && (
+          <>
+            <span className="ai-dots" aria-hidden="true" />{" "}
+            {state.again ? "The free AI is busy. Trying again…" : loading}
+          </>
+        )}
+        {state.status === "error" && state.message}
+      </p>
+      {state.status === "error" && state.ownHelps && <ConnectAi />}
+    </>
   );
 }
 

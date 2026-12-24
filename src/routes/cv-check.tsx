@@ -3,7 +3,7 @@ import { PageHeading } from "@/components/PageHeading";
 import { FlowSteps } from "@/components/FlowSteps";
 import { CVCheckTool } from "@/components/CVCheckTool";
 import { AiProvider } from "@/components/ai/AiProvider";
-import { serverAiClient } from "@/lib/ai/client";
+import { siteAiClient } from "@/lib/ai/client";
 export const Route = createFileRoute("/cv-check")({
   head: () => ({
     meta: [
@@ -35,7 +35,7 @@ function CVCheck() {
         description="See what’s working in your CV, what’s missing, and whether a job is worth applying to."
       />
       <FlowSteps current="cv" />
-      <AiProvider client={serverAiClient}>
+      <AiProvider client={siteAiClient}>
         <CVCheckTool onPractise={() => void navigate({ to: "/mock-interview" })} />
       </AiProvider>
     </div>

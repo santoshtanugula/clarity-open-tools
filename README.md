@@ -89,10 +89,11 @@ When the site has an OpenRouter key, the tools offer a few AI extras on top of t
 How they behave:
 
 - **You choose.** Before the first AI call of a visit, the page tells you that your text goes to a free AI model through OpenRouter, and asks "Use AI" or "No thanks". The answer is kept in memory only, so a reload asks again.
-- **Free models, private providers only.** Calls go from this site's server to free OpenRouter models, with automatic fallback between them (the list is `FREE_MODELS` in `src/lib/ai/openrouter.server.ts`). Every call sends `provider: { data_collection: "deny" }`, so OpenRouter only uses providers that do not store or train on your text. If none is free, you are told so; the setting is never loosened on its own. We do not save your text, and the server logs only the job, the model, the outcome and the time taken.
+- **Free models, private providers only.** Calls go from this site's server to free OpenRouter models, with automatic fallback between them (the lists are `FREE_MODELS` and `MORE_FREE_MODELS` in `src/lib/ai/openrouter.ts`). When all are busy, the page tries once more by itself, then offers "Try again". Every call sends `provider: { data_collection: "deny" }`, so OpenRouter only uses providers that do not store or train on your text. If none is free, you are told so; the setting is never loosened on its own. We do not save your text, and the server logs only the job, the model, the outcome and the time taken.
 - **The AI cannot add a number you didn't give.** After the model answers, code checks every number in its answer (digits, ₹/$/% amounts, crore, lakh, million and so on, and number words from "two" to "ninety-nine") against the numbers in your own text. A number that is not there is replaced with `[number]`, and the page says "We removed a number the AI made up." The prompts also ask for placeholders such as `[number of people]` instead of guesses, and these are highlighted for you to fill in. The guard is a pure function with its own tests: `src/lib/ai/guard.ts`. It checks the number, not what it is attached to; it leaves "one" and ordinals such as "first" alone; and it does not check names of companies, tools or degrees.
 - **Fixed rules always work.** If AI is not set up, busy or fails, the AI controls hide or say so in a line, and everything else works as before.
-- **The key never reaches the browser.** It is read only in server code (`*.server.ts`), and a test checks that the browser bundle holds none of it.
+- **People can use their own account.** The site's free answers are shared by every visitor, and OpenRouter allows only a small number a day. "Use my own free AI" connects a person's own OpenRouter account by signing in there (OAuth with PKCE), with no key to copy. Their key is made in their browser and stays there: in memory, or in local storage if they leave "Remember on this device" on. Their text then goes straight from their browser to OpenRouter, with the same privacy setting and number guard. Only free models are used, unless they turn on "Use my credits". See `src/lib/ai/own-ai.ts`.
+- **The site's key never reaches the browser.** It is read only in server code (`*.server.ts`), and a test checks that the browser bundle does not hold it.
 
 ### Use your own key
 
@@ -131,7 +132,7 @@ The same three checks run on every pull request.
 
 | Path              | What lives there                                                    |
 | ----------------- | ------------------------------------------------------------------- |
-| `src/routes/`     | The three pages: home, CV Check, Mock Interview                     |
+| `src/routes/`     | Home, CV Check, Mock Interview, connect your own AI                 |
 | `src/components/` | Screens and shared layout                                           |
 | `src/lib/`        | The rules: CV reading and scoring, interview questions and feedback |
 | `src/lib/ai/`     | The optional AI: server functions, prompts, number guard, client    |
@@ -141,7 +142,7 @@ The same three checks run on every pull request.
 
 Bug reports and small fixes are welcome. Please keep to three rules:
 
-1. AI only through the server functions in `src/lib/ai/`: optional, behind the person's consent, checked by the number guard, and never in place of the fixed rules. No other server-side processing of a person's CV or answers.
+1. AI only through `src/lib/ai/`: optional, behind the person's consent, checked by the number guard, and never in place of the fixed rules. No other server-side processing of a person's CV or answers.
 2. Fixed feedback must come from a rule that fired on the person's own text. Nothing invented.
 3. Every sample CV, name and company in tests must be made up.
 

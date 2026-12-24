@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowUpRight, Github } from "lucide-react";
+import { ArrowUpRight, Github, KeyRound } from "lucide-react";
 import type { ReactNode } from "react";
 
 export function SiteLayout({ children }: { children: ReactNode }) {
@@ -26,7 +26,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main id="main">{children}</main>
-      {pathname !== "/" && (
+      {pathname !== "/" && pathname !== "/connect-ai" && (
         <section className="container mentor-band">
           <div>
             <span className="eyebrow">A LITTLE HUMAN PERSPECTIVE</span>
@@ -49,6 +49,9 @@ export function SiteLayout({ children }: { children: ReactNode }) {
           Made by <strong>Clarity Lane</strong>
           <ArrowUpRight size={14} />
         </a>
+        <Link to="/connect-ai" className="github-link">
+          <KeyRound size={17} aria-hidden="true" /> My own AI
+        </Link>
         <span className="footer-note">A little more clarity. A confident next step.</span>
       </footer>
     </div>

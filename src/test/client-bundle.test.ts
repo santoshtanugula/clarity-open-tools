@@ -1,5 +1,6 @@
 /**
- * The OpenRouter key must never reach the browser.
+ * The site's OpenRouter key must never reach the browser. (A person's own key is another
+ * matter: it is made in their browser and stays there. See src/lib/ai/own-ai.ts.)
  *
  * The source checks always run. The bundle checks read the browser files of the last
  * `bun run build` (.output/public); CI runs them again straight after the build with
@@ -59,18 +60,23 @@ describe.skipIf(!built && !required)("the browser bundle from the last build", (
     expect(clientFiles.length).toBeGreaterThan(0);
   });
 
-  it("holds none of the AI server code: no key name, no OpenRouter address, no prompts", () => {
+  it("holds no key, and no name of the site's key or settings", () => {
     for (const needle of [
       "OPENROUTER_API_KEY",
       "OPENROUTER_BASE_URL",
       "OPENROUTER_DATA_COLLECTION",
-      "openrouter.ai",
-      "data_collection",
-      "Bearer ",
-      "Never invent facts",
+      "sk-or-v1-",
     ]) {
       expect(anyContains(clientFiles, needle), needle).toBe(false);
     }
+  });
+
+  it("loads the AI prompts only for a person who connected their own account", () => {
+    const withPrompts = clientFiles.filter((f) =>
+      readFileSync(f, "utf8").includes("Never invent facts"),
+    );
+    expect(withPrompts).toHaveLength(1);
+    expect(path.basename(withPrompts[0]!)).toMatch(/^own-client/);
   });
 
   it("does have that code on the server side, so the check above is looking at the right thing", () => {

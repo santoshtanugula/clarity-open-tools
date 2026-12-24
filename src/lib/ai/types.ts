@@ -7,6 +7,14 @@
 export const AI_ERROR_CODES = [
   "not_configured",
   "busy",
+  /** The account's free answers for today are used up. */
+  "daily_limit",
+  /** This visitor has used their share of the site's free answers for the hour. */
+  "visitor_limit",
+  /** The account has no credit left. */
+  "no_credit",
+  /** The person's own account no longer accepts this connection. */
+  "reconnect",
   "no_private_model",
   "bad_output",
   "too_long",

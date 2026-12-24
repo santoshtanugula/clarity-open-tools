@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import { QuestionQuoteBlock } from "./QuestionQuoteBlock";
+import { findMisheard, fixMisheard } from "@/lib/interview/misheard";
 import { UNSUPPORTED_MESSAGE } from "@/lib/interview/speech";
 import type { Interview } from "@/lib/interview/useInterview";
 
@@ -31,6 +32,8 @@ export function InterviewSession({ interview }: { interview: Interview }) {
   const hasText = text.trim().length > 0;
   /** The answer can be edited once the microphone is off and the last words are in. */
   const editable = (typing || phase === "answered") && !settling;
+  /** Only for spoken answers: typed words are the person's own. */
+  const misheard = phase === "answered" && !settling ? findMisheard(text) : [];
   const lastQuestion = index + 1 === total;
   /** Pressing on leads to an AI follow-up rather than to a new question. */
   const followupNext = interview.aiInterviewer && followup === null && hasText;
@@ -170,6 +173,23 @@ export function InterviewSession({ interview }: { interview: Interview }) {
           <p className="input-hint">
             {phase === "answered" ? "Fix any words the browser misheard." : TYPING_NOTE}
           </p>
+          {misheard.length > 0 && (
+            <div className="misheard" role="group" aria-label="Did you mean">
+              <span className="mini-label">DID YOU MEAN</span>
+              {misheard.map((words) => (
+                <button
+                  type="button"
+                  key={words.heard}
+                  aria-label={`Change “${words.heard}” to “${words.meant}”`}
+                  onClick={() => interview.setText(fixMisheard(text, words))}
+                >
+                  <s>{words.heard}</s>
+                  <ArrowRight size={13} aria-hidden="true" />
+                  <strong>{words.meant}</strong>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

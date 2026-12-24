@@ -1,30 +1,58 @@
 /**
- * The one place that talks to OpenRouter. Server only.
+ * The one place that talks to OpenRouter. It runs in two places:
+ *   - on the server, with the site's own key (ai.functions.ts), for everyone;
+ *   - in the browser of a person who connected their own OpenRouter account
+ *     (own-client.ts), with that person's key. Then nothing passes through this site.
+ *
+ * It never reads a key itself: the caller hands one in.
  *
  * For each job it: refuses text that is too long, checks the visitor's limit, sends the
- * prompt to free models with `data_collection: deny`, checks the answer's shape (asking
- * once more if it is wrong), and runs the number guard over every field.
+ * prompt with `data_collection: deny`, tries a second set of models when the first is
+ * busy, checks the answer's shape (asking once more if it is wrong), and runs the number
+ * guard over every field.
  *
- * What it never does: send the key or a provider's error text to the browser, loosen the
+ * What it never does: hand back the key or a provider's error text, loosen the
  * privacy setting on its own, or log a person's CV or answers. Logs hold only the job,
  * the model, the outcome and the time taken.
  */
 import { collectNumbers, createGuard } from "./guard";
 import { PROMPTS, type ChatMessage } from "./prompts";
 import { INPUT_SCHEMAS, OUTPUT_SCHEMAS, modelJsonObjects } from "./schemas";
-import type { AiServerEnv } from "./env.server";
-import type { RateLimiter } from "./limits.server";
 import type { AiErrorCode, AiJob, AiJobTypes, AiResult } from "./types";
 
+export const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
+
+export interface AiEnv {
+  /** The OpenRouter key: the site's own on the server, or the person's in their browser. */
+  apiKey: string | undefined;
+  /** Where chat requests go. Only changed for local testing against a fake server. */
+  baseUrl: string;
+  /** "deny" (the default) asks OpenRouter to use only providers that do not store or train on data. */
+  dataCollection: "deny" | "allow";
+}
+
 /**
- * Free models, best first. OpenRouter tries the next one when a model is down, busy or
- * has no private endpoint. Change this list when the free models change.
+ * Free models, the most dependable first. OpenRouter tries the next one when a model is
+ * down, busy or has no private endpoint. Change these lists when the free models change.
  */
 export const FREE_MODELS = [
-  "nvidia/nemotron-3-ultra-550b-a55b:free",
   "google/gemma-4-31b-it:free",
-  "meta/muse-ember-1.1:free",
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "z-ai/glm-5.3:free",
 ] as const;
+
+/** Asked when every model in FREE_MODELS is busy. OpenRouter takes a short list per request. */
+export const MORE_FREE_MODELS = [
+  "google/gemma-4-26b-a4b-it:free",
+  "nvidia/nemotron-3.5-super-vl:free",
+  "nvidia/nemotron-3.5-lightning:free",
+] as const;
+
+/** Used only when a person with their own account turns on "use my credits". */
+export const PAID_MODELS = ["google/gemini-3.5-flash-lite"] as const;
+
+type ModelSets = readonly (readonly string[])[];
+const FREE_SETS: ModelSets = [FREE_MODELS, MORE_FREE_MODELS];
 
 export const TIMEOUT_MS = 25_000;
 const SITE_URL = "https://clarity-open-tools.lovable.app";
@@ -32,12 +60,17 @@ const SITE_NAME = "Clarity Open Tools";
 /** How much of an error body is read, only to tell "no private model" from other errors. */
 const ERROR_BODY_CHARS = 2_000;
 
+/** The pause before asking the second set of models. */
+const NEXT_SET_WAIT_MS = 700;
+
 export interface JobDeps {
-  env: AiServerEnv;
+  env: AiEnv;
   fetch: typeof fetch;
-  limiter: RateLimiter;
-  /** Who is asking, for the limit. On Cloudflare this is the visitor's IP address. */
-  visitor: string;
+  /** Sets of models to ask, in order. The next set is asked only when one is busy. */
+  models?: ModelSets;
+  /** Records one call, and says whether the visitor may make it. Left out: no limit. */
+  allow?: () => boolean;
+  wait?: (ms: number) => Promise<void>;
   now?: () => number;
   timeoutMs?: number;
   log?: (entry: LogEntry) => void;
@@ -64,11 +97,15 @@ type CallResult =
 /** Words OpenRouter uses when no endpoint is left after the privacy filter. */
 const NO_ENDPOINT = /no endpoints? (found|available)|data policy|data_collection|privacy/i;
 
-/** Maps an OpenRouter HTTP status (and, for 404, its message) to a code for the page. */
+/** The words OpenRouter uses when an account's free answers for the day are used up. */
+const DAILY_LIMIT = /free-models-per-day/i;
+
+/** Maps an OpenRouter HTTP status (and, for 404 and 429, its message) to a code for the page. */
 export function codeForStatus(status: number, message = ""): AiErrorCode {
   if (status === 401) return "not_configured"; // no key, or a key that was revoked
-  if (status === 402) return "busy"; // out of credit: for free models, a daily limit
+  if (status === 402) return "no_credit"; // the account has no credit, or owes some
   if (status === 404) return NO_ENDPOINT.test(message) ? "no_private_model" : "failed";
+  if (status === 429 && DAILY_LIMIT.test(message)) return "daily_limit";
   if (status === 408 || status === 429) return "busy";
   if (status === 502 || status === 503 || status === 504 || status === 529) return "busy";
   return "failed";
@@ -113,8 +150,9 @@ function messageContent(body: unknown): string | undefined {
 
 export async function callOpenRouter(
   messages: ChatMessage[],
-  env: AiServerEnv,
+  env: AiEnv,
   fetchImpl: typeof fetch,
+  models: readonly string[] = FREE_MODELS,
   timeoutMs = TIMEOUT_MS,
 ): Promise<CallResult> {
   if (!env.apiKey) return { ok: false, code: "not_configured" };
@@ -131,7 +169,7 @@ export async function callOpenRouter(
         "X-Title": SITE_NAME,
       },
       body: JSON.stringify({
-        models: FREE_MODELS,
+        models,
         messages,
         // Only providers that do not store or train on the text. Never loosened on our own.
         provider: { data_collection: env.dataCollection },
@@ -245,7 +283,13 @@ export const GUARDS: {
 // Running a job
 // ---------------------------------------------------------------------------
 
-const MAX_ATTEMPTS = 2;
+/** How many answers in the wrong shape are accepted before giving up. */
+const MAX_BAD_ANSWERS = 2;
+
+/** Problems with the account, which no other model gets past. */
+const ACCOUNT_PROBLEMS: AiErrorCode[] = ["not_configured", "no_credit", "daily_limit"];
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export async function runJob<J extends AiJob>(
   job: J,
@@ -282,32 +326,53 @@ export async function runJob<J extends AiJob>(
   }
   const input = parsed.data as AiJobTypes[J]["input"];
 
-  if (!deps.limiter.take(deps.visitor)) return finish({ ok: false, code: "busy" });
+  if (deps.allow && !deps.allow()) return finish({ ok: false, code: "visitor_limit" });
 
   const messages = PROMPTS[job](input);
   const schema = OUTPUT_SCHEMAS[job];
+  const sets = deps.models ?? FREE_SETS;
+  let set = 0;
+  let badAnswers = 0;
+  let firstProblem: Extract<CallResult, { ok: false }> | undefined;
   let why: string | undefined;
-  while (attempts < MAX_ATTEMPTS) {
+  while (badAnswers < MAX_BAD_ANSWERS) {
     attempts += 1;
-    const call = await callOpenRouter(messages, deps.env, deps.fetch, deps.timeoutMs);
+    const call = await callOpenRouter(
+      messages,
+      deps.env,
+      deps.fetch,
+      sets[set] ?? FREE_MODELS,
+      deps.timeoutMs,
+    );
     if (!call.ok) {
-      // Only a malformed answer is worth asking again for; busy or refused will not change.
       if (call.code === "bad_output") {
+        badAnswers += 1;
         why = call.why;
-        if (attempts < MAX_ATTEMPTS) continue;
+        continue;
       }
+      // Other models may still answer, unless the account itself is the problem. A call that
+      // ran out of time (no HTTP status) is not repeated: the person has waited long enough.
+      if (call.http && !ACCOUNT_PROBLEMS.includes(call.code) && set + 1 < sets.length) {
+        set += 1;
+        firstProblem = call;
+        await (deps.wait ?? pause)(NEXT_SET_WAIT_MS);
+        continue;
+      }
+      // "Busy" says more than "failed", so a poor second try does not hide the first problem.
+      const problem = call.code === "failed" ? (firstProblem ?? call) : call;
       const failure = {
         ok: false as const,
-        code: call.code,
-        ...(call.why ? { why: call.why } : {}),
+        code: problem.code,
+        ...(problem.why ? { why: problem.why } : {}),
       };
-      return finish(failure, call.http ? { http: call.http } : {});
+      return finish(failure, problem.http ? { http: problem.http } : {});
     }
     model = call.model;
     // The last object in the reply that has the right shape: a draft or a note can come first or after.
     const results = modelJsonObjects(call.content).map((value) => schema.safeParse(value));
     const checked = results.filter((result) => result.success).at(-1);
     if (!checked?.success) {
+      badAnswers += 1;
       const last = results.at(-1);
       why = call.cutOff ? "cut_off" : last ? `wrong_shape: ${firstIssue(last.error)}` : "no_json";
       continue;

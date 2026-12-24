@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowRight, Briefcase, FileText, Sparkles } from "lucide-react";
 
 import { AiConsentNotice } from "./ai/AiConsentNotice";
+import { ConnectAi } from "./ai/ConnectAi";
 import { consentStore } from "@/lib/ai/consent";
 import type { CareerSession } from "@/lib/session";
 import { jobTitle } from "@/lib/cv/keywords";
@@ -189,8 +190,9 @@ export function InterviewSetup({
               </span>
             </label>
             <p id="ai-interviewer-hint" className="input-hint mt-1!">
-              Optional. Uses a free AI model. Turn it off to practise with fixed questions only.
+              Optional and free. Turn it off to practise with fixed questions only.
             </p>
+            {aiOn && !asking && <ConnectAi />}
           </div>
         )}
         {asking ? (
