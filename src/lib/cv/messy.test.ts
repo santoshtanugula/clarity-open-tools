@@ -118,6 +118,15 @@ describe("what a job asks in one line", () => {
     "Required: Java, strong SQL skills, or solid Python experience",
   ])("keeps a list or a choice whole: %s", (line) => expect(asked(line)).toHaveLength(1));
 
+  it("does not take the title, the employer or the place of a short message for a need", () => {
+    const job = "Java Developer\nContoso Labs\nRemote\nAt least 3 years of experience\nJava";
+    expect(asked(job)).toEqual(["At least 3 years of experience", "Java"]);
+    expect(asked("Office Assistant\nKnowledge of Tally\n2 yrs experience preferred")).toEqual([
+      "Knowledge of Tally",
+      "2 yrs experience preferred",
+    ]);
+  });
+
   it("does not take the pay for something asked", () => {
     const job =
       "Requirements\n- $21.50/hr\n- Salary: £34,000 - £37,000 per annum\n- ₹8 lakh per year";

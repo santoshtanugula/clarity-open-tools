@@ -23,7 +23,7 @@ import {
   type SkillsShown,
 } from "./skills";
 import { jobLines, UNKNOWN_HEADING } from "./job-lines";
-import { isTimeAway } from "./lines";
+import { isTimeAway, TITLE_WORD } from "./lines";
 import { isBulletLine, monthIndex, type CvRole, type ParsedCv } from "./parse";
 
 const MAX_JOB_CHARS = 60_000;
@@ -679,8 +679,13 @@ export function extractRequirements(jobText: string): {
   };
 
   // A forwarded message names a skill or a degree in one line and the years in the next.
+  // Until the first must-have, only such a line counts: the rest is the title, employer or place.
   const isMessage = !hadSections && grouped.length <= 12;
-  let inShortList = isMessage;
+  const namesOneThing = (line: string) =>
+    isMessage &&
+    !(TITLE_WORD.test(line) && line.split(" ").length <= 6) &&
+    termsOf(line).specials.length > 0;
+  let inShortList = false;
   for (const group of grouped) {
     if (group.section === "ignore") continue;
     const pieces = group.bullet
@@ -703,10 +708,9 @@ export function extractRequirements(jobText: string): {
           add(piece, "must", "keywords");
           inShortList = true;
         } else if (
-          inShortList &&
+          (inShortList || namesOneThing(piece)) &&
           group.section === "none" &&
-          isShortPoint(piece) &&
-          (requirements.length > 0 || termsOf(piece).specials.length > 0)
+          isShortPoint(piece)
         )
           // A forwarded message: short lines, one thing asked in each.
           add(piece, "nice", "keywords");
