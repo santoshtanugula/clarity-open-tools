@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ConnectAiRouteImport } from './routes/connect-ai'
 import { Route as CvCheckRouteImport } from './routes/cv-check'
 import { Route as MockInterviewRouteImport } from './routes/mock-interview'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConnectAiRoute = ConnectAiRouteImport.update({
+  id: '/connect-ai',
+  path: '/connect-ai',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CvCheckRoute = CvCheckRouteImport.update({
@@ -31,30 +37,34 @@ const MockInterviewRoute = MockInterviewRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/connect-ai': typeof ConnectAiRoute
   '/cv-check': typeof CvCheckRoute
   '/mock-interview': typeof MockInterviewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/connect-ai': typeof ConnectAiRoute
   '/cv-check': typeof CvCheckRoute
   '/mock-interview': typeof MockInterviewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/connect-ai': typeof ConnectAiRoute
   '/cv-check': typeof CvCheckRoute
   '/mock-interview': typeof MockInterviewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/cv-check' | '/mock-interview'
+  fullPaths: '/' | '/connect-ai' | '/cv-check' | '/mock-interview'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/cv-check' | '/mock-interview'
-  id: '__root__' | '/' | '/cv-check' | '/mock-interview'
+  to: '/' | '/connect-ai' | '/cv-check' | '/mock-interview'
+  id: '__root__' | '/' | '/connect-ai' | '/cv-check' | '/mock-interview'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ConnectAiRoute: typeof ConnectAiRoute
   CvCheckRoute: typeof CvCheckRoute
   MockInterviewRoute: typeof MockInterviewRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connect-ai': {
+      id: '/connect-ai'
+      path: '/connect-ai'
+      fullPath: '/connect-ai'
+      preLoaderRoute: typeof ConnectAiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cv-check': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ConnectAiRoute: ConnectAiRoute,
   CvCheckRoute: CvCheckRoute,
   MockInterviewRoute: MockInterviewRoute,
 }

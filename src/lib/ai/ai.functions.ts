@@ -1,9 +1,9 @@
 /**
- * The AI server functions: the only way the browser can reach the AI.
+ * The AI server functions: how the browser reaches the AI with the site's own key.
  *
  * Each export is a TanStack Start server function. In the browser bundle the build swaps
- * each handler for a small network call to this site; the handler itself, the key and the
- * prompts stay on the server. Every job's input is checked again on the server
+ * each handler for a small network call to this site; the handler itself and the key stay
+ * on the server. Every job's input is checked again on the server
  * (in runJob), because anything can be sent to a server function.
  */
 import { createServerFn } from "@tanstack/react-start";
@@ -11,7 +11,7 @@ import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 
 import { readAiEnv } from "./env.server";
 import { ipLimiter } from "./limits.server";
-import { runJob } from "./openrouter.server";
+import { runJob } from "./openrouter";
 import type {
   AiJob,
   AiJobTypes,
@@ -37,8 +37,7 @@ function run<J extends AiJob>(job: J, data: unknown): Promise<AiResult<AiJobType
   return runJob(job, data, {
     env: readAiEnv(),
     fetch: (input, init) => fetch(input, init),
-    limiter: ipLimiter,
-    visitor: visitorKey(),
+    allow: () => ipLimiter.take(visitorKey()),
   });
 }
 

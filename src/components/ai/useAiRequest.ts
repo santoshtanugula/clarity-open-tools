@@ -1,15 +1,17 @@
 import { useCallback, useRef, useState } from "react";
 
-import { messageFor } from "@/lib/ai/client";
+import { messageFor, ownAccountHelps } from "@/lib/ai/client";
 import { consentStore, useAiConsent } from "@/lib/ai/consent";
+import { retryWhenBusy } from "@/lib/ai/retry";
 import type { AiResult } from "@/lib/ai/types";
 
 export type AiRequestState<T> =
   | { status: "idle" }
   | { status: "consent" }
-  | { status: "loading" }
+  /** `again`: the AI was busy, and is about to be asked once more. */
+  | { status: "loading"; again?: boolean }
   | { status: "done"; data: T; adjusted: boolean }
-  | { status: "error"; message: string };
+  | { status: "error"; message: string; ownHelps: boolean };
 
 /**
  * One AI request behind a button, with the consent question in front of it the first time.
@@ -26,12 +28,18 @@ export function useAiRequest<T>() {
   const load = useCallback(async (call: () => Promise<AiResult<T>>) => {
     const mine = ++latest.current;
     setState({ status: "loading" });
-    const result = await call();
+    const result = await retryWhenBusy(call, () => {
+      if (mine === latest.current) setState({ status: "loading", again: true });
+    });
     if (mine !== latest.current) return;
     setState(
       result.ok
         ? { status: "done", data: result.data, adjusted: result.adjusted }
-        : { status: "error", message: messageFor(result.code) },
+        : {
+            status: "error",
+            message: messageFor(result.code),
+            ownHelps: ownAccountHelps(result.code),
+          },
     );
   }, []);
 

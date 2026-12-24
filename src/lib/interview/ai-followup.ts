@@ -8,7 +8,12 @@ import type { FollowupOutcome, FollowupRequest } from "./useInterview";
 
 /** Why there is no follow-up, said in the interview's own words. */
 const NO_FOLLOWUP: Record<string, string> = {
-  busy: "The free AI is busy right now, so here is the next question. Try the AI interviewer again in a few minutes.",
+  busy: "The free AI is overloaded right now, so here is the next question.",
+  daily_limit: "Today’s free AI answers are used up, so here is the next question.",
+  visitor_limit:
+    "You have used this hour’s share of the site’s free AI, so here is the next question.",
+  no_credit: "The AI account has no credit left, so here is the next question.",
+  reconnect: "Your AI account is no longer connected, so here is the next question.",
   no_private_model: "No private AI model is free right now, so here is the next question.",
 };
 const NO_FOLLOWUP_OTHER = "The AI interviewer could not answer, so here is the next question.";

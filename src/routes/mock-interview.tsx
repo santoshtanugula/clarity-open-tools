@@ -3,7 +3,7 @@ import { FlowSteps } from "@/components/FlowSteps";
 import { PageHeading } from "@/components/PageHeading";
 import { InterviewTool } from "@/components/InterviewTool";
 import { AiProvider } from "@/components/ai/AiProvider";
-import { serverAiClient } from "@/lib/ai/client";
+import { siteAiClient } from "@/lib/ai/client";
 export const Route = createFileRoute("/mock-interview")({
   head: () => ({
     meta: [
@@ -35,7 +35,7 @@ function MockInterview() {
         description="A calm space to practise out loud, reflect on your answers, and feel a little more prepared."
       />
       <FlowSteps current="interview" />
-      <AiProvider client={serverAiClient}>
+      <AiProvider client={siteAiClient}>
         <InterviewTool onAddCv={() => void navigate({ to: "/cv-check" })} />
       </AiProvider>
     </div>

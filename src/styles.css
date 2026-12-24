@@ -1558,6 +1558,235 @@ legend {
   margin-top: 3px;
   color: var(--primary);
 }
+/* "Use my own free AI": one line until it is opened, then three even steps. */
+.own-ai {
+  margin: 12px 0 18px;
+  border: 1px solid color-mix(in oklch, var(--primary) 30%, var(--border));
+  border-radius: 12px;
+  background: var(--background);
+  text-align: left;
+}
+.own-ai.is-on {
+  background: var(--soft-teal);
+  padding: 14px 16px;
+}
+.own-ai strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+}
+.own-ai small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+.own-ai-toggle {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 14px 16px;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 12px;
+}
+.own-ai-toggle:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.own-ai-toggle > svg {
+  color: var(--primary);
+}
+.own-ai-toggle > svg:last-child {
+  transition: transform 0.15s;
+}
+.own-ai-toggle[aria-expanded="true"] > svg:last-child {
+  transform: rotate(180deg);
+}
+.own-ai-body {
+  padding: 4px 16px 16px;
+}
+.own-ai-body > .button {
+  width: 100%;
+  justify-content: center;
+}
+.own-ai-steps {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.own-ai-steps li {
+  background: var(--soft-teal);
+  border-radius: 10px;
+  padding: 14px 12px;
+  text-align: center;
+}
+.own-ai-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.own-ai-steps .own-ai-icon {
+  margin-bottom: 8px;
+}
+.own-ai-check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 40px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.own-ai-check input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin: 0;
+  accent-color: var(--primary);
+}
+.own-ai-private {
+  display: flex;
+  margin-top: 8px;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+.own-ai-private svg {
+  flex-shrink: 0;
+  width: 18px;
+  margin-top: 2px;
+  color: var(--success);
+}
+.own-ai-paste {
+  margin-top: 10px;
+  font-size: 12px;
+}
+.own-ai-paste summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-weight: 600;
+  padding: 6px 0;
+}
+.own-ai-paste a {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.own-ai-paste > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.own-ai-paste > div input {
+  min-width: 0;
+  margin: 0;
+}
+.own-ai-on {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+}
+.connect-return {
+  padding-block: 40px 64px;
+}
+.connect-return .panel {
+  max-width: 560px;
+  margin-inline: auto;
+  text-align: center;
+}
+.connect-return h1 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  margin: 10px 0 8px;
+}
+.connect-return .panel > .button {
+  margin-top: 20px;
+}
+.connect-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--warm-text);
+}
+.connect-mark.is-done {
+  background: var(--soft-teal);
+  color: var(--success);
+}
+.connect-links {
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.connect-links a {
+  display: inline-block;
+  padding: 6px;
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline;
+}
+.misheard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 14px;
+}
+.misheard .mini-label {
+  flex-basis: 100%;
+}
+.misheard button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid color-mix(in oklch, var(--primary) 35%, var(--border));
+  border-radius: 999px;
+  background: var(--soft-teal);
+  font-size: 13px;
+  cursor: pointer;
+}
+.misheard s {
+  color: var(--muted-foreground);
+}
+.misheard strong {
+  color: var(--primary);
+}
+@media (max-width: 640px) {
+  .own-ai-steps {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .own-ai-steps li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 12px;
+    text-align: left;
+    padding: 10px 12px;
+  }
+  .own-ai-steps .own-ai-icon {
+    grid-row: span 2;
+    margin: 0;
+    align-self: center;
+  }
+  .own-ai-paste > div {
+    grid-template-columns: 1fr;
+  }
+}
 .ai-switch-row {
   margin: 4px 0 18px;
 }

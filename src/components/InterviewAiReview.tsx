@@ -1,4 +1,4 @@
-import { Check, Sparkles, X } from "lucide-react";
+import { Check, RotateCw, Sparkles, X } from "lucide-react";
 
 import { AiConsentNotice } from "./ai/AiConsentNotice";
 import { AdjustedNote, AiText, CopyButton } from "./ai/AiText";
@@ -40,7 +40,7 @@ const STAR_PARTS: { key: keyof Review["star"]; label: string }[] = [
 ];
 
 /** One answer's AI review: STAR ticks, what worked, what to improve, a stronger version. */
-export function AiReviewBlock({ state }: { state: ReviewState }) {
+export function AiReviewBlock({ state, onRetry }: { state: ReviewState; onRetry: () => void }) {
   return (
     <section className="ai-block" aria-label="AI review">
       <p className="ai-label">
@@ -50,13 +50,19 @@ export function AiReviewBlock({ state }: { state: ReviewState }) {
       <div aria-live="polite">
         {state.status === "loading" && (
           <p className="muted" role="status">
-            <span className="ai-dots" aria-hidden="true" /> Reviewing this answer…
+            <span className="ai-dots" aria-hidden="true" />{" "}
+            {state.again ? "The free AI is busy. Trying again…" : "Reviewing this answer…"}
           </p>
         )}
         {state.status === "error" && (
-          <p className="muted" role="status">
-            {state.message}
-          </p>
+          <>
+            <p className="muted" role="status">
+              {state.message}
+            </p>
+            <button type="button" className="text-button" onClick={onRetry}>
+              <RotateCw size={14} aria-hidden="true" /> Try again
+            </button>
+          </>
         )}
         {state.status === "done" && <ReviewBody review={state.review} adjusted={state.adjusted} />}
       </div>

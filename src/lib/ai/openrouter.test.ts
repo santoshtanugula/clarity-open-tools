@@ -1,18 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { aiStatusFor } from "./ai.functions";
-import { DEFAULT_BASE_URL, readAiEnv, type AiServerEnv } from "./env.server";
+import { readAiEnv } from "./env.server";
 import { createRateLimiter } from "./limits.server";
 import {
   codeForStatus,
+  DEFAULT_BASE_URL,
   FREE_MODELS,
+  MORE_FREE_MODELS,
   runJob,
+  type AiEnv,
   type JobDeps,
   type LogEntry,
-} from "./openrouter.server";
+} from "./openrouter";
 import type { AiJob } from "./types";
 
-const ENV: AiServerEnv = {
+const ENV: AiEnv = {
   apiKey: "sk-or-test-key",
   baseUrl: "https://fake.example/api/v1",
   dataCollection: "deny",
@@ -51,8 +54,7 @@ function deps(responses: (Response | Error)[], overrides: Partial<JobDeps> = {})
   const all: JobDeps = {
     env: ENV,
     fetch: fetchMock as unknown as typeof fetch,
-    limiter: createRateLimiter(),
-    visitor: "203.0.113.9",
+    wait: async () => {},
     log: (entry) => logs.push(entry),
     ...overrides,
   };
@@ -78,11 +80,8 @@ describe("the request sent to OpenRouter", () => {
     expect(headers["HTTP-Referer"]).toBe("https://clarity-open-tools.lovable.app");
     expect(headers["X-Title"]).toBe("Clarity Open Tools");
     const body = JSON.parse(String(init!.body));
-    expect(body.models).toEqual([
-      "nvidia/nemotron-3-ultra-550b-a55b:free",
-      "google/gemma-4-31b-it:free",
-      "meta/muse-ember-1.1:free",
-    ]);
+    expect(body.models).toEqual([...FREE_MODELS]);
+    for (const model of [...FREE_MODELS, ...MORE_FREE_MODELS]) expect(model).toMatch(/:free$/);
     expect(body.model).toBeUndefined();
     expect(body.provider).toEqual({ data_collection: "deny" });
     expect(body.response_format).toEqual({ type: "json_object" });
@@ -106,15 +105,18 @@ describe("the request sent to OpenRouter", () => {
 describe("error codes", () => {
   const cases: [string, Response | Error, string][] = [
     ["401 (bad or missing key)", fail(401, "No auth credentials found"), "not_configured"],
-    ["402 (no credit / daily limit)", fail(402, "Insufficient credits"), "busy"],
+    ["402 (no credit)", fail(402, "Insufficient credits"), "no_credit"],
     [
       "404 with no endpoint left after the privacy filter",
       fail(404, "No endpoints found matching your data policy (Free model publication)"),
       "no_private_model",
     ],
     ["404 for anything else", fail(404, "Model not found"), "failed"],
-    ["429 (rate limited)", fail(429, "Rate limit exceeded: free-models-per-day"), "busy"],
-    ["503 (no capacity)", fail(503, "No instances available"), "busy"],
+    [
+      "429 for the day",
+      fail(429, "Rate limit exceeded: free-models-per-day-high-balance."),
+      "daily_limit",
+    ],
     ["500", fail(500, "Internal error"), "failed"],
     ["a network failure", new TypeError("fetch failed"), "failed"],
   ];
@@ -125,9 +127,9 @@ describe("error codes", () => {
   });
 
   it("maps a 200 answer that carries an error inside it", async () => {
-    const { deps: d } = deps([
-      new Response(JSON.stringify({ error: { code: 429, message: "slow down" } }), { status: 200 }),
-    ]);
+    const inside = () =>
+      new Response(JSON.stringify({ error: { code: 429, message: "slow down" } }), { status: 200 });
+    const { deps: d } = deps([inside(), inside()]);
     expect(await run("interview_followup", FOLLOWUP_INPUT, d)).toEqual({ ok: false, code: "busy" });
   });
 
@@ -159,14 +161,16 @@ describe("error codes", () => {
   });
 
   it("does not loosen the privacy setting when no private model is free", async () => {
-    const { deps: d, fetchMock } = deps([
-      fail(404, "No endpoints found matching your data policy"),
-    ]);
+    const none = () => fail(404, "No endpoints found matching your data policy");
+    const { deps: d, fetchMock } = deps([none(), none()]);
     expect(await run("interview_followup", FOLLOWUP_INPUT, d)).toEqual({
       ok: false,
       code: "no_private_model",
     });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(JSON.parse(String(init!.body)).provider).toEqual({ data_collection: "deny" });
+    }
   });
 
   it("maps status codes on their own", () => {
@@ -281,10 +285,28 @@ describe("checking the model's answer", () => {
     expect(await run("interview_followup", FOLLOWUP_INPUT, d)).toMatchObject({ ok: true });
   });
 
-  it("does not ask again when the AI is busy", async () => {
-    const { deps: d, fetchMock } = deps([fail(429), ok({ followup: "What?" })]);
-    await run("interview_followup", FOLLOWUP_INPUT, d);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+  it("asks a second set of models when the first is busy", async () => {
+    const { deps: d, fetchMock, logs } = deps([fail(429), ok({ followup: "What changed?" })]);
+    expect(await run("interview_followup", FOLLOWUP_INPUT, d)).toMatchObject({ ok: true });
+    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init!.body)).models)).toEqual([
+      [...FREE_MODELS],
+      [...MORE_FREE_MODELS],
+    ]);
+    expect(logs[0]).toMatchObject({ status: "ok", attempts: 2 });
+  });
+
+  it("says busy when both sets are busy", async () => {
+    const { deps: d, fetchMock } = deps([fail(503), fail(429)]);
+    expect(await run("interview_followup", FOLLOWUP_INPUT, d)).toEqual({ ok: false, code: "busy" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not ask again when the day's answers are used up, or there is no credit", async () => {
+    for (const no of [fail(429, "Rate limit exceeded: free-models-per-day"), fail(402)]) {
+      const { deps: d, fetchMock } = deps([no, ok({ followup: "What?" })]);
+      await run("interview_followup", FOLLOWUP_INPUT, d);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    }
   });
 
   it("keeps only the first four gaps and three bullets", async () => {
@@ -426,16 +448,13 @@ describe("the per-visitor limit", () => {
     expect(limiter.take("c")).toBe(false);
   });
 
-  it("says busy, without calling the AI, once a visitor is over the limit", async () => {
-    const limiter = createRateLimiter({ max: 1 });
-    const first = deps([ok({ followup: "What changed?" })], { limiter });
-    await run("interview_followup", FOLLOWUP_INPUT, first.deps);
-    const second = deps([], { limiter });
-    expect(await run("interview_followup", FOLLOWUP_INPUT, second.deps)).toEqual({
+  it("says so, without calling the AI, once a visitor is over the limit", async () => {
+    const { deps: d, fetchMock } = deps([], { allow: () => false });
+    expect(await run("interview_followup", FOLLOWUP_INPUT, d)).toEqual({
       ok: false,
-      code: "busy",
+      code: "visitor_limit",
     });
-    expect(second.fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -524,7 +543,7 @@ describe("logging", () => {
   });
 
   it("logs the upstream status on a failure", async () => {
-    const { deps: d, logs } = deps([fail(429)]);
+    const { deps: d, logs } = deps([fail(429), fail(429)]);
     await run("interview_followup", FOLLOWUP_INPUT, d);
     expect(logs[0]).toMatchObject({ status: "busy", http: 429 });
   });
