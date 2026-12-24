@@ -128,6 +128,20 @@ function readHeader(lines: string[], cv: ParsedCv): Header {
   const extras: string[] = [];
   for (const whole of lines.map(cleanText).filter(Boolean)) {
     if (DOCUMENT_TITLE.test(whole)) continue;
+    // "zoya khan — product designer"
+    const [who = "", ...after] = header.name ? [] : whole.split(/\s[–—-]\s/);
+    const does = after.join(" — ");
+    if (
+      does &&
+      !/[@|\d]/.test(does) &&
+      /^[\p{L}. ']{3,40}$/u.test(who) &&
+      TITLE_WORD.test(does) &&
+      !TITLE_WORD.test(who)
+    ) {
+      header.name = /\p{Ll}/u.test(who) && who !== who.toLowerCase() ? who : titleCase(who);
+      header.title = does === does.toLowerCase() ? titleCase(does) : does;
+      continue;
+    }
     if (PERSONAL.test(whole) && !whole.includes("|")) {
       header.personal.push(whole);
       continue;
@@ -167,7 +181,7 @@ function readHeader(lines: string[], cv: ParsedCv): Header {
       header.title = line;
       continue;
     }
-    for (const part of line.split(/\s*[|•·●◆♦■▪]\s*/)) {
+    for (const part of line.split(hasDetail ? /\s*[|•·●◆♦■▪]\s*|\s\/\s/ : /\s*[|•·●◆♦■▪]\s*/)) {
       let rest = part;
       for (const known of [email, phone, linkedin]) if (known) rest = rest.replace(known, " ");
       const useful = rest.replace(CONTACT_LABEL, " ").replace(/\s+/g, " ").trim();
@@ -498,7 +512,7 @@ export function printable(draft: CvDraft): CvDraft {
 }
 
 const IGNORED = new Set([
-  ..."curriculum vitae cv resume résumé biodata page of email e mail id phone mobile mob tel contact no linkedin address location city to till until organisation organization company employer designation position title role duration period tenure working worked job key main major core roles and responsibility responsibilities duties currently presently employed as in at with from since onwards name the an".split(
+  ..."m t e p curriculum vitae cv resume résumé biodata page of email e mail id phone mobile mob tel contact no linkedin address location city to till until organisation organization company employer designation position title role duration period tenure working worked job key main major core roles and responsibility responsibilities duties currently presently employed as in at with from since onwards name the an".split(
     " ",
   ),
 ]);

@@ -11,7 +11,7 @@
  */
 import { findDateRange, type DateRange } from "./dates";
 import { firstPerson } from "./first-person";
-import { isBulletLine, looksLikeTitle, sentencesIn, words } from "./lines";
+import { isBulletLine, looksLikeTitle, sentencesIn, stripBullet, words } from "./lines";
 
 type Label = "client" | "company" | "title" | "dates" | "place";
 
@@ -206,7 +206,9 @@ export function plainRoleLines(lines: string[]): string[] {
       i = form.next;
       continue;
     }
-    const sentence = readSentence(line) ?? readBracketed(line);
+    // "➢ Worked as Accountant in Contoso from 2018 to 2020." is a job, though it has a bullet.
+    const sentence =
+      readSentence(isBulletLine(line) ? stripBullet(line) : line) ?? readBracketed(line);
     if (sentence) out.push(...sentence);
     else out.push(readNumbered(lines, i) ?? line);
     i += 1;
