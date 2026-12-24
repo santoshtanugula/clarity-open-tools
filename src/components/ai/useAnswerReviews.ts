@@ -23,7 +23,8 @@ const AT_ONCE = 2;
  *
  * Reviews load by themselves once the person has agreed to AI for this visit. Until then
  * `ask()` shows the consent question. A failed review affects that answer only, and can be
- * tried again; connecting an own account tries every failed one again.
+ * tried again; connecting an own account, or choosing another AI for it, tries every
+ * failed one again.
  */
 export function useAnswerReviews(
   answers: RecordedAnswer[],
@@ -112,12 +113,13 @@ export function useAnswerReviews(
     item.status === "error" ? [Number(i)] : [],
   );
 
-  const { key } = useOwnAi();
-  const keyBefore = useRef(key);
+  const { key, model } = useOwnAi();
+  const using = key && `${key} ${model?.id ?? ""}`;
+  const usingBefore = useRef(using);
   useEffect(() => {
-    const connected = key !== null && keyBefore.current !== key;
-    keyBefore.current = key;
-    if (connected && failed.length > 0) load(failed);
+    const changed = using !== null && usingBefore.current !== using;
+    usingBefore.current = using;
+    if (changed && failed.length > 0) load(failed);
   });
 
   return {

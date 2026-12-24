@@ -252,7 +252,7 @@ function RealResults({
           onDecline={reviews.decline}
         />
       )}
-      {reviews.ownHelps && <ConnectAi open lead="Get these reviews with your own free AI" />}
+      {reviews.ownHelps && <ConnectAi open lead="Get these reviews with your own AI" />}
       {!source && onAddCv && report.summary.answered > 0 && (
         <div className="panel add-cv-band">
           <div>

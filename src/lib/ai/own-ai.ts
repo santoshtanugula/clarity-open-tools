@@ -12,10 +12,14 @@
  */
 import { useSyncExternalStore } from "react";
 
+import { isModelId } from "./models";
+
 const API = "https://openrouter.ai/api/v1";
 const SIGN_IN = "https://openrouter.ai/auth";
 /** Where a person can see, limit or delete the keys on their account. */
 export const OPENROUTER_KEYS_URL = "https://openrouter.ai/keys";
+/** Where a person adds credit, which paid models need. */
+export const OPENROUTER_CREDIT_URL = "https://openrouter.ai/settings/credits";
 export const CALLBACK_PATH = "/connect-ai";
 
 export const KEY_STORAGE = "clarity-own-ai";
@@ -24,16 +28,21 @@ export const PENDING_STORAGE = "clarity-own-ai-pending";
 const PENDING_MS = 60 * 60 * 1000;
 const CHANNEL = "clarity-own-ai";
 
+export interface ChosenModel {
+  id: string;
+  name: string;
+}
+
 export interface OwnAi {
   /** The person's own OpenRouter key, or null when no account is connected. */
   key: string | null;
   /** True when the key is kept on this device after the page closes. */
   remember: boolean;
-  /** True to use a faster paid model, paid for with the person's own credits. */
-  paid: boolean;
+  /** The paid model the person chose, paid for with their own credit. Null for free models. */
+  model: ChosenModel | null;
 }
 
-const NONE: OwnAi = { key: null, remember: true, paid: false };
+const NONE: OwnAi = { key: null, remember: true, model: null };
 let own = NONE;
 let started = false;
 const listeners = new Set<() => void>();
@@ -68,14 +77,21 @@ function write(name: string, value: unknown): boolean {
   }
 }
 
+function modelFrom(value: unknown): ChosenModel | null {
+  const model = value as Partial<ChosenModel> | null | undefined;
+  if (!isModelId(model?.id) || typeof model?.name !== "string") return null;
+  return { id: model.id, name: model.name.slice(0, 80) };
+}
+
 function stored(): OwnAi | null {
-  const saved = read(KEY_STORAGE) as { key?: unknown; paid?: unknown } | null;
+  const saved = read(KEY_STORAGE) as { key?: unknown; model?: unknown } | null;
   if (typeof saved?.key !== "string" || !KEY_SHAPE.test(saved.key)) return null;
-  return { key: saved.key, remember: true, paid: saved.paid === true };
+  return { key: saved.key, remember: true, model: modelFrom(saved.model) };
 }
 
 function apply(next: OwnAi) {
-  if (next.key === own.key && next.remember === own.remember && next.paid === own.paid) return;
+  if (next.key === own.key && next.remember === own.remember && next.model?.id === own.model?.id)
+    return;
   own = next;
   for (const listener of listeners) listener();
 }
@@ -84,7 +100,7 @@ function apply(next: OwnAi) {
 function change(next: OwnAi) {
   const kept = write(
     KEY_STORAGE,
-    next.key && next.remember ? { key: next.key, paid: next.paid } : null,
+    next.key && next.remember ? { key: next.key, model: next.model } : null,
   );
   apply(next.key && next.remember && !kept ? { ...next, remember: false } : next);
   channel?.postMessage(own);
@@ -98,9 +114,9 @@ function start() {
   if (typeof BroadcastChannel !== "undefined") {
     channel = new BroadcastChannel(CHANNEL);
     channel.onmessage = (event: MessageEvent<OwnAi>) => {
-      const { key, remember, paid } = event.data ?? {};
+      const { key, remember, model } = event.data ?? {};
       if (key !== null && (typeof key !== "string" || !KEY_SHAPE.test(key))) return;
-      apply({ key, remember: remember !== false, paid: paid === true });
+      apply({ key, remember: remember !== false, model: modelFrom(model) });
     };
   }
   // A phone can put this tab to sleep, and it then misses messages from other tabs.
@@ -130,11 +146,12 @@ export const ownAi = {
   },
   connect(key: string, remember: boolean) {
     start();
-    change({ key, remember, paid: false });
+    change({ key, remember, model: null });
   },
-  setPaid(paid: boolean) {
+  /** Chooses a paid model, or null to go back to free models. */
+  setModel(model: ChosenModel | null) {
     start();
-    if (own.key) change({ ...own, paid });
+    if (own.key) change({ ...own, model });
   },
   /** Forgets the key here and in every open tab of this site. */
   disconnect() {
@@ -249,24 +266,36 @@ export interface FreeLeft {
   limit: number;
 }
 
-/** How a key is doing: whether it works, and how many free answers are left today, if known. */
+/**
+ * How a key is doing: whether it works, how many free answers are left today, if known, and
+ * whether the account has ever bought credit, which paid models need.
+ */
 export async function checkKey(
   key: string,
   fetchImpl: typeof fetch = (input, init) => fetch(input, init),
-): Promise<{ status: "works"; free: FreeLeft | null } | { status: "refused" | "offline" }> {
+): Promise<
+  { status: "works"; free: FreeLeft | null; everPaid: boolean } | { status: "refused" | "offline" }
+> {
   if (!KEY_SHAPE.test(key)) return { status: "refused" };
   try {
     const response = await fetchImpl(`${API}/key`, { headers: { Authorization: `Bearer ${key}` } });
     if (response.status === 401 || response.status === 403) return { status: "refused" };
     if (!response.ok) return { status: "offline" };
     const body = (await response.json()) as {
-      data?: { free_model_daily_requests?: { remaining?: unknown; limit?: unknown } | null };
+      data?: {
+        is_free_tier?: unknown;
+        free_model_daily_requests?: { remaining?: unknown; limit?: unknown } | null;
+      };
     } | null;
     const daily = body?.data?.free_model_daily_requests;
     const left = daily?.remaining;
     const limit = daily?.limit;
     const known = typeof left === "number" && typeof limit === "number" && limit > 0;
-    return { status: "works", free: known ? { left: Math.max(0, left), limit } : null };
+    return {
+      status: "works",
+      free: known ? { left: Math.max(0, left), limit } : null,
+      everPaid: body?.data?.is_free_tier !== true,
+    };
   } catch {
     return { status: "offline" };
   }

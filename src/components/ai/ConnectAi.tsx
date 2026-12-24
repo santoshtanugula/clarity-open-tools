@@ -1,9 +1,11 @@
 import { useEffect, useId, useState } from "react";
 import { Check, ChevronDown, KeyRound, LogIn, ShieldCheck, Undo2 } from "lucide-react";
 
+import { ModelPicker } from "./ModelPicker";
 import { consentStore } from "@/lib/ai/consent";
 import {
   checkKey,
+  OPENROUTER_CREDIT_URL,
   OPENROUTER_KEYS_URL,
   ownAi,
   signInAddress,
@@ -19,8 +21,8 @@ const STEPS = [
 ];
 
 /**
- * "Use my own free AI": connects the person's own OpenRouter account, so they do not share
- * the site's small daily allowance. Folded to one line until it is wanted.
+ * "Use my own AI": connects the person's own OpenRouter account, so they do not share
+ * the site's small daily allowance and can choose a paid model. Folded to one line until it is wanted.
  */
 export function ConnectAi({
   open: openAtFirst = false,
@@ -34,7 +36,7 @@ export function ConnectAi({
   const [open, setOpen] = useState(openAtFirst);
   const id = useId();
 
-  if (own.key) return <Connected own={own} apiKey={own.key} />;
+  if (own.key) return <Connected own={own} apiKey={own.key} open={openAtFirst} />;
   return (
     <div className="own-ai">
       <button
@@ -46,8 +48,10 @@ export function ConnectAi({
       >
         <KeyRound size={16} aria-hidden="true" />
         <span>
-          <strong>{lead ?? "Use my own free AI"}</strong>
-          <small>Your own daily answers, not shared with anyone. Free, about a minute.</small>
+          <strong>{lead ?? "Use my own AI"}</strong>
+          <small>
+            Free answers of your own, or a stronger AI from your own credit. About a minute.
+          </small>
         </span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
@@ -116,7 +120,7 @@ function ConnectSteps() {
       <p className="own-ai-private">
         <ShieldCheck size={15} aria-hidden="true" />
         Your key stays in this browser. Your text goes from here straight to OpenRouter, and we ask
-        for models that don’t store or train on it.
+        for AI providers that don’t train on it.
       </p>
       <PasteKey remember={remember} />
     </div>
@@ -184,18 +188,18 @@ function PasteKey({ remember }: { remember: boolean }) {
   );
 }
 
-function Connected({ own, apiKey }: { own: OwnAi; apiKey: string }) {
-  const id = useId();
-  const [free, setFree] = useState<FreeLeft | null>(null);
+function Connected({ own, apiKey, open }: { own: OwnAi; apiKey: string; open: boolean }) {
+  const [account, setAccount] = useState<{ free: FreeLeft | null; everPaid: boolean } | null>(null);
   useEffect(() => {
     let live = true;
     void checkKey(apiKey).then((result) => {
-      if (live && result.status === "works") setFree(result.free);
+      if (live && result.status === "works") setAccount(result);
     });
     return () => {
       live = false;
     };
   }, [apiKey]);
+  const free = account?.free;
 
   return (
     <div className="own-ai is-on">
@@ -206,8 +210,8 @@ function Connected({ own, apiKey }: { own: OwnAi; apiKey: string }) {
         <span role="status">
           <strong>Your own AI is connected</strong>
           <small>
-            {own.paid
-              ? "Uses your OpenRouter credits."
+            {own.model
+              ? `Using ${own.model.name}, from your credit.`
               : free
                 ? `${free.left} of ${free.limit} free answers left today. Costs nothing.`
                 : "Uses free models only. Costs nothing."}
@@ -217,21 +221,20 @@ function Connected({ own, apiKey }: { own: OwnAi; apiKey: string }) {
           Disconnect
         </button>
       </div>
-      <details className="own-ai-paste">
-        <summary>Options</summary>
-        <label className="ai-switch" htmlFor={id}>
-          <input
-            id={id}
-            type="checkbox"
-            role="switch"
-            checked={own.paid}
-            onChange={(event) => ownAi.setPaid(event.target.checked)}
-          />
-          <span className="ai-switch-track" aria-hidden="true" />
-          <span>Use my credits for a faster AI</span>
-        </label>
+      <details className="own-ai-paste" open={open}>
+        <summary>Choose your AI</summary>
+        <ModelPicker chosen={own.model} />
+        {own.model && account?.everPaid === false && (
+          <p className="own-ai-credit" role="status">
+            Paid AI needs credit first.{" "}
+            <a href={OPENROUTER_CREDIT_URL} target="_blank" rel="noreferrer">
+              Add credit at OpenRouter
+            </a>
+          </p>
+        )}
         <p className="input-hint">
-          Usually under 1 US cent an answer, from credit you add at OpenRouter.{" "}
+          You pay OpenRouter, never us. Costs are estimates; a 5-question interview uses up to 10
+          answers. The maker of a paid AI may keep your text for a short time for safety checks.{" "}
           <a href={OPENROUTER_KEYS_URL} target="_blank" rel="noreferrer">
             Set a spending limit or delete the key
           </a>

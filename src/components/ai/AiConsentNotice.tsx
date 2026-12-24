@@ -9,7 +9,7 @@ export const AI_CONSENT_TEXT =
 
 /** The same, for a person whose text goes through their own account. */
 export const OWN_AI_CONSENT_TEXT =
-  "This sends your text from this browser to an AI model through your own OpenRouter account. We ask for models that don't store or train on it. Nothing is saved by us.";
+  "This sends your text from this browser to an AI model through your own OpenRouter account. We ask for AI providers that don't train on it. Nothing is saved by us.";
 
 /**
  * Asked before the first AI call of a visit. The person must choose: "Use AI" sends the

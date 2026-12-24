@@ -319,14 +319,32 @@ describe("the AI review in the results", () => {
     const { client, now, review } = failingClient("daily_limit");
     await finishWithAi(client);
     await waitFor(() =>
-      expect(results().getByText("Get these reviews with your own free AI")).toBeInTheDocument(),
+      expect(results().getByText("Get these reviews with your own AI")).toBeInTheDocument(),
     );
     now.works = true;
     act(() => ownAi.connect("sk-or-v1-made-up-key", false));
     await waitFor(() => expect(firstCard().getByText("What worked")).toBeInTheDocument());
     // Only the failed one was asked for again.
     expect(review).toHaveBeenCalledTimes(3);
-    expect(results().queryByText(/with your own free AI/)).not.toBeInTheDocument();
+    expect(results().queryByText(/with your own AI/)).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("lets a connected person pay for a better AI, and tries again with it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ data: { is_free_tier: true } })),
+    );
+    ownAi.connect("sk-or-v1-made-up-key", false);
+    const { client, now, review } = failingClient("daily_limit");
+    await finishWithAi(client);
+    await waitFor(() => expect(firstCard().getByText(/or choose a paid AI/)).toBeInTheDocument());
+    now.works = true;
+    expect(results().getByRole("radio", { name: /^Free models/ })).toBeChecked();
+    fireEvent.click(results().getByRole("radio", { name: /GPT-6\.2 Sol/ }));
+    expect(ownAi.get().model).toEqual({ id: "openai/gpt-6.2-sol", name: "GPT-6.2 Sol" });
+    await waitFor(() => expect(firstCard().getByText("What worked")).toBeInTheDocument());
+    expect(review).toHaveBeenCalledTimes(3);
     vi.unstubAllGlobals();
   });
 
@@ -334,7 +352,7 @@ describe("the AI review in the results", () => {
     const { client } = failingClient("bad_output");
     await finishWithAi(client);
     await waitFor(() => expect(firstCard().getByText(AI_MESSAGES.bad_output)).toBeInTheDocument());
-    expect(results().queryByText(/with your own free AI/)).not.toBeInTheDocument();
+    expect(results().queryByText(/with your own AI/)).not.toBeInTheDocument();
   });
 
   it("offers a review, behind consent, when the AI interviewer was off", async () => {

@@ -48,13 +48,11 @@ export const MORE_FREE_MODELS = [
   "nvidia/nemotron-3.5-lightning:free",
 ] as const;
 
-/** Used only when a person with their own account turns on "use my credits". */
-export const PAID_MODELS = ["google/gemini-3.5-flash-lite"] as const;
-
 type ModelSets = readonly (readonly string[])[];
 const FREE_SETS: ModelSets = [FREE_MODELS, MORE_FREE_MODELS];
 
 export const TIMEOUT_MS = 25_000;
+export const PAID_TIMEOUT_MS = 60_000;
 const SITE_URL = "https://clarity-open-tools.lovable.app";
 const SITE_NAME = "Clarity Open Tools";
 /** How much of an error body is read, only to tell "no private model" from other errors. */
@@ -68,6 +66,8 @@ export interface JobDeps {
   fetch: typeof fetch;
   /** Sets of models to ask, in order. The next set is asked only when one is busy. */
   models?: ModelSets;
+  /** True for a model the person chose and pays for: more room and time to do its best. */
+  paid?: boolean;
   /** Records one call, and says whether the visitor may make it. Left out: no limit. */
   allow?: () => boolean;
   wait?: (ms: number) => Promise<void>;
@@ -154,6 +154,7 @@ export async function callOpenRouter(
   fetchImpl: typeof fetch,
   models: readonly string[] = FREE_MODELS,
   timeoutMs = TIMEOUT_MS,
+  paid = false,
 ): Promise<CallResult> {
   if (!env.apiKey) return { ok: false, code: "not_configured" };
   const controller = new AbortController();
@@ -174,10 +175,11 @@ export async function callOpenRouter(
         // Only providers that do not store or train on the text. Never loosened on our own.
         provider: { data_collection: env.dataCollection },
         response_format: { type: "json_object" },
-        temperature: 0.4,
-        // Some free models think before they answer, and the thinking counts towards
+        // The strongest paid models do not take a temperature, and some refuse one.
+        ...(paid ? {} : { temperature: 0.4 }),
+        // Many models think before they answer, and the thinking counts towards
         // max_tokens: with too little room the answer is cut off or never starts.
-        max_tokens: 4_000,
+        max_tokens: paid ? 8_000 : 4_000,
         reasoning: { effort: "low", exclude: true },
       }),
     });
@@ -342,7 +344,8 @@ export async function runJob<J extends AiJob>(
       deps.env,
       deps.fetch,
       sets[set] ?? FREE_MODELS,
-      deps.timeoutMs,
+      deps.timeoutMs ?? (deps.paid ? PAID_TIMEOUT_MS : TIMEOUT_MS),
+      deps.paid,
     );
     if (!call.ok) {
       if (call.code === "bad_output") {
