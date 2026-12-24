@@ -8,6 +8,7 @@
 
 import type { AnswerStyle } from "./questions";
 import {
+  endingOf,
   findChange,
   generalWords,
   hedgeWords,
@@ -267,17 +268,25 @@ const MAGNITUDE = "crores?|lakhs?|lacs?|millions?|billions?|thousands?|hundreds?
 const SPELLED =
   "two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety";
 
+/** "Thirty four", "one hundred and forty". */
+const SPELLED_WHOLE = `(?:${SPELLED})(?:[ -](?:one|${SPELLED}))?`;
+/** "Class nine" and "room 12" are names, not counts. */
+const NUMBERED_NAME = new RegExp(
+  String.raw`\b(?:class|grade|standard|room|floor|platform|gate|chapter|section) (?:${NUMBER}|${SPELLED})\b`,
+  "gi",
+);
+
 const CURRENCY_PATTERN = new RegExp(
   String.raw`(?:₹|\brs\.?|\binr)\s?${NUMBER}(?:\s(?:${MAGNITUDE})\b)?`,
   "i",
 );
 const PERCENT_PATTERN = new RegExp(String.raw`${NUMBER}\s?(?:%|percent\b|per cent\b)`, "i");
 const MAGNITUDE_PATTERN = new RegExp(
-  String.raw`(?:(?:${NUMBER}|\b(?:a|one|${SPELLED}|half a))\s)?\b(?:${MAGNITUDE})\b`,
+  String.raw`(?:(?:${NUMBER}|\b(?:a|one|${SPELLED_WHOLE}|half a))\s)?\b(?:${MAGNITUDE})\b(?: and ${SPELLED_WHOLE}\b)?(?: percent\b| per cent\b)?`,
   "i",
 );
 const DIGITS_PATTERN = new RegExp(NUMBER, "g");
-const SPELLED_PATTERN = new RegExp(String.raw`\b(?:${SPELLED})\b`, "i");
+const SPELLED_PATTERN = new RegExp(String.raw`\b${SPELLED_WHOLE}\b`, "i");
 
 /** A bare four-digit number from 1900 to 2099 is read as a year, not as a figure. */
 function looksLikeYear(digits: string): boolean {
@@ -302,7 +311,8 @@ function isLabel(text: string, digitsAt: number): boolean {
  * speech-to-text often writes small numbers that way. Years such as 2019 do not count.
  * Returns the number as it was written, or `null`.
  */
-export function findNumber(text: string): string | null {
+export function findNumber(whole: string): string | null {
+  const text = whole.replace(NUMBERED_NAME, " ");
   const first = (pattern: RegExp) => pattern.exec(text)?.[0].trim() ?? null;
   const strong = first(CURRENCY_PATTERN) ?? first(PERCENT_PATTERN) ?? first(MAGNITUDE_PATTERN);
   if (strong) return strong;
@@ -312,10 +322,21 @@ export function findNumber(text: string): string | null {
   return first(SPELLED_PATTERN);
 }
 
+/** The number in the ending says more than the size of the team, so it is looked for first. */
+function numberThatMatters(text: string, shape: StoryShape | null): string | null {
+  for (const part of ["result", "action"] as const) {
+    for (const piece of shape?.pieces ?? []) {
+      const found = piece.part === part ? findNumber(piece.text) : null;
+      if (found) return found;
+    }
+  }
+  return findNumber(text);
+}
+
 // ── A result ────────────────────────────────────────────────────────────────────
 
 const RESULT_PATTERN =
-  /\b(?:as a result|which led to|led to|so that|resulted|resulting in|saved|grew|reduced|increased|improved|doubled|tripled|halved|went up|came down|dropped)\b/i;
+  /\b(?:as a result|which led to|led to|resulted|resulting in|saved|grew|reduced|increased|improved|doubled|tripled|halved|went up|came down|dropped)\b/i;
 
 /** Finds words that show the answer said what changed. Returns them, or `null`. */
 export function findResultPhrase(text: string): string | null {
@@ -359,9 +380,13 @@ export function analyseAnswer(
   const scan = scanWords(text);
   const fillerTotal = scan.fillers.reduce((sum, filler) => sum + filler.count, 0);
   const wordsPerMinute = spokenSeconds === null ? null : Math.round((words / spokenSeconds) * 60);
-  const number = findNumber(text);
-  const resultPhrase = findResultPhrase(text) ?? findChange(text);
-  const shape = style === "story" ? storyShape(text) : null;
+  // People tell stories to other questions too. Only a question that asks for one is judged on it.
+  const told = storyShape(text);
+  const shape = style === "story" ? told : null;
+  const number = numberThatMatters(text, told);
+  const resultPhrase = told?.firstAction
+    ? endingOf(text, told)
+    : (findResultPhrase(text) ?? findChange(text));
 
   const feedback: FeedbackLine[] = [];
   const add = (rule: RuleId, tone: Tone, line: string) => feedback.push({ rule, tone, text: line });

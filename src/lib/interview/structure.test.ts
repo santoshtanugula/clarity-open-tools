@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { analyseAnswer } from "./delivery";
 import { ANSWERS, UNSEEN_ANSWERS } from "./structure.fixtures";
+import { SPOKEN, UNSEEN_SPOKEN } from "./spoken.fixtures";
 import { nextQuestion, storyShape } from "./structure";
 
 const answer = (id: string) => ANSWERS.find((a) => a.id === id)?.text ?? "";
@@ -118,5 +119,35 @@ describe("the question that may come next", () => {
         weCount: 0,
       }),
     ).toBeNull();
+  });
+});
+
+describe("answers the way people speak them", () => {
+  it.each([...SPOKEN, ...UNSEEN_SPOKEN])("$id", ({ text, parts, ended, number, next }) => {
+    const result = analyseAnswer(text, 40, "story");
+    const pieces = result.shape?.pieces ?? [];
+    expect(pieces.map((p) => p.part)).toEqual(parts.map(([part]) => part));
+    parts.forEach(([, start], i) =>
+      expect(pieces[i]?.text.trim().slice(0, start.length)).toBe(start),
+    );
+    expect(pieces.map((p) => p.text).join("")).toBe(text);
+    if (pieces.some((p) => p.part === "action")) expect(result.resultPhrase !== null).toBe(ended);
+    expect(result.number).toBe(number);
+    expect(result.next?.text).toBe(next);
+  });
+
+  it("does not take a no in the middle of the story for its end", () => {
+    const text =
+      "Our internet provider was down for two days and the whole office was sitting idle. I called their help line and asked for a visit. They refused because it was a holiday. So I went to their office and I brought the engineer back with me. The line was working again by four.";
+    const parts = storyShape(text)?.pieces.map((p) => p.part);
+    expect(parts?.slice(0, 2)).toEqual(["scene", "action"]);
+    expect(storyShape(text)?.pieces[1]?.text).toContain("They refused");
+  });
+
+  it("quotes the ending, not the trouble it began with", () => {
+    const said = (id: string) =>
+      analyseAnswer(SPOKEN.find((a) => a.id === id)?.text ?? "", 40, "story").resultPhrase;
+    expect(said("exam results went up")).toBe("By the final exam thirty four out…");
+    expect(said("a saving that never happened")).toBeNull();
   });
 });
