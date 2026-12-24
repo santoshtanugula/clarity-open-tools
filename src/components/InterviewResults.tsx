@@ -1,6 +1,6 @@
 import { StarPrompt } from "./StarPrompt";
 import { useMemo, useState } from "react";
-import { ArrowRight, Check, Copy, Info, MessageSquare, RotateCcw } from "lucide-react";
+import { ArrowRight, Check, Copy, Info, RotateCcw } from "lucide-react";
 
 import { useAnswerReviews, type ReviewState } from "./ai/useAnswerReviews";
 import { QuestionQuoteBlock } from "./QuestionQuoteBlock";
@@ -8,6 +8,7 @@ import { ConnectAi } from "./ai/ConnectAi";
 import { AiReviewBlock, AiReviewOffer } from "./InterviewAiReview";
 import { DownloadBar } from "./DownloadButtons";
 import { ModelAnswerBlock } from "./ModelAnswerBlock";
+import { LevelPill, ScorecardMarking, ScorecardView } from "./Scorecard";
 import { ProgressPanel } from "./ProgressPanel";
 import { ShareCard } from "./ShareCard";
 import { SampleNotice } from "./PageHeading";
@@ -24,47 +25,12 @@ import { modelAnswers, type AnswerSource, type ModelAnswer } from "@/lib/intervi
 import { practicePage } from "@/lib/interview/practice-page";
 import type { ReportItem } from "@/lib/interview/report";
 import type { StoryShape } from "@/lib/interview/structure";
+import { SAMPLE_SCORECARD } from "@/lib/interview/scorecard-sample";
+import { buildScorecard, weakAnswers, type Level, type Scorecard } from "@/lib/interview/scorecard";
 import { interviewEntries, useProgress } from "@/lib/progress";
 import { interviewFacts } from "@/lib/share-card";
 import { ROUNDS, type RoundId } from "@/lib/interview/questions";
-import type { RecordedAnswer } from "@/lib/interview/useInterview";
-
-/** Example results, shown only before the first interview. They are not about the reader. */
-const sampleAnswers = [
-  {
-    title: "Tell me about yourself",
-    seconds: 68,
-    pace: 132,
-    fillers: 3,
-    feedback: [
-      "You gave a clear picture of your experience and current role.",
-      "Lead with your strongest achievement, then add context.",
-      "Finish by connecting your experience to the role you want.",
-    ],
-  },
-  {
-    title: "Leading through change",
-    seconds: 94,
-    pace: 145,
-    fillers: 5,
-    feedback: [
-      "Your example showed ownership and team leadership.",
-      "Spend less time on the background and more on what you did.",
-      "Include the outcome so the interviewer can see the impact.",
-    ],
-  },
-  {
-    title: "Choosing priorities",
-    seconds: 52,
-    pace: 128,
-    fillers: 2,
-    feedback: [
-      "Your answer was concise and easy to follow.",
-      "Add one real example of a trade-off you made.",
-      "Explain how you kept stakeholders aligned.",
-    ],
-  },
-];
+import type { AskedQuestion, RecordedAnswer } from "@/lib/interview/useInterview";
 
 const TITLE_ID = "interview-results-title";
 
@@ -76,6 +42,8 @@ export function InterviewResults({
   source = null,
   onAddCv,
   onPractiseAgain,
+  onPractiseWeak,
+  before = null,
 }: {
   /** The last finished interview, or `null` before the first one. */
   answers: RecordedAnswer[] | null;
@@ -90,6 +58,10 @@ export function InterviewResults({
   /** Goes to CV Check, to add a CV. */
   onAddCv?: (() => void) | undefined;
   onPractiseAgain: () => void;
+  /** Asks the given questions again. */
+  onPractiseWeak: (questions: AskedQuestion[], card: Scorecard) => void;
+  /** The scorecard these questions come from, when this was another go at them. */
+  before?: Scorecard | null;
 }) {
   return (
     <section id="interview-results" className="results-section" aria-labelledby={TITLE_ID}>
@@ -110,6 +82,8 @@ export function InterviewResults({
           source={source}
           onAddCv={onAddCv}
           onPractiseAgain={onPractiseAgain}
+          onPractiseWeak={onPractiseWeak}
+          before={before}
         />
       )}
       {answers !== null && <StarPrompt />}
@@ -121,55 +95,10 @@ function SampleResults() {
   return (
     <>
       <SampleNotice>
-        This is an example of the feedback you will see. It is not about you. Start an interview
+        This is an example of the scorecard you will get. It is not about you. Start an interview
         above to get your own.
       </SampleNotice>
-      <div className="summary-card interview-summary">
-        <span className="tool-icon">
-          <MessageSquare size={25} />
-        </span>
-        <div>
-          <p className="eyebrow">OVERALL SUMMARY</p>
-          <h3>Clear experience. Bring your impact to the front.</h3>
-          <p>
-            You sound thoughtful and prepared. Use specific examples, keep the background brief, and
-            end with what changed.
-          </p>
-        </div>
-      </div>
-      <div className="answer-results">
-        {sampleAnswers.map((answer, i) => (
-          <article className="panel answer-card" key={answer.title}>
-            <span className="eyebrow">ANSWER {i + 1}</span>
-            <h3>{answer.title}</h3>
-            <div className="answer-metrics">
-              <div>
-                <strong>
-                  {answer.seconds}
-                  <small> sec</small>
-                </strong>
-                <span>Answer length</span>
-              </div>
-              <div>
-                <strong>{answer.pace}</strong>
-                <span>Words per minute</span>
-              </div>
-              <div>
-                <strong>{answer.fillers}</strong>
-                <span>Filler words</span>
-              </div>
-            </div>
-            <ul className="feedback-list">
-              {answer.feedback.map((text) => (
-                <li key={text}>
-                  <Check size={14} />
-                  {text}
-                </li>
-              ))}
-            </ul>
-          </article>
-        ))}
-      </div>
+      <ScorecardView card={SAMPLE_SCORECARD} />
     </>
   );
 }
@@ -182,6 +111,8 @@ function RealResults({
   source,
   onAddCv,
   onPractiseAgain,
+  onPractiseWeak,
+  before,
 }: {
   answers: RecordedAnswer[];
   setup: { round: RoundId; role: string } | null;
@@ -190,6 +121,8 @@ function RealResults({
   source: AnswerSource | null;
   onAddCv: (() => void) | undefined;
   onPractiseAgain: () => void;
+  onPractiseWeak: (questions: AskedQuestion[], card: Scorecard) => void;
+  before: Scorecard | null;
 }) {
   const report = useMemo(() => buildReport(answers), [answers]);
   const models = useMemo(
@@ -202,18 +135,21 @@ function RealResults({
         : answers.map(() => null),
     [answers, source],
   );
+  const reviews = useAnswerReviews(answers, setup, aiEnabled);
+  const card = buildScorecard(report, setup?.round ?? "general", reviews.scored);
+  const weak = weakAnswers(card);
   const firstModel = models.findIndex(Boolean);
-  const page = useMemo(
-    () =>
-      practicePage(report, models, {
-        name: source?.draft.name ?? "",
-        role: setup?.role ?? "",
-        round: ROUNDS.find((r) => r.id === setup?.round)?.label ?? "",
-      }),
-    [report, models, source, setup],
+  const page = practicePage(
+    report,
+    models,
+    {
+      name: source?.draft.name ?? "",
+      role: setup?.role ?? "",
+      round: ROUNDS.find((r) => r.id === setup?.round)?.label ?? "",
+    },
+    reviews.marking ? undefined : card,
   );
   const shareFacts = interviewFacts(interviewEntries(useProgress()));
-  const reviews = useAnswerReviews(answers, setup, aiEnabled);
   const [copyState, setCopyState] = useState<{
     for: RecordedAnswer[];
     result: "copied" | "manual";
@@ -222,7 +158,7 @@ function RealResults({
   const copied = copyState?.for === answers ? copyState.result : undefined;
 
   const copy = async () => {
-    const text = answersAsText(report);
+    const text = answersAsText(report, reviews.marking ? undefined : card);
     try {
       if (!navigator.clipboard) throw new Error("no clipboard");
       await navigator.clipboard.writeText(text);
@@ -243,13 +179,32 @@ function RealResults({
           </p>
         </div>
       )}
-      <Summary summary={report.summary} />
-      {reviews.offer && (
-        <AiReviewOffer
-          asking={reviews.asking}
-          onAsk={reviews.ask}
-          onAccept={reviews.accept}
-          onDecline={reviews.decline}
+      {reviews.marking ? (
+        <ScorecardMarking {...reviews.marking} />
+      ) : (
+        <ScorecardView
+          card={card}
+          before={before}
+          note={`You answered ${report.summary.answered} of ${report.summary.questions} ${report.summary.questions === 1 ? "question" : "questions"}. ${totalsText(report.summary)}`}
+          offer={
+            reviews.offer && (
+              <AiReviewOffer
+                asking={reviews.asking}
+                onAsk={reviews.ask}
+                onAccept={reviews.accept}
+                onDecline={reviews.decline}
+              />
+            )
+          }
+          onPractiseWeak={
+            weak.length > 0
+              ? () =>
+                  onPractiseWeak(
+                    weak.flatMap(({ index }) => answers[index]?.question ?? []),
+                    card,
+                  )
+              : undefined
+          }
         />
       )}
       {reviews.ownHelps && <ConnectAi open lead="Get these reviews with your own AI" />}
@@ -270,6 +225,7 @@ function RealResults({
             item={item}
             number={i + 1}
             key={item.answer.question.id}
+            level={reviews.marking ? undefined : card.answers[i]?.level}
             review={reviews.items[i]}
             onRetryReview={() => reviews.retry(i)}
             model={models[i] ?? null}
@@ -309,7 +265,7 @@ function RealResults({
             id="answers-as-text"
             rows={8}
             readOnly
-            value={answersAsText(report)}
+            value={answersAsText(report, reviews.marking ? undefined : card)}
             onFocus={(event) => event.target.select()}
           />
         </div>
@@ -361,54 +317,6 @@ function totalsText(summary: OverallSummary): string {
   return parts.join(" ");
 }
 
-function Summary({ summary }: { summary: OverallSummary }) {
-  return (
-    <div className="summary-card interview-summary items-start!">
-      <span className="tool-icon">
-        <MessageSquare size={25} />
-      </span>
-      <div>
-        <p className="eyebrow">OVERALL SUMMARY</p>
-        <h3>
-          You answered {summary.answered} of {summary.questions}{" "}
-          {summary.questions === 1 ? "question" : "questions"}.
-        </h3>
-        <p className="muted">{totalsText(summary)}</p>
-        {summary.workOn.length > 0 && (
-          <>
-            <h4 className="field-label mt-4">To work on</h4>
-            <ul className="feedback-list">
-              {summary.workOn.map((point) => (
-                <li key={point.rule}>
-                  <ArrowRight size={14} />
-                  {point.text}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        {summary.wentWell && (
-          <>
-            <h4 className="field-label mt-4">What went well</h4>
-            <ul className="feedback-list">
-              <li>
-                <Check size={14} />
-                {summary.wentWell.text}
-              </li>
-            </ul>
-          </>
-        )}
-        {summary.spoken > 0 && (
-          <p className="input-hint">
-            Filler words are counted from the transcript. Speech-to-text can leave out sounds like
-            “um”, so the true count may be higher.
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}
-
 const TONE_LABEL: Record<FeedbackLine["tone"], string> = {
   good: "Went well: ",
   improve: "To work on: ",
@@ -454,6 +362,7 @@ function ShapedAnswer({ shape }: { shape: StoryShape }) {
 function AnswerCard({
   item,
   number,
+  level,
   review,
   onRetryReview,
   model,
@@ -461,6 +370,8 @@ function AnswerCard({
 }: {
   item: ReportItem;
   number: number;
+  /** Its mark on the scorecard. Left out while the marking is going on. */
+  level?: Level | undefined;
   /** The AI review of this answer, when AI is on and the person agreed to it. */
   review?: ReviewState | undefined;
   onRetryReview: () => void;
@@ -471,8 +382,11 @@ function AnswerCard({
   const { answer, analysis, againstCv } = item;
   const answered = analysis.words > 0;
   return (
-    <article className="panel answer-card">
-      <span className="eyebrow">ANSWER {number}</span>
+    <article className="panel answer-card" id={`answer-${number}`} tabIndex={-1}>
+      <div className="answer-top">
+        <span className="eyebrow">ANSWER {number}</span>
+        {level && <LevelPill level={level} />}
+      </div>
       {answer.question.quote && <QuestionQuoteBlock quote={answer.question.quote} />}
       <h3>{answer.question.text}</h3>
       {answered && (

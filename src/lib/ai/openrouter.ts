@@ -245,10 +245,20 @@ export const GUARDS: {
       collectNumbers(input.question, input.answer, input.followup, input.followupAnswer),
     );
     const data = {
+      rating: output.rating,
       star: output.star,
       strongest: g.text(output.strongest, { words: false }),
       improve: g.text(output.improve, { words: false }),
       stronger_answer: g.text(output.stronger_answer),
+    };
+    return { data, removed: g.removed };
+  },
+  interview_debrief(output, input) {
+    const g = createGuard(collectNumbers(...input.answers.flatMap((a) => [a.question, a.answer])));
+    const data = {
+      summary: g.text(output.summary, { words: false }),
+      areas: output.areas.map((a) => ({ id: a.id, why: g.text(a.why, { words: false }) })),
+      priorities: output.priorities.map((p) => g.text(p, { words: false })),
     };
     return { data, removed: g.removed };
   },

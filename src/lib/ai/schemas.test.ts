@@ -57,6 +57,29 @@ describe("fit_explain output", () => {
   });
 });
 
+describe("interview_review output", () => {
+  const review = {
+    star: { situation: true, task: true, action: true, result: true },
+    strongest: "a",
+    improve: "b",
+    stronger_answer: "c",
+  };
+  const rating = (value: unknown) =>
+    OUTPUT_SCHEMAS.interview_review.parse({ ...review, rating: value }).rating;
+
+  it("reads a rating written as a number or as text, and drops one that is not on the scale", () => {
+    expect([3, "2", "4/4", 5, "good", null, undefined].map(rating)).toEqual([
+      3,
+      2,
+      4,
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+});
+
 describe("parseModelJson", () => {
   it("reads a plain object, a fenced one, and one with a line before it", () => {
     expect(parseModelJson('{"a":1}')).toEqual({ a: 1 });

@@ -10,6 +10,7 @@
 import {
   aiCvRewrite,
   aiFitExplain,
+  aiInterviewDebrief,
   aiInterviewFollowup,
   aiInterviewReview,
   aiStatus,
@@ -21,6 +22,8 @@ import {
   type AiJob,
   type AiJobTypes,
   type AiResult,
+  type Debrief,
+  type DebriefInput,
   type FitExplainInput,
   type FitExplanation,
   type Followup,
@@ -36,6 +39,7 @@ export interface AiClient {
   status(): Promise<boolean>;
   followup(input: FollowupInput): Promise<AiResult<Followup>>;
   review(input: ReviewInput): Promise<AiResult<Review>>;
+  debrief(input: DebriefInput): Promise<AiResult<Debrief>>;
   rewrite(input: RewriteInput): Promise<AiResult<Rewrite>>;
   explainFit(input: FitExplainInput): Promise<AiResult<FitExplanation>>;
 }
@@ -118,6 +122,7 @@ export const serverAiClient: AiClient = {
   },
   followup: (data) => safely(() => aiInterviewFollowup({ data })),
   review: (data) => safely(() => aiInterviewReview({ data })),
+  debrief: (data) => safely(() => aiInterviewDebrief({ data })),
   rewrite: (data) => safely(() => aiCvRewrite({ data })),
   explainFit: (data) => safely(() => aiFitExplain({ data })),
 };
@@ -138,6 +143,7 @@ export const siteAiClient: AiClient = {
   status: async () => ownAi.get().key !== null || serverAiClient.status(),
   followup: (data) => through("interview_followup", data, () => serverAiClient.followup(data)),
   review: (data) => through("interview_review", data, () => serverAiClient.review(data)),
+  debrief: (data) => through("interview_debrief", data, () => serverAiClient.debrief(data)),
   rewrite: (data) => through("cv_rewrite", data, () => serverAiClient.rewrite(data)),
   explainFit: (data) => through("fit_explain", data, () => serverAiClient.explainFit(data)),
 };
@@ -149,6 +155,7 @@ export const disabledAiClient: AiClient = {
   status: async () => false,
   followup: off,
   review: off,
+  debrief: off,
   rewrite: off,
   explainFit: off,
 };

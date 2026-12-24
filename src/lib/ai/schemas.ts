@@ -24,6 +24,29 @@ export const INPUT_SCHEMAS = {
     answer: required(L.answer),
     followup: text(L.question).optional(),
     followupAnswer: text(L.answer).optional(),
+    looksFor: text(L.looksFor).optional(),
+    tests: text(L.looksFor).optional(),
+  }),
+  interview_debrief: z.object({
+    round: text(L.round),
+    role: text(L.role),
+    areas: z
+      .array(
+        z.object({ id: required(L.round), label: required(L.round), checks: text(L.looksFor) }),
+      )
+      .min(1)
+      .max(L.debriefAnswers),
+    answers: z
+      .array(
+        z.object({
+          question: required(L.question),
+          answer: text(L.debriefAnswer),
+          area: required(L.round),
+          rating: z.number().int().min(0).max(4),
+        }),
+      )
+      .min(1)
+      .max(L.debriefAnswers),
   }),
   cv_rewrite: z.object({
     line: required(L.line),
@@ -76,6 +99,14 @@ const upTo = <T extends z.ZodType>(item: T, max: number) =>
 export const OUTPUT_SCHEMAS = {
   interview_followup: z.object({ followup: sentence(30) }),
   interview_review: z.object({
+    // Some models write "3" or 3.0. Anything else is no rating, and the rest is still useful.
+    rating: z
+      .preprocess(
+        (value) => (typeof value === "string" ? Number.parseInt(value, 10) : value),
+        z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+      )
+      .nullable()
+      .catch(null),
     star: z.object({
       situation: z.boolean(),
       task: z.boolean(),
@@ -85,6 +116,11 @@ export const OUTPUT_SCHEMAS = {
     strongest: sentence(60),
     improve: sentence(60),
     stronger_answer: sentence(400),
+  }),
+  interview_debrief: z.object({
+    summary: sentence(80),
+    areas: upTo(z.object({ id: sentence(3), why: sentence(45) }), L.debriefAnswers),
+    priorities: upTo(sentence(40), 3),
   }),
   cv_rewrite: z.object({
     versions: z.tuple([sentence(60), sentence(60)]),

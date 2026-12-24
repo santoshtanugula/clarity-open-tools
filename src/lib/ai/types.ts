@@ -23,7 +23,8 @@ export const AI_ERROR_CODES = [
 
 export type AiErrorCode = (typeof AI_ERROR_CODES)[number];
 
-export type AiJob = "interview_followup" | "interview_review" | "cv_rewrite" | "fit_explain";
+export type AiJob =
+  "interview_followup" | "interview_review" | "interview_debrief" | "cv_rewrite" | "fit_explain";
 
 export type AiResult<T> =
   | {
@@ -49,6 +50,11 @@ export const AI_LIMITS = {
   round: 40,
   question: 600,
   answer: 4_000,
+  /** Each answer in the debrief, which reads them all at once. */
+  debriefAnswer: 1_500,
+  debriefAnswers: 12,
+  /** What a question or an area looks for. */
+  looksFor: 400,
   line: 600,
   cv: 20_000,
   job: 12_000,
@@ -76,6 +82,18 @@ export interface ReviewInput {
   /** The AI follow-up question, when one was asked. */
   followup?: string | undefined;
   followupAnswer?: string | undefined;
+  /** What a good answer to this question contains. */
+  looksFor?: string | undefined;
+  /** What the question tests, such as "Decisions: How do you choose when it is not clear?". */
+  tests?: string | undefined;
+}
+
+export interface DebriefInput {
+  round: string;
+  role: string;
+  /** What this kind of interview checked this time. */
+  areas: { id: string; label: string; checks: string }[];
+  answers: { question: string; answer: string; area: string; rating: number }[];
 }
 
 export interface RewriteInput {
@@ -103,10 +121,19 @@ export interface Followup {
 }
 
 export interface Review {
+  /** 1 weak, 2 needs work, 3 solid, 4 strong. Null when the model gave none we could use. */
+  rating: 1 | 2 | 3 | 4 | null;
   star: { situation: boolean; task: boolean; action: boolean; result: boolean };
   strongest: string;
   improve: string;
   stronger_answer: string;
+}
+
+/** A look across the whole interview. */
+export interface Debrief {
+  summary: string;
+  areas: { id: string; why: string }[];
+  priorities: string[];
 }
 
 export interface Rewrite {
@@ -128,6 +155,7 @@ export interface FitExplanation {
 export interface AiJobTypes {
   interview_followup: { input: FollowupInput; output: Followup };
   interview_review: { input: ReviewInput; output: Review };
+  interview_debrief: { input: DebriefInput; output: Debrief };
   cv_rewrite: { input: RewriteInput; output: Rewrite };
   fit_explain: { input: FitExplainInput; output: FitExplanation };
 }
