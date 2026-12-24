@@ -183,3 +183,30 @@ describe("work told in paragraphs", () => {
     [["One long sentence about work that goes on and on without ever coming to a full stop here"]],
   ])("leaves %j alone", (lines) => expect(pointsFromProse(lines, 80)).toEqual(lines));
 });
+
+describe("titles that open like something done", () => {
+  it.each(["Lead Software Engineer", "Head of Engineering", "Support Engineer", "Design Lead"])(
+    "%s under its dates is the job's title",
+    (title) => {
+      const text = `Asha Rao\nasha.rao@example.com\n\nExperience\n\nJan 2020 – Present\n${title}\nContoso Ltd\n• Cut the release time from 9 days to 2 for 40 customers`;
+      const [role] = parseCv(text).roles;
+      expect(role?.heading).toContain(title);
+      expect(role?.heading).toContain("Contoso Ltd");
+      expect(role?.bullets).toHaveLength(1);
+    },
+  );
+
+  it.each(["Lead a team of engineers across the south", "Taught classes VIII to X"])(
+    "%s is still something done",
+    (deed) => {
+      const text = `Asha Rao\nasha.rao@example.com\n\nExperience\n\nTeacher, Contoso School\nJan 2020 – Present\n${deed}\n• Raised the pass rate from 70% to 92% in 2 years`;
+      expect(parseCv(text).roles[0]?.heading).not.toContain(deed);
+    },
+  );
+});
+
+it("keeps every part of a first line with more than one dash", () => {
+  const draft = buildDraft(parseCv("Asha Rao — Software Engineer — Python\nasha.rao@example.com"));
+  expect(draft.name).toBe("Asha Rao");
+  expect(draft.title).toBe("Software Engineer — Python");
+});

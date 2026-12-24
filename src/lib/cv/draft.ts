@@ -129,8 +129,15 @@ function readHeader(lines: string[], cv: ParsedCv): Header {
   for (const whole of lines.map(cleanText).filter(Boolean)) {
     if (DOCUMENT_TITLE.test(whole)) continue;
     // "zoya khan — product designer"
-    const [who = "", does = ""] = header.name ? [] : whole.split(/\s[–—-]\s/);
-    if (does && /^[\p{L}. ']{3,40}$/u.test(who) && TITLE_WORD.test(does) && !TITLE_WORD.test(who)) {
+    const [who = "", ...after] = header.name ? [] : whole.split(/\s[–—-]\s/);
+    const does = after.join(" — ");
+    if (
+      does &&
+      !/[@|\d]/.test(does) &&
+      /^[\p{L}. ']{3,40}$/u.test(who) &&
+      TITLE_WORD.test(does) &&
+      !TITLE_WORD.test(who)
+    ) {
       header.name = /\p{Ll}/u.test(who) && who !== who.toLowerCase() ? who : titleCase(who);
       header.title = does === does.toLowerCase() ? titleCase(does) : does;
       continue;

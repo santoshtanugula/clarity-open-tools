@@ -186,7 +186,16 @@ const JOINING_END =
   /(?:[,/&-]|\b(?:the|a|an|of|for|to|in|on|at|by|with|and|or|from|across|into|over|under|between|through|per|as|that|which|while|their|our|its))$/i;
 
 /** "Wrote SQL queries...": a capital and a verb. A sentence cut in two does not go on like that. */
-const startsWithDeed = (line: string) => /^[A-Z]/.test(line) && firstPerson(line, true) !== null;
+/** "Lead Software Engineer" and "Head of Engineering" open like deeds, but are titles. */
+const TITLE_LIKE_A_DEED =
+  /^(?:Head of \p{Lu}|(?:Lead|Head|Design|Support|Test|Research|Process|Program|Market|Build|Release|Control|Plan|Train|Audit|Review|Account|Project|Product|Staff|Partner) (?!(?:an?|the|of|and|with|for|to|our|all)\b))/u;
+const isTitleLikeADeed = (line: string) =>
+  TITLE_LIKE_A_DEED.test(line) &&
+  !/[\d.;]/.test(line) &&
+  (line.startsWith("Head of ") || TITLE_WORD.test(line)) &&
+  words(line).length <= 7;
+const startsWithDeed = (line: string) =>
+  /^[A-Z]/.test(line) && firstPerson(line, true) !== null && !isTitleLikeADeed(line);
 
 /**
  * True when `next` carries on the sentence in `previous`, as happens when a
