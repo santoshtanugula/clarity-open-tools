@@ -13,7 +13,15 @@ export interface CvEntry {
   at: number;
   score: number;
   lines: number;
+  /** Which way of scoring gave this score. Set by the store. */
+  scale?: number;
 }
+
+/**
+ * Goes up when the rules in cv/line-score.ts give the same CV a different score. Scores from
+ * an older scale are kept but not compared, or a new rule would look like a worse CV.
+ */
+export const CV_SCALE = 2;
 
 export interface InterviewEntry {
   kind: "interview";
@@ -49,10 +57,18 @@ type Counted = "answered" | "words" | "fillers" | "pace";
 
 /** Reads one stored entry, taking only the numbers it should have. */
 function entryFrom(raw: unknown): ProgressEntry | null {
-  const e = raw as Partial<Record<"kind" | "at" | "score" | "lines" | Counted, unknown>> | null;
+  const e = raw as Partial<
+    Record<"kind" | "at" | "score" | "lines" | "scale" | Counted, unknown>
+  > | null;
   if (!e || typeof e !== "object" || !isCount(e.at, 1e14)) return null;
   if (e.kind === "cv" && isCount(e.score, 100) && isCount(e.lines, 1e4))
-    return { kind: "cv", at: e.at, score: e.score, lines: e.lines };
+    return {
+      kind: "cv",
+      at: e.at,
+      score: e.score,
+      lines: e.lines,
+      scale: isCount(e.scale, 100) ? e.scale : 1,
+    };
   if (
     e.kind === "interview" &&
     isCount(e.answered, 100) &&
@@ -118,8 +134,9 @@ export const progressStore = {
       listeners.delete(listener);
     };
   },
-  add(entry: ProgressEntry) {
+  add(added: ProgressEntry) {
     load();
+    const entry = added.kind === "cv" ? { ...added, scale: CV_SCALE } : added;
     // Another tab may have added scores, or deleted them all, since this one looked.
     const stored = progress.kept ? read() : null;
     const kept = stored !== null;
@@ -129,6 +146,7 @@ export const progressStore = {
     if (
       entry.kind === "cv" &&
       last?.kind === "cv" &&
+      last.scale === CV_SCALE &&
       last.score === entry.score &&
       last.lines === entry.lines
     )
@@ -170,6 +188,8 @@ export const useProgress = (): Progress =>
 export const fillerRate = (e: InterviewEntry) =>
   e.words ? Math.round((e.fillers / e.words) * 1000) / 10 : 0;
 
-export const cvEntries = (p: Progress) => p.entries.filter((e): e is CvEntry => e.kind === "cv");
+/** The CV scores that can be compared with a check made today. */
+export const cvEntries = (p: Progress) =>
+  p.entries.filter((e): e is CvEntry => e.kind === "cv" && e.scale === CV_SCALE);
 export const interviewEntries = (p: Progress) =>
   p.entries.filter((e): e is InterviewEntry => e.kind === "interview");

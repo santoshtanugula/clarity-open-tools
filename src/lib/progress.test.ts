@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  CV_SCALE,
   cvEntries,
   fillerRate,
   MAX_ENTRIES,
@@ -79,12 +80,27 @@ describe("progress", () => {
   it("ignores stored data that is broken or not its own", () => {
     window.localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify([cv(1, 49), { kind: "cv", at: 2, score: "<b>" }, null, { ...cv(3, 400) }]),
+      JSON.stringify([
+        { ...cv(1, 49), scale: CV_SCALE },
+        { kind: "cv", at: 2, score: "<b>" },
+        null,
+        { ...cv(3, 400) },
+      ]),
     );
     expect(scores()).toEqual([49]);
     window.localStorage.setItem(STORAGE_KEY, "{nope");
     progressStore.reopen();
     expect(scores()).toEqual([]);
+  });
+
+  it("does not compare a score from an older way of scoring", () => {
+    // Kept by an earlier version of the site, which wrote no scale.
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify([cv(1, 54), talk(2)]));
+    progressStore.add(cv(3, 50));
+    expect(scores()).toEqual([50]);
+    progressStore.reopen();
+    expect(scores()).toEqual([50]);
+    expect(progressStore.get().entries).toHaveLength(3);
   });
 
   it("says so when the browser refuses to store", () => {
