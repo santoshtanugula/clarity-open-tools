@@ -1,6 +1,6 @@
 import { StarPrompt } from "./StarPrompt";
-import { useState, type CSSProperties, type ReactNode, type Ref } from "react";
-import { Check, Circle } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
+import { ArrowRight, Check, Circle } from "lucide-react";
 import { SampleNotice } from "./PageHeading";
 import { CVFit } from "./CVFit";
 import { SAMPLE_FIT, SAMPLE_REVIEW } from "./CVSample";
@@ -8,7 +8,9 @@ import type { CheckItem, Overall, ScoredLine } from "@/lib/cv/checks";
 import type { CvReview } from "@/lib/cv/review";
 
 /** How many lines are shown before the "show all" control. */
-const FIRST_LINES = 12;
+const FIRST_LINES = 5;
+/** One or two more are simply shown: a button for them saves nobody anything. */
+const WORTH_FOLDING = FIRST_LINES + 3;
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -134,23 +136,62 @@ function FixItem({ item }: { item: CheckItem }) {
   );
 }
 
-/** Jumps to each part of a long page of results. */
-function ResultsNav({ items }: { items: ([string, string] | null)[] }) {
+/** The four steps of a person's results, in the order they are useful. */
+export type ResultsStep = "check" | "fix" | "apply" | "practise";
+const STEPS: { id: ResultsStep; label: string }[] = [
+  { id: "check", label: "Check" },
+  { id: "fix", label: "Fix" },
+  { id: "apply", label: "Apply" },
+  { id: "practise", label: "Practise" },
+];
+
+function StepBar({ step, onStep }: { step: ResultsStep; onStep: (step: ResultsStep) => void }) {
   return (
     <nav className="results-nav" aria-label="Your results">
-      {items.map(
-        (item) =>
-          item && (
-            <button
-              type="button"
-              key={item[0]}
-              onClick={() => document.getElementById(item[0])?.scrollIntoView?.({ block: "start" })}
-            >
-              {item[1]}
-            </button>
-          ),
-      )}
+      {STEPS.map(({ id, label }) => (
+        <button
+          type="button"
+          key={id}
+          aria-current={step === id ? "step" : undefined}
+          onClick={() => onStep(id)}
+        >
+          {label}
+        </button>
+      ))}
     </nav>
+  );
+}
+
+/** One step of the results. The others stay in place, out of sight, so no edit is lost. */
+function Step({
+  id,
+  now,
+  next,
+  children,
+}: {
+  id: ResultsStep;
+  now: ResultsStep;
+  next?: { title: string; why: string; go: () => void };
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={`step-${id}`}
+      className="results-step"
+      aria-label={STEPS.find((s) => s.id === id)?.label}
+      tabIndex={-1}
+      hidden={now !== id}
+    >
+      {children}
+      {next && (
+        <div className="next-step">
+          <p>{next.why}</p>
+          <button type="button" className="button primary" onClick={next.go}>
+            {next.title} <ArrowRight size={16} />
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -187,6 +228,15 @@ function readingNotes(review: CvReview): string[] {
   return notes;
 }
 
+/** Why the next step is worth a tap, from the person's own result. */
+function whyFix({ overall }: CvReview): string {
+  if (overall.kind === "too-few") return "See what we read from your CV, and add what is missing.";
+  const weak = overall.linesChecked - overall.strongLines;
+  return weak
+    ? `${weak} of ${count(overall.linesChecked, "line", "lines")} can say more.`
+    : "Your lines are strong. Get a clean copy to send.";
+}
+
 interface CVResultsProps {
   /** The person's own results, or null to show the example. */
   review: CvReview | null;
@@ -213,6 +263,8 @@ interface CVResultsProps {
   /** True when these are the results of the built-in made-up CV. */
   madeUp?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
+  step?: ResultsStep;
+  onStep?: (step: ResultsStep) => void;
   /** Extra controls under each of the person's own lines. Never shown on the example. */
   lineAction?: ((line: ScoredLine) => ReactNode) | undefined;
 }
@@ -232,16 +284,85 @@ export function CVResults({
   madeUp = false,
   headingRef,
   lineAction,
+  step = "check",
+  onStep,
 }: CVResultsProps) {
   const [showAll, setShowAll] = useState(false);
   const sample = review === null;
   const shown = review ?? SAMPLE_REVIEW;
 
+  const steps = useRef<HTMLDivElement>(null);
+  const [moved, setMoved] = useState(0);
+  useEffect(() => {
+    if (moved === 0) return;
+    steps.current?.scrollIntoView?.({ block: "start" });
+    steps.current
+      ?.querySelector<HTMLElement>(".results-step:not([hidden])")
+      ?.focus({ preventScroll: true });
+  }, [moved]);
+  const goTo = (to: ResultsStep) => {
+    onStep?.(to);
+    setMoved((n) => n + 1);
+  };
+
   // Weakest first, so the lines that need most work are at the top.
   const ordered = shown.lines
     .map((line, i) => ({ line, i }))
     .sort((a, b) => a.line.score - b.line.score || a.i - b.i);
-  const visible = showAll ? ordered : ordered.slice(0, FIRST_LINES);
+  const folds = ordered.length >= WORTH_FOLDING;
+  const visible = showAll || !folds ? ordered : ordered.slice(0, FIRST_LINES);
+
+  const lines = (
+    <div className="panel" id="cv-lines">
+      <h3>Line-by-line review</h3>
+      <p className="muted">
+        {sample
+          ? "A few example lines from a made-up CV."
+          : "Weakest lines first. Each line is scored out of 10 by the same fixed rules."}
+      </p>
+      {ordered.length === 0 ? (
+        <p className="muted">We did not find any achievement lines to review.</p>
+      ) : (
+        <div className="cv-lines">
+          {visible.map(({ line, i }, position) => (
+            <Line
+              key={i}
+              line={line}
+              position={position + 1}
+              action={sample ? undefined : lineAction?.(line)}
+            />
+          ))}
+        </div>
+      )}
+      {folds && (
+        <button
+          type="button"
+          className="text-button mt-3"
+          aria-expanded={showAll}
+          onClick={() => setShowAll((open) => !open)}
+        >
+          {showAll ? "Show fewer lines" : `Show all ${ordered.length} lines`}
+        </button>
+      )}
+    </div>
+  );
+  const fixFirst = (
+    <section className="panel fix-panel" aria-labelledby="fix-first-title">
+      <p className="eyebrow">SMALL CHANGES, BIGGER CLARITY</p>
+      <h3 id="fix-first-title">Fix first</h3>
+      {shown.checks.length === 0 ? (
+        <p className="muted">
+          Our checks found nothing to fix. Work through the weakest lines above.
+        </p>
+      ) : (
+        <ul className="m-0 list-none p-0">
+          {shown.checks.map((item) => (
+            <FixItem key={item.id} item={item} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 
   return (
     <section id="cv-results" className="results-section" aria-labelledby="cv-results-title">
@@ -264,88 +385,75 @@ export function CVResults({
           ))}
         </div>
       )}
-      {!sample && (
-        <ResultsNav
-          items={[
-            ["cv-score", "Score"],
-            keywords || fit ? ["job-match", "Job match"] : null,
-            jobs ? ["which-job", "Which job"] : null,
-            ["cv-lines", "Lines"],
-            robot ? ["robot-view", "Robot view"] : null,
-            tailor ? ["tailor", "Tailor"] : null,
-            clean ? ["clean-cv", "Clean CV"] : null,
-            letter ? ["cover-letter", "Letter"] : null,
-            linkedin ? ["linkedin", "LinkedIn"] : null,
-            progress ? ["cv-progress", "Progress"] : null,
-          ]}
-        />
-      )}
-      <Summary overall={shown.overall} />
-      {!sample && (keywords || fit) && (
-        <div className="job-match" id="job-match">
-          {keywords}
-          {fit}
+      {sample ? (
+        <>
+          <Summary overall={shown.overall} />
+          {lines}
+          <div className="results-grid">
+            {fixFirst}
+            <CVFit analysis={SAMPLE_FIT} overrides={{}} sample />
+          </div>
+        </>
+      ) : (
+        <div ref={steps} className="results-steps">
+          <StepBar step={step} onStep={goTo} />
+          <Step
+            id="check"
+            now={step}
+            next={{ title: "Next: fix your CV", why: whyFix(shown), go: () => goTo("fix") }}
+          >
+            <Summary overall={shown.overall} />
+            {keywords || fit ? (
+              <div className="job-match" id="job-match">
+                {fit}
+                {keywords}
+              </div>
+            ) : (
+              <FitPrompt />
+            )}
+            {jobs}
+          </Step>
+          <Step
+            id="fix"
+            now={step}
+            next={{
+              title: letter ? "Next: your letter and LinkedIn" : "Next: your LinkedIn profile",
+              why: "Happy with your CV? Use the same facts to apply.",
+              go: () => goTo("apply"),
+            }}
+          >
+            {fixFirst}
+            {tailor}
+            {clean}
+            {lines}
+            {robot}
+          </Step>
+          <Step
+            id="apply"
+            now={step}
+            next={{
+              title: "Next: practise the interview",
+              why: "They will ask about these same lines.",
+              go: () => goTo("practise"),
+            }}
+          >
+            {letter ?? (
+              <section className="panel" aria-label="Cover letter">
+                <h3>Want a cover letter too?</h3>
+                <p className="muted">
+                  Paste a job description in step 2 above, then press “Check my fit”.
+                </p>
+              </section>
+            )}
+            {linkedin}
+          </Step>
+          <Step id="practise" now={step}>
+            {practise}
+            {progress}
+            <StarPrompt />
+          </Step>
         </div>
       )}
-      {!sample && jobs}
-      {!sample && practise}
-      <div className="panel" id="cv-lines">
-        <h3>Line-by-line review</h3>
-        <p className="muted">
-          {sample
-            ? "A few example lines from a made-up CV."
-            : "Weakest lines first. Each line is scored out of 10 by the same fixed rules."}
-        </p>
-        {ordered.length === 0 ? (
-          <p className="muted">We did not find any achievement lines to review.</p>
-        ) : (
-          <div className="cv-lines">
-            {visible.map(({ line, i }, position) => (
-              <Line
-                key={i}
-                line={line}
-                position={position + 1}
-                action={sample ? undefined : lineAction?.(line)}
-              />
-            ))}
-          </div>
-        )}
-        {ordered.length > FIRST_LINES && (
-          <button
-            type="button"
-            className="text-button mt-3"
-            aria-expanded={showAll}
-            onClick={() => setShowAll((open) => !open)}
-          >
-            {showAll ? "Show fewer lines" : `Show all ${ordered.length} lines`}
-          </button>
-        )}
-      </div>
-      <div className={fit ? "results-single" : "results-grid"}>
-        <section className="panel fix-panel" aria-labelledby="fix-first-title">
-          <p className="eyebrow">SMALL CHANGES, BIGGER CLARITY</p>
-          <h3 id="fix-first-title">Fix first</h3>
-          {shown.checks.length === 0 ? (
-            <p className="muted">
-              Our checks found nothing to fix. Work through the weakest lines above.
-            </p>
-          ) : (
-            <ul className="m-0 list-none p-0">
-              {shown.checks.map((item) => (
-                <FixItem key={item.id} item={item} />
-              ))}
-            </ul>
-          )}
-        </section>
-        {sample ? <CVFit analysis={SAMPLE_FIT} overrides={{}} sample /> : !fit && <FitPrompt />}
-      </div>
-      {!sample && robot}
-      {!sample && tailor}
-      {!sample && clean}
-      {!sample && letter}
-      {!sample && linkedin}
-      {!sample && progress}
-      {!sample && <StarPrompt />}
     </section>
   );
 }

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CVCheckTool } from "./CVCheckTool";
+import { openStep } from "./open-step";
 import { CvReadError, readCvFile } from "@/lib/cv/read-file";
 
 // Reading a real PDF or Word file needs a real browser, so that one function is
@@ -36,6 +37,11 @@ const cvBox = () => screen.getByLabelText("or paste the text") as HTMLTextAreaEl
 const fileInput = () => screen.getByLabelText("Upload your CV: PDF or Word") as HTMLInputElement;
 const checkButton = () => screen.getByRole("button", { name: /check my cv/i });
 const results = () => within(screen.getByRole("region", { name: /your cv, a little clearer/i }));
+/** The lines of the person's own CV, in the step where they fix them. */
+const ownLines = () => {
+  openStep("Fix");
+  return results().getAllByRole("article");
+};
 const pdf = (name = "meera-iyer-cv.pdf") =>
   new File(["%PDF-1.7 made up"], name, { type: "application/pdf" });
 
@@ -93,7 +99,7 @@ describe("checking pasted text", () => {
       screen.queryByText("Managed cross-functional projects for enterprise clients."),
     ).not.toBeInTheDocument();
 
-    const lines = results().getAllByRole("article");
+    const lines = ownLines();
     expect(lines).toHaveLength(5);
     expect(screen.getByRole("status")).toHaveTextContent(
       "Checked 5 lines from 2 roles. Your results are below.",
@@ -104,7 +110,7 @@ describe("checking pasted text", () => {
     render(<CVCheckTool />);
     pasteAndCheck(CV_TEXT);
 
-    const lines = results().getAllByRole("article");
+    const lines = ownLines();
     const scores = lines.map((line) =>
       Number(within(line).getByTestId("line-score").textContent?.replace("/10", "")),
     );
@@ -138,6 +144,7 @@ describe("checking pasted text", () => {
   it("builds the Fix first list from the checks, things to fix first", () => {
     render(<CVCheckTool />);
     pasteAndCheck(CV_TEXT);
+    openStep("Fix");
     const list = within(results().getByRole("region", { name: "Fix first" }));
     const boxes = list.getAllByRole("checkbox");
     expect(boxes.length).toBeGreaterThanOrEqual(3);
@@ -178,24 +185,24 @@ describe("checking pasted text", () => {
     expect(results().getByText(/could not find a work experience heading/i)).toBeInTheDocument();
   });
 
-  it("shows 12 lines and a control to show the rest", () => {
+  it("shows the 5 weakest lines and a control to show the rest", () => {
     render(<CVCheckTool />);
     pasteAndCheck(manyLines(15));
-    expect(results().getAllByRole("article")).toHaveLength(12);
+    expect(ownLines()).toHaveLength(5);
     const more = results().getByRole("button", { name: "Show all 15 lines" });
     expect(more).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(more);
-    expect(results().getAllByRole("article")).toHaveLength(15);
+    expect(ownLines()).toHaveLength(15);
     expect(results().getByRole("button", { name: "Show fewer lines" })).toHaveAttribute(
       "aria-expanded",
       "true",
     );
   });
 
-  it("has no show-all control for 12 lines or fewer", () => {
+  it("has no show-all control when only a line or two would be folded", () => {
     render(<CVCheckTool />);
-    pasteAndCheck(manyLines(12));
-    expect(results().getAllByRole("article")).toHaveLength(12);
+    pasteAndCheck(manyLines(7));
+    expect(ownLines()).toHaveLength(7);
     expect(results().queryByRole("button", { name: /show all/i })).not.toBeInTheDocument();
   });
 
@@ -227,7 +234,7 @@ describe("uploading a file", () => {
       "Read 2 pages from meera-iyer-cv.pdf. Checked 5 lines from 2 roles. Your results are below.",
     );
     expect(cvBox().value).toBe(CV_TEXT);
-    expect(results().getAllByRole("article")).toHaveLength(5);
+    expect(ownLines()).toHaveLength(5);
     expect(checkButton()).not.toBeDisabled();
   });
 
@@ -246,7 +253,7 @@ describe("uploading a file", () => {
     const file = new File(["PK made up"], "meera-iyer-cv.docx");
     fireEvent.drop(screen.getByTestId("cv-drop-area"), { dataTransfer: { files: [file] } });
     await waitFor(() => expect(readFile).toHaveBeenCalledWith(file));
-    await waitFor(() => expect(results().getAllByRole("article")).toHaveLength(5));
+    await waitFor(() => expect(ownLines()).toHaveLength(5));
     expect(screen.getByRole("status")).toHaveTextContent(
       "Read meera-iyer-cv.docx. Checked 5 lines from 2 roles.",
     );
@@ -283,10 +290,10 @@ describe("uploading a file", () => {
     render(<CVCheckTool />);
     fireEvent.change(fileInput(), { target: { files: [pdf("first.pdf")] } });
     fireEvent.change(fileInput(), { target: { files: [pdf("second.pdf")] } });
-    await waitFor(() => expect(results().getAllByRole("article")).toHaveLength(4));
+    await waitFor(() => expect(ownLines()).toHaveLength(4));
     finishFirst({ text: CV_TEXT, pages: 2, kind: "pdf" });
     await Promise.resolve();
-    expect(results().getAllByRole("article")).toHaveLength(4);
+    expect(ownLines()).toHaveLength(4);
     expect(screen.getByRole("status")).toHaveTextContent("second.pdf");
   });
 });
@@ -304,7 +311,7 @@ describe("privacy", () => {
 
     render(<CVCheckTool />);
     pasteAndCheck(CV_TEXT);
-    expect(results().getAllByRole("article")).toHaveLength(5);
+    expect(ownLines()).toHaveLength(5);
 
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(xhrOpen).not.toHaveBeenCalled();
@@ -381,7 +388,8 @@ describe("job fit", () => {
     render(<CVCheckTool />);
     checkFit();
     expect(screen.queryByText("EXAMPLE RESULTS")).not.toBeInTheDocument();
-    expect(results().getAllByRole("article")).toHaveLength(5);
+    expect(ownLines()).toHaveLength(5);
+    openStep("Check");
     // 3 of 4 must-haves and 1 of 1 nice-to-have: 52.5 + 30 = 82.5, shown as 83.
     expect(verdict()).toBe("Apply after one fix");
     expect(fitCard().getByText(/Must-haves met: 3 of 4/)).toBeInTheDocument();
@@ -424,12 +432,15 @@ describe("job fit", () => {
     ).toBeInTheDocument();
   });
 
-  it("gives every must-have the two toggles, and the verdict follows them at once", () => {
+  it("puts what is missing first, with two toggles, and the verdict follows them at once", () => {
     render(<CVCheckTool />);
     checkFit();
-    const musts = within(fitCard().getByRole("list", { name: "Must-haves" }));
-    expect(musts.getAllByRole("button", { name: "I have this" })).toHaveLength(4);
-    expect(musts.getAllByRole("button", { name: "Doesn't apply" })).toHaveLength(4);
+    const musts = within(fitCard().getByRole("list", { name: "Must-haves to look at" }));
+    expect(musts.getAllByRole("button", { name: "I have this" })).toHaveLength(1);
+    // What the CV shows already can only be set aside.
+    const inCv = within(fitCard().getByRole("list", { name: "Must-haves in your CV" }));
+    expect(inCv.queryByRole("button", { name: "I have this" })).not.toBeInTheDocument();
+    expect(inCv.getAllByRole("button", { name: "Doesn't apply" })).toHaveLength(3);
 
     const missing = within(
       musts.getByText("Experience with Salesforce dashboards").closest("li") as HTMLElement,
@@ -456,7 +467,7 @@ describe("job fit", () => {
   it("can turn a met must-have off again with 'Doesn't apply' and worsen nothing else", () => {
     render(<CVCheckTool />);
     checkFit();
-    const musts = within(fitCard().getByRole("list", { name: "Must-haves" }));
+    const musts = within(fitCard().getByRole("list", { name: "Must-haves in your CV" }));
     const met = within(musts.getByText("Experience leading a team").closest("li") as HTMLElement);
     fireEvent.click(met.getByRole("button", { name: "Doesn't apply" }));
     // 2 of 3 must-haves and 1 of 1 nice-to-have: 46.7 + 30 = 76.7, shown as 77.
@@ -474,7 +485,7 @@ describe("job fit", () => {
     render(<CVCheckTool />);
     checkFit(hardJob, `${CV_TEXT}\n• Ran store operations for the retail arm.`);
     expect(verdict()).toBe("Not this one");
-    const musts = within(fitCard().getByRole("list", { name: "Must-haves" }));
+    const musts = within(fitCard().getByRole("list", { name: "Must-haves to look at" }));
     const haves = musts.getAllByRole("button", { name: "I have this" });
     fireEvent.click(haves[0] as HTMLElement);
     expect(verdict()).toBe("Stretch");

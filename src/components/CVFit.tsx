@@ -83,16 +83,18 @@ function Requirement({
       <span className="!text-foreground">{status.label}</span>
       {words.length > 0 && <span className="[overflow-wrap:anywhere]">{words.join(" · ")}</span>}
       {note && <span>{note}</span>}
-      {onOverride && (
+      {onOverride && (canSetAside || requirement.status !== "met") && (
         <div className="mt-2 flex flex-wrap gap-2">
-          <button
-            type="button"
-            className={toggleClass(override === "have")}
-            aria-pressed={override === "have"}
-            onClick={() => toggle("have")}
-          >
-            I have this
-          </button>
+          {requirement.status !== "met" && (
+            <button
+              type="button"
+              className={toggleClass(override === "have")}
+              aria-pressed={override === "have"}
+              onClick={() => toggle("have")}
+            >
+              I have this
+            </button>
+          )}
           {canSetAside && (
             <button
               type="button"
@@ -125,6 +127,23 @@ export function CVFit({
   const must = analysis.requirements.filter((r) => r.kind === "must");
   const nice = analysis.requirements.filter((r) => r.kind === "nice");
   const complete = analysis.experience?.complete ?? true;
+  // What needs a look comes first. A line stays where it is when the person marks it.
+  const toSort = must.filter((r) => r.status !== "met");
+  const shown = must.filter((r) => r.status === "met");
+  const listOf = (name: string, lines: RequirementResult[], canSetAside: boolean) => (
+    <ul aria-label={name} className="m-0 list-none p-0">
+      {lines.map((r) => (
+        <Requirement
+          key={r.id}
+          requirement={r}
+          override={overrides[r.id]}
+          onOverride={onOverride}
+          complete={complete}
+          canSetAside={canSetAside}
+        />
+      ))}
+    </ul>
+  );
   const label = sample ? "Sample job fit" : "Job fit";
 
   if (analysis.requirements.length === 0) {
@@ -165,14 +184,17 @@ export function CVFit({
         {outcome.niceTotal > 0 &&
           ` · Nice-to-haves met: ${outcome.niceMet} of ${outcome.niceTotal}`}
       </p>
-      <p className="mt-2">
-        This is a word-level check: it looks for the job&apos;s words in your CV. Mark anything it
-        missed.
-      </p>
-      <p className="mt-2">
-        Must-haves count for 70 of the 100 and nice-to-haves for 30. Day-to-day responsibilities are
-        counted as nice-to-haves.
-      </p>
+      <details className="fit-how">
+        <summary>How this is worked out</summary>
+        <p>
+          This is a word-level check: it looks for the job&apos;s words in your CV. Mark anything it
+          missed.
+        </p>
+        <p>
+          Must-haves count for 70 of the 100 and nice-to-haves for 30. Day-to-day responsibilities
+          are counted as nice-to-haves.
+        </p>
+      </details>
       {!analysis.hadSections && (
         <p className="mt-2">
           The job description had no clear requirements section, so we used the lines that say must,
@@ -180,42 +202,28 @@ export function CVFit({
         </p>
       )}
 
-      {must.length > 0 && (
+      {toSort.length > 0 && (
         <div className="fit-list">
           <p>
-            <strong>Must-haves</strong>
+            <strong>Must-haves your CV does not show yet</strong>
           </p>
-          <ul aria-label="Must-haves" className="m-0 list-none p-0">
-            {must.map((r) => (
-              <Requirement
-                key={r.id}
-                requirement={r}
-                override={overrides[r.id]}
-                onOverride={onOverride}
-                complete={complete}
-                canSetAside
-              />
-            ))}
-          </ul>
+          {listOf("Must-haves to look at", toSort, true)}
         </div>
+      )}
+      {shown.length > 0 && (
+        <details className="fit-list">
+          <summary className="mt-3 cursor-pointer text-[11px] font-semibold text-primary">
+            Must-haves in your CV ({shown.length})
+          </summary>
+          {listOf("Must-haves in your CV", shown, true)}
+        </details>
       )}
       {nice.length > 0 && (
         <details className="fit-list" open={must.length === 0}>
           <summary className="mt-3 cursor-pointer text-[11px] font-semibold text-primary">
             Nice-to-haves ({outcome.niceMet} of {outcome.niceTotal} met)
           </summary>
-          <ul aria-label="Nice-to-haves" className="m-0 list-none p-0">
-            {nice.map((r) => (
-              <Requirement
-                key={r.id}
-                requirement={r}
-                override={overrides[r.id]}
-                onOverride={onOverride}
-                complete={complete}
-                canSetAside={false}
-              />
-            ))}
-          </ul>
+          {listOf("Nice-to-haves", nice, false)}
         </details>
       )}
       {ai}

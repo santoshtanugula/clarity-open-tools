@@ -1805,21 +1805,17 @@ legend {
 }
 
 .job-match {
-  scroll-margin-top: 20px;
+  scroll-margin-top: 74px;
   display: grid;
   gap: 24px;
   margin-bottom: 24px;
 }
-.job-match > *,
-.results-single > * {
+.job-match > * {
   min-width: 0;
-}
-.results-single {
-  margin-top: 24px;
 }
 @media (min-width: 761px) {
   .job-match .fit-list ul,
-  .results-single .fix-panel ul {
+  .results-step > .fix-panel ul {
     display: grid;
     grid-template-columns: 1fr 1fr;
     column-gap: 32px;
@@ -2181,34 +2177,74 @@ legend {
 }
 
 /* Jumping around a long page of results. */
+.results-steps {
+  scroll-margin-top: 8px;
+}
 .results-nav {
   position: sticky;
   top: 0;
   z-index: 5;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   margin: 0 0 18px;
   padding: 10px 0;
-  overflow-x: auto;
-  scrollbar-width: none;
   background: var(--background);
-  border-bottom: 1px solid var(--border);
 }
 .results-nav button {
-  flex: 1 0 auto;
-  min-height: 38px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 8px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
   background: none;
   color: var(--muted-foreground);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  white-space: nowrap;
 }
 .results-nav button:hover {
   background: var(--soft-teal);
   color: var(--primary);
+}
+.results-nav button[aria-current] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.results-step {
+  display: grid;
+  gap: 24px;
+  outline: none;
+}
+.results-step[hidden] {
+  display: none;
+}
+.results-steps .results-step > * {
+  min-width: 0;
+  margin-block: 0;
+}
+.next-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  padding: 22px 27px;
+  border-radius: 16px;
+  background: var(--soft-teal);
+}
+.next-step p {
+  font-size: 15px;
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .next-step {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 21px;
+  }
+  .next-step .button {
+    justify-content: center;
+    min-height: 48px;
+  }
 }
 #cv-score,
 #job-match,
@@ -3265,12 +3301,24 @@ legend {
   font-size: 12px;
   color: var(--muted-foreground);
 }
-.line-more summary {
+.fit-how > summary,
+.line-more summary,
+.robot-more > summary {
   width: fit-content;
   padding: 6px 0;
   color: var(--primary);
   font-weight: 550;
   cursor: pointer;
+}
+.fit-how {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.robot-more {
+  margin-top: 14px;
+}
+.robot-more > summary {
+  font-size: 14px;
 }
 .jobs-key {
   display: flex;

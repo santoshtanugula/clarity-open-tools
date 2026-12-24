@@ -42,6 +42,8 @@ export interface CareerSession {
   linkedin: LinkedInChoices;
   /** Every job compared on this visit. */
   jobs: string[];
+  /** The step of the results the person was on. */
+  step: "check" | "fix" | "apply" | "practise";
   /** True once an interview built from this CV has been finished. */
   practised: boolean;
 }
@@ -61,6 +63,7 @@ const EMPTY: CareerSession = {
   letter: {},
   linkedin: {},
   jobs: [],
+  step: "check",
   practised: false,
 };
 

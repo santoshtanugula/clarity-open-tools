@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { CVCheckTool } from "./CVCheckTool";
+import { openStep } from "./open-step";
 import { ProgressPanel } from "./ProgressPanel";
 import { DEMO_CV } from "@/lib/cv/demo";
 import { progressStore, STORAGE_KEY } from "@/lib/progress";
@@ -16,6 +17,7 @@ describe("progress in CV Check", () => {
   it("draws a line once a better version is checked, and keeps it only when asked", () => {
     render(<CVCheckTool />);
     check(OWN_CV);
+    openStep("Practise");
     expect(panel().getByText(/your line starts here/i)).toBeInTheDocument();
     check(
       OWN_CV.replace(
@@ -23,6 +25,7 @@ describe("progress in CV Check", () => {
         "Cut weekly reporting from 6 hours to 2 for 5 leaders by automating it.",
       ),
     );
+    openStep("Practise");
     expect(panel().getByRole("group", { name: "CV score over time" })).toBeInTheDocument();
     expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
 
@@ -40,6 +43,7 @@ describe("progress in CV Check", () => {
     fireEvent.click(screen.getByRole("button", { name: /try a made-up one/i }));
     fireEvent.click(screen.getByRole("button", { name: /check my cv/i }));
     expect(progressStore.get().entries).toEqual([]);
+    openStep("Practise");
     expect(screen.queryByRole("region", { name: "Your progress" })).toBeNull();
   });
 });

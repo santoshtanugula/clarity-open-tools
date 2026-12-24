@@ -3,7 +3,7 @@ import { useAiEnabled } from "./ai/context";
 import { CVAiFit, CVAiLine } from "./CVAi";
 import { CVFit } from "./CVFit";
 import { CVInput, type FileState } from "./CVInput";
-import { CVResults } from "./CVResults";
+import { CVResults, type ResultsStep } from "./CVResults";
 import { CleanCv } from "./CleanCv";
 import { ProgressPanel } from "./ProgressPanel";
 import { ShareCard } from "./ShareCard";
@@ -86,6 +86,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
   const [letter, setLetter] = useState<LetterChoices>(before.letter);
   const [linkedin, setLinkedin] = useState<LinkedInChoices>(before.linkedin);
   const [jobs, setJobs] = useState(before.jobs);
+  const [step, setStep] = useState<ResultsStep>(before.step);
   const [fitShown, setFitShown] = useState(0);
   const fitHeading = useRef<HTMLHeadingElement>(null);
   /** Goes up each time fresh results are ready, to bring them into view. */
@@ -111,6 +112,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       letter,
       linkedin,
       jobs,
+      step,
     });
   }, [
     cvText,
@@ -127,6 +129,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
     letter,
     linkedin,
     jobs,
+    step,
   ]);
 
   const keywords = useMemo(
@@ -200,6 +203,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       setStatus(
         `${lead}Checked ${count(next.lines.length, "line", "lines")}${roles}. Your results are below.`,
       );
+      setStep("check");
       setResultsShown((n) => n + 1);
       return next;
     } catch {
@@ -271,6 +275,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
     setCvError("");
     setFitError("");
     setStatus("These results are for a made-up CV and a made-up job. Replace them with your own.");
+    setStep("check");
     setResultsShown((n) => n + 1);
   };
 
@@ -332,6 +337,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
           ? `Checked your CV against ${count(lines, "line", "lines")} from the job description. Your fit is below.`
           : "We could not find any requirement lines in this job description.",
       );
+      setStep("check");
       setFitShown((n) => n + 1);
     } catch {
       setFitError(
@@ -369,6 +375,8 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
       <CVResults
         review={review}
         headingRef={resultsHeading}
+        step={step}
+        onStep={setStep}
         madeUp={review !== null && isMadeUp(review.text)}
         keywords={
           keywords && keywords.keywords.length > 0 ? (

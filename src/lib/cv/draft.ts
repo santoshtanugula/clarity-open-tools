@@ -202,7 +202,7 @@ export const nameIn = (cv: ParsedCv): string => readHeader(cv.preamble.slice(0, 
 
 /** "Job Responsibilities:" above the bullets of a job tells a reader nothing. */
 const DUTIES_LABEL =
-  /^(?:(?:job|key|main|major|core|roles?|and|&) ){0,4}(?:responsibilit(?:y|ies)|duties)\s?[:–-]{0,2}$/i;
+  /^(?:(?:job|key|main|major|core|roles?|duties|and|&) ){0,4}(?:responsibilit(?:y|ies)|duties)\s?[:–-]{0,2}$/i;
 
 const datesOf = (role: CvRole) =>
   role.startDate ? `${role.startDate} – ${role.endDate ?? ""}`.trim() : "";
