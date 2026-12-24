@@ -849,17 +849,22 @@ input::placeholder {
 }
 .line-evidence p {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
   font-size: 11px;
   color: var(--muted-foreground);
   margin-top: 5px;
 }
 .line-evidence svg {
+  flex: none;
+  width: 14px;
+  align-self: flex-start;
+  margin-top: 0.2em;
   color: var(--primary);
 }
 .line-evidence strong {
+  flex: none;
+  min-width: 4.4em;
   font-weight: 550;
   color: var(--foreground);
   margin-right: 3px;

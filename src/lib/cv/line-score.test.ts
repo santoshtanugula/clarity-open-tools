@@ -17,9 +17,9 @@ describe("lineScore", () => {
     expect(lineScore("   ")).toEqual({ score: 0, has: [], missing: ["Write the line"] });
   });
 
-  it("starts every written line at 2 and lists what is missing, most useful first", () => {
+  it("starts every written line at 1 and lists what is missing, most useful first", () => {
     expect(lineScore("Weekly reporting and regular updates")).toEqual({
-      score: 2,
+      score: 1,
       has: [],
       missing: ALL_MISSING,
     });
@@ -40,7 +40,7 @@ describe("lineScore", () => {
     ["RESPONSIBLE FOR weekly reporting", "responsible for"],
   ])("names the weak opener in %j", (line, opener) => {
     const result = lineScore(line);
-    expect(result.score).toBe(2);
+    expect(result.score).toBe(1);
     expect(result.missing[0]).toBe(`Start with what you did, not "${opener}"`);
     expect(result.has).not.toContain("Starts with what you did");
   });
@@ -61,15 +61,15 @@ describe("lineScore", () => {
     "Rebuilt",
   ])("gives 2 points for the strong verb %s", (verb) => {
     const result = lineScore(`${verb} the regional planning process`);
-    expect(result.score).toBe(4);
+    expect(result.score).toBe(3);
     expect(result.has).toEqual(["Starts with what you did"]);
     expect(result.missing).toEqual(ALL_MISSING.slice(1));
   });
 
   it("gives the same 2 points for any past-tense verb", () => {
-    expect(lineScore("Coordinated the regional planning process").score).toBe(4);
-    expect(lineScore("Spent the year rebuilding the planning process").score).toBe(4);
-    expect(lineScore("coordinated the regional planning process").score).toBe(4);
+    expect(lineScore("Coordinated the regional planning process").score).toBe(3);
+    expect(lineScore("Spent the year rebuilding the planning process").score).toBe(3);
+    expect(lineScore("coordinated the regional planning process").score).toBe(3);
   });
 
   it.each([
@@ -191,12 +191,12 @@ describe("lineScore", () => {
   });
 
   it("adds the points up", () => {
-    // 2 to start + 2 verb + 2 number + 1 size
-    expect(lineScore("Led a team of 8 area managers").score).toBe(7);
-    // 2 to start + 2 verb + 2 number + 1 before/after
-    expect(lineScore("Improved forecast accuracy from 71% to 84%").score).toBe(7);
-    // 2 to start + 2 number + 1 size, and nothing for the weak opener
-    expect(lineScore("Responsible for 40 stores").score).toBe(5);
+    // 1 to start + 2 verb + 2 number + 1 size
+    expect(lineScore("Led a team of 8 area sales officers").score).toBe(6);
+    // 1 to start + 2 verb + 2 number + 1 before/after + 2 what changed + 1 how big
+    expect(lineScore("Improved forecast accuracy from 71% to 84%").score).toBe(9);
+    // 1 to start + 2 number + 1 size, and nothing for the weak opener
+    expect(lineScore("Responsible for 40 stores").score).toBe(4);
   });
 
   it("gives a line with everything the full 10, and never more", () => {
@@ -246,5 +246,64 @@ describe("lineScore", () => {
       const took = performance.now() - started;
       expect(took, `${text.slice(0, 12)}… took ${Math.round(took)} ms`).toBeLessThan(500);
     }
+  });
+});
+
+/** Judged by hand first: what a fair reader would still ask for, and nothing already there. */
+describe("advice on lines from everyday CVs", () => {
+  const VERB = "Start with what you did";
+  const NUMBER = "Add a number";
+  const CHANGE = "Say what changed because of it";
+  const SIZE = "Say how many people, users or stores";
+  const WHO = "Say who it was for";
+  it.each<[string, string[], string[]]>([
+    // line, already there, still missing
+    ["Pass marks rose from 71% to 89% in two years", [NUMBER, CHANGE], [VERB]],
+    ["Reduced loan approval time from 3 days to 4 hours", [VERB, NUMBER, CHANGE, SIZE], [WHO]],
+    ["Grew subscribers 3x (40k → 120k) in 18 months", [NUMBER, CHANGE, WHO], []],
+    ["Cut the AWS bill 31% with spot nodes", [NUMBER, CHANGE], [WHO]],
+    ["Shipped the booking flow; bookings up 18%", [CHANGE], [WHO]],
+    ["Moved 42 services to EKS with zero downtime", [CHANGE, SIZE], []],
+    ["Zero accidents in two years", [CHANGE, NUMBER], [VERB, SIZE]],
+    ["Closed $1.2M in new business, 118% of quota", [CHANGE, SIZE], []],
+    ["Prepared 40 students for JEE, 6 selected", [CHANGE, SIZE, WHO], []],
+    ["We saved Rs. 12 lakh by catching duplicate invoices", [CHANGE, SIZE], []],
+    ["Trained 14 other teachers to record lessons", [SIZE, WHO], [CHANGE]],
+    ["Taking 90 calls per day for bank customers", [SIZE, WHO], [CHANGE]],
+    ["Pick 110 units an hour", [VERB, SIZE], [CHANGE]],
+    ["Lead shifts across a 38-bed home", [VERB, SIZE], [CHANGE]],
+    ["I led two juniors", [VERB, NUMBER, SIZE], [CHANGE]],
+    ["Won £85,000 of funding", [SIZE], [CHANGE]],
+    ["Payroll: Run payroll for 620 employees", [VERB, SIZE, WHO], [CHANGE]],
+    ["Managed 2000 users", [VERB, NUMBER, SIZE, WHO], [CHANGE]],
+    ["Grew to 2000 active users", [NUMBER, SIZE, WHO], []],
+    ["Led a team of 8 members", [VERB, NUMBER, SIZE], [CHANGE, WHO]],
+    ["Hired 12 team members for a new shift", [VERB, SIZE], [CHANGE]],
+    // Nothing here may be praised.
+    ["Opened the office in 2019 across stores", [VERB], [NUMBER, SIZE]],
+    ["Fixed production bugs in 3 weeks", [VERB], [CHANGE, SIZE]],
+    ["Closed the books by the 4th of every month", [VERB], [CHANGE, SIZE]],
+    ["Taught class 10 physics", [VERB], [CHANGE, SIZE]],
+    ["Joined the team in 2019 as an analyst", [], [NUMBER, CHANGE, SIZE]],
+    ["Set up the warehouse and the finance desk", [VERB], [NUMBER, CHANGE, SIZE]],
+    ["Travelled on a two wheeler to every site", [], [NUMBER, SIZE]],
+    ["Moved up to the head office role", [], [NUMBER, CHANGE]],
+  ])("%s", (line, there, lacking) => {
+    const { missing } = lineScore(line);
+    const asks = (what: string) => missing.some((m) => m.startsWith(what));
+    expect(there.filter(asks)).toEqual([]);
+    expect(lacking.filter((what) => !asks(what))).toEqual([]);
+  });
+
+  it("quotes the word to change", () => {
+    expect(lineScore("Conducting safety talks").missing[0]).toBe(
+      'Start with what you did, not "conducting"',
+    );
+  });
+
+  it("does not call a line strong for its size alone", () => {
+    expect(lineScore("Led a team of 8").score).toBeLessThan(7);
+    expect(lineScore("Set up 60 dark stores in 11 months").score).toBeLessThan(7);
+    expect(lineScore("Reduced medication errors from 9 to 2").score).toBeGreaterThanOrEqual(7);
   });
 });

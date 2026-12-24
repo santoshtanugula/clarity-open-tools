@@ -114,7 +114,7 @@ describe("checking pasted text", () => {
     const scores = lines.map((line) =>
       Number(within(line).getByTestId("line-score").textContent?.replace("/10", "")),
     );
-    expect(scores).toEqual([2, 3, 5, 6, 9]);
+    expect(scores).toEqual([1, 2, 4, 6, 9]);
 
     const weakest = within(lines[0] as HTMLElement);
     expect(
@@ -132,8 +132,8 @@ describe("checking pasted text", () => {
   it("shows the average line strength with how it is worked out", () => {
     render(<CVCheckTool />);
     pasteAndCheck(CV_TEXT);
-    // (9 + 2 + 5 + 6 + 3) / 5 = 5, shown as 50 out of 100
-    expect(results().getByTestId("overall-score")).toHaveTextContent("50");
+    // (9 + 1 + 4 + 6 + 2) / 5 = 4.4, shown as 44 out of 100
+    expect(results().getByTestId("overall-score")).toHaveTextContent("44");
     expect(results().getByText("AVERAGE LINE STRENGTH")).toBeInTheDocument();
     expect(
       results().getByText(/average of your 5 line scores, shown out of 100/i),
