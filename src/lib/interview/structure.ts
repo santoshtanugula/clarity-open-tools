@@ -95,19 +95,22 @@ const ACTION_NOW = new RegExp(`\\b(?:i|we)\\s${BETWEEN_WORDS}(?:${DO_NOW})\\b`, 
 /** "When I go home" and "if I ask" set a time or a doubt. They are not steps. */
 const NOT_A_STEP =
   /\b(?:if|when|whenever|before|how|what|where|why|that|should|can) (?:i|we) \w+/gi;
-/** "I sent the wrong price list" is the trouble the story starts with. */
+/** "I sent the wrong price list" is the trouble it starts with. "I fixed the wrong date" is a step. */
 const SLIP =
-  /\b(?:by mistake|wrongly|forgot|(?:made|did) a (?:\w+ )?mistake|sent the wrong|wrong (?:file|price|date|name|order|report|mail|email|customer|person))\b/i;
+  /\b(?:i|we) (?:had |have |also )?(?:forgot|(?:made|did) an? (?:\w+ ){0,2}mistake|(?:sent|gave|wrote|entered|booked|ordered|quoted|typed|mailed|shipped|delivered|printed|paid|deleted) (?:[^\s.!?]+ ){0,4}(?:wrong|by mistake))\b/i;
 /** "And convinced the head of sales": the "I" carries over from the sentence before. */
 const CARRIED_ACTION = new RegExp(`^(?:and |then |so )?(?:${DID}|[a-z]{3,20}ed)\\b`, "i");
 
 const RESULT_OPENING =
   /\b(?:as a result|in the end|by the end|at the end of (?:it|that|the)|the result|the outcome|the impact|because of (?:that|this)|which (?:led|meant|saved|helped)|this (?:led|meant|saved)|that (?:led to|meant|saved)|since then|by (?:the )?(?:final|next|last) \w{3,12}|which resulted|to this day|even today|ever since|eventually|ended up)\b/i;
 const CHANGE =
-  /\b(?:went (?:up|down|from)|came down|came up (?:to|by|from)|(?:fell|dropped|rose|grew|jumped|moved|improved|increased|decreased|reduced|cut|brought|lifted|raised|shrank|doubled|tripled|halved)\b[^.!?]{0,60}?(?:\d|%|percent|half|double)|doubled|tripled|halved|saved|(?:days|weeks|months?|hours) (?:early|ahead)|on time and|under budget|got promoted|was promoted|renewed|signed (?:the|a|off)|stayed with us|is still (?:used|running|there|in use)|still use|now (?:uses?|runs?|follows?|works?)|for the first time|people (?:stopped|started)|(?:is|are) now \w+ing|(?:we|i|they) won|(?:finished|closed|ended) (?:\w+ ){0,3}(?:at|with) |got back|(?:chose|selected|hired) us|\w+ out of \w+|had passed|passed the (?:audit|exam|test|inspection)|(?:issue|problem|matter|complaint|ticket)s? (?:was|were|got|is|are) (?:\w+ly )?(?:solved|resolved|sorted|fixed|closed))\b/i;
+  /\b(?:went (?:up|down|from)|came down|came up (?:to|by|from)|(?:fell|dropped|rose|grew|jumped|moved|improved|increased|decreased|reduced|cut|brought|lifted|raised|shrank|doubled|tripled|halved)\b[^.!?]{0,60}?(?:\d|%|percent|half|double|from (?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w{3,5}teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty)\b)|doubled|tripled|halved|saved|(?:days|weeks|months?|hours) (?:early|ahead)|on time and|under budget|got promoted|was promoted|renewed|signed (?:the|a|off)|stayed with us|is still (?:used|running|there|in use)|still use|now (?:uses?|runs?|follows?|works?)|for the first time|people (?:stopped|started)|(?:is|are) now \w+ing|(?:we|i|they) won|(?:finished|closed|ended) (?:\w+ ){0,3}(?:at|with) |got back|(?:chose|selected|hired) us|\w+ out of \w+|had passed|passed the (?:audit|exam|test|inspection)|(?:issue|problem|matter|complaint|ticket)s? (?:was|were|got|is|are) (?:\w+ly )?(?:solved|resolved|sorted|fixed|closed))\b/i;
 /** Endings told through people: "he never called to complain again", "she thanked us". */
 const PEOPLE =
-  /\b(?:never\b[^.!?]{1,40}\bagain|got (?:it|them|her \w+|his \w+|their \w+) back|without (?:any |a single )(?:\w+ )?(?:issue|problem|complaint|delay|error|bug|mistake)s?|thank(?:ed)? (?:me|us)|wrote (?:me |us )?a (?:\w+ )?(?:letter|review|note)|invited (?:me|us)|came back to us|(?:was|were|is|are) (?:very |so |really |quite )?(?:happy|satisfied|impressed|pleased|relieved))\b/i;
+  /\b(?:never\b[^.!?]{1,40}\bagain|not (?:one|a single) \w+ (?:was|went|came|got|is)|got (?:it|them|her \w+|his \w+|their \w+) back|without (?:any |a single )(?:\w+ )?(?:issue|problem|complaint|delay|error|bug|mistake)s?|thank(?:ed)? (?:me|us)|wrote (?:me |us )?a (?:\w+ )?(?:letter|review|note)|invited (?:me|us)|came back to us|(?:was|were|is|are) (?:very |so |really |quite )?(?:happy|satisfied|impressed|pleased|relieved))\b/i;
+/** "The account grew": a change with no figure. It counts after the last step. */
+const MOVED =
+  /\b(?:improved|grew|increased|decreased|reduced|dropped|fell|rose|resulted|became (?:\w+ )?(?:better|faster|easier|smoother))\b/i;
 /** "She is now leading a team": how a person got on is not something to measure. */
 const PERSON_NOW = /\b(?:he|she) is now\b/i;
 /** Endings told by the first words: "By morning he was stable", "Now the bills come early". */
@@ -141,6 +144,7 @@ export function storyShape(text: string): StoryShape | null {
   const pieces: StoryPiece[] = [];
   let acted = false;
   let previous: StoryPart = "scene";
+  let told = false;
   // "I call them, I usually ask" says what the person does every time, not one time.
   const toldAsNow = generalWords(text).length < SHAPE_LIMITS.minGeneral;
   const isAction = (s: string) =>
@@ -159,7 +163,9 @@ export function storyShape(text: string): StoryShape | null {
     // "Complaints went from 40 to 90" before anyone has done anything is the problem.
     if (
       LESSON.test(plain) ||
-      (acted && (isEnding(plain) || (i > lastStep && ENDED_BADLY.test(plain))))
+      (acted &&
+        (isEnding(plain) ||
+          (i > lastStep && (ENDED_BADLY.test(plain) || (MOVED.test(plain) && !isAction(plain))))))
     )
       part = "result";
     else if (!acted && SLIP.test(plain)) part = "scene";
@@ -170,7 +176,9 @@ export function storyShape(text: string): StoryShape | null {
       acted = true;
     } else if (acted && previous === "action" && CARRIED_ACTION.test(plain)) part = "action";
     else part = previous;
-    previous = part;
+    // "I cut it from nine days to four. It was a mess when I came." The story starts after it.
+    previous = part === "result" && !told ? "scene" : part;
+    told ||= part !== "result";
     const last = pieces[pieces.length - 1];
     if (last?.part === part) {
       last.text += sentence;
@@ -193,14 +201,19 @@ export function storyShape(text: string): StoryShape | null {
 
 const GENERAL =
   /\b(?:i (?:always|usually|generally|normally|typically|often|would usually|try to|tend to|like to|make sure)|usually|generally|in general|whenever|every time)\b/gi;
+const WOULD = /\bi (?:will|would) (?!say\b|like\b)\w+/gi;
 const HEDGE =
   /\b(?:i think|i guess|i suppose|maybe|perhaps|probably|hopefully|i would say|i feel like|not sure)\b/gi;
 
 const all = (text: string, pattern: RegExp) =>
   [...text.replace(/[’‘]/g, "'").matchAll(pattern)].map((m) => m[0]);
 
-/** Words that show the answer is about what usually happens, not about one time. */
-export const generalWords = (text: string) => all(text, GENERAL);
+/** Words that show the answer is about what usually happens or would, not about one time. */
+export const generalWords = (text: string) => [
+  ...all(text, GENERAL),
+  // "Next time I will check" at the end of a real story is a lesson, so a story is left alone.
+  ...(ACTION.test(text) ? [] : all(text, WOULD)),
+];
 /** Words that make a claim sound unsure. */
 export const hedgeWords = (text: string) => all(text, HEDGE);
 
@@ -227,7 +240,10 @@ export function endingOf(text: string, shape: StoryShape | null): string | null 
           )}…`;
   }
   const did = shape.pieces.filter((p) => p.part === "action").map((p) => p.text);
-  return (CHANGE.exec(did.join(" ")) ?? LED_TO.exec(did.join(" ")))?.[0] ?? null;
+  return (
+    (CHANGE.exec(did.join(" ")) ?? LED_TO.exec(did.join(" ")) ?? MOVED.exec(did.join(" ")))?.[0] ??
+    null
+  );
 }
 
 const FIGURE =
@@ -261,7 +277,7 @@ export function nextQuestion(answer: {
   if (generalWords(text).length >= SHAPE_LIMITS.minGeneral && !shape?.firstAction)
     return {
       text: "Can you give me one real example of that?",
-      why: "You described what you usually do.",
+      why: "You described what you usually do, or would do.",
     };
   if (weCount >= 3 && weCount > 2 * iCount)
     return {

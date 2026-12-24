@@ -431,7 +431,7 @@ export function analyseAnswer(
       add(
         "general-talk",
         "improve",
-        `You spoke about what usually happens ("${general[0]}", ${times(general.length)} in all). Choose one time and tell that story.`,
+        `You spoke about what usually happens, or would ("${general[0]}", ${times(general.length)} in all). Choose one time and tell that story.`,
       );
     }
     if (shape && shape.firstAction === null) {
@@ -448,7 +448,12 @@ export function analyseAnswer(
         "improve",
         `${shape.share.scene}% of this answer is background. What you did starts after ${plural(shape.wordsBeforeAction ?? 0, "word")}. Set the scene in two sentences, then say what you did.`,
       );
-    } else if (shape && shape.share.result > 0 && shape.share.scene <= SHAPE_LIMITS.goodScene) {
+    } else if (
+      shape &&
+      shape.pieces[0]?.part !== "result" &&
+      shape.share.result > 0 &&
+      shape.share.scene <= SHAPE_LIMITS.goodScene
+    ) {
       add(
         "shape-good",
         "good",

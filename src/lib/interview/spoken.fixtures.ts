@@ -229,3 +229,85 @@ export const UNSEEN_SPOKEN: SpokenAnswer[] = [
     next: "How did you measure that result?",
   },
 ];
+
+/** Easy to praise by mistake: a happy manager in the middle, "now I am…", "I will…". */
+export const TRICKY_SPOKEN: SpokenAnswer[] = [
+  {
+    id: "the manager is happy, the story has no end",
+    text: "Our store had a big stock of winter jackets left in February. I told my manager that we should bundle them with caps and he was happy with the idea. I made the posters myself and I spoke to the two people at the till. I also moved the jackets to the front of the shop near the door.",
+    parts: [
+      ["scene", "Our store"],
+      ["action", "I told my manager"],
+    ],
+    ended: false,
+    number: "two",
+    next: "And what came of it?",
+  },
+  {
+    id: "now I am looking for a job is no result",
+    text: "I am a commerce graduate and I live in Nagpur with my parents. I joined a small audit firm after college and I worked there for two years. I prepared returns for about forty clients. Now I am looking for a bigger firm where I can learn more about company audits and move to a better role.",
+    parts: [
+      ["scene", "I am a commerce"],
+      ["action", "I prepared"],
+    ],
+    ended: false,
+    number: "forty",
+    next: "And what came of it?",
+  },
+  {
+    id: "the customer closed his shop",
+    text: "We had one client who was always late with payments and my team was tired of it. I called him every week and I sent him the statement each time. He promised many times. In the end he closed his shop and we lost the money, around two lakhs, and I had to write it off.",
+    parts: [
+      ["scene", "We had one client"],
+      ["action", "I called him"],
+      ["result", "In the end he"],
+    ],
+    ended: true,
+    number: "two lakhs",
+    next: "What would you do differently now?",
+  },
+  {
+    id: "two people left at the start",
+    text: "Two cooks left in the same week just before the wedding season. I called an agency and I asked my old colleagues for names. I cooked on the line myself for ten days. We served all eleven weddings and not one plate went out late.",
+    parts: [
+      ["scene", "Two cooks left"],
+      ["action", "I called an agency"],
+      ["result", "We served all"],
+    ],
+    ended: true,
+    number: "eleven",
+    next: "What did you learn from it?",
+  },
+  {
+    id: "opens with the result",
+    text: "I cut the time to close the books from nine days to four. It was a mess when I came. Every branch sent its own format and people were working Sundays. I made one template and I trained every branch on a call. I also stopped two reports that nobody was reading.",
+    parts: [
+      ["result", "I cut the time"],
+      ["scene", "It was a mess"],
+      ["action", "I made one template"],
+    ],
+    ended: true,
+    number: "nine",
+    next: "How did you measure that result?",
+  },
+  {
+    id: "what I would do",
+    text: "If I face an angry customer I will first listen to him and I will not interrupt. Then I will say sorry for the trouble and I will check the order. If it is our mistake I will replace it. If it is not I will explain him politely and I will offer some help so that he feels respected.",
+    parts: [["scene", "If I face"]],
+    ended: false,
+    number: null,
+    next: "Can you give me one real example of that?",
+  },
+  {
+    id: "a deadline is not an ending",
+    text: "The auditors asked for three years of invoices and half of them were in boxes. They wanted it by Friday. I split the boxes between four of us and I made a list of what was missing. I called the old accountant for the rest. We gave the full set on Thursday evening and they closed the audit with no remarks.",
+    parts: [
+      ["scene", "The auditors"],
+      ["action", "I split the boxes"],
+      ["result", "We gave the full set"],
+    ],
+    ended: true,
+    number: "four",
+    next: "How big was the difference?",
+  },
+];
