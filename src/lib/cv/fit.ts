@@ -533,7 +533,7 @@ primary desired preferred after additional technical professional educational ed
 skills skill experience and what whats you youll will ll need bring we are were re looking for must have haves
 should nice good to bonus plus points responsibilities responsibility duties do be doing who about us company
 benefits perks offer why join in this is a an ideal candidate profile competencies knowledge abilities day
-needs overview summary description eligibility criteria it takes expect from expected desirable advantage mandatory
+needs jd overview summary description eligibility criteria it takes expect from expected desirable advantage mandatory
 functional behavioural behavioral accountabilities result areas deliverables tasks scope of work location
 compensation salary how apply expertise attributes traits personal other general specific position purpose
 objectives team life at culture values tools technologies tech stack on hands great would make success
@@ -555,7 +555,7 @@ const NICE_HEADING =
 const IGNORED_HEADING =
   /\b(about us|about the company|about company|who we are|benefits|perks|what we offer|why join|why us|compensation|salary|location|how to apply|our values|our culture|life at|company overview|whats in it for you|what you ?(?:ll|will)? get|equal opportunity|equal opportunities|equal employment opportunity|diversity|our commitment|disclaimer|privacy notice|rewards)\b/;
 const DUTIES_HEADING =
-  /\b(responsibilit(y|ies)|duties|what you ?(will|ll)? ?(do|be doing|own)|^you ?(?:ll|will)? ?(?:own|do|be doing)|what youll (do|be doing|own)|the role|your role|about the role|role overview|role summary|role description|job description|job summary|day to day|accountabilities|key result areas|deliverables|tasks|scope of work|position purpose)\b/;
+  /\b(responsibilit(y|ies)|duties|what you ?(will|ll)? ?(do|be doing|own)|^you ?(?:ll|will)? ?(?:own|do|be doing)|what youll (do|be doing|own)|the role|your role|about the role|role overview|role summary|role description|job description|^jd$|job summary|day to day|accountabilities|key result areas|deliverables|tasks|scope of work|position purpose)\b/;
 const MUST_HEADING =
   /\b(requirements?|required|qualifications?|must haves?|skills|eligibility|essentials?|mandatory|competencies|candidate profile|ideal candidate|who you are|about you|what you ?(will|ll)? ?(need|bring)|what youll (need|bring)|what we (?:need|ask|expect|want)|what we are looking for|what were looking for|what we are after|what were after|who we are looking for|what it takes|you should have|you have|experience|education|expertise|your profile)\b/;
 

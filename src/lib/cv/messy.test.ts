@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ABROAD } from "./abroad.fixtures";
 import { withCapitals } from "./capitals";
 import { buildDraft, draftToText, leftOut } from "./draft";
+import { EVERYDAY } from "./everyday.fixtures";
 import { analyseFit, experienceMonths } from "./fit";
 import { matchKeywords } from "./keywords";
 import { letterFacts } from "./letter";
@@ -13,7 +14,7 @@ import { pointsFromProse } from "./role-lines";
 const NOW = new Date(2026, 11, 24);
 
 describe("CVs and job posts as people paste them", () => {
-  describe.each([...MESSY, ...ABROAD])("$id", (it_) => {
+  describe.each([...MESSY, ...ABROAD, ...EVERYDAY])("$id", (it_) => {
     const cv = parseCv(it_.cv);
     const draft = buildDraft(cv);
     const text = draftToText(draft);

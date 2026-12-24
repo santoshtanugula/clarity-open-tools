@@ -133,6 +133,17 @@ function toLines(text: string): string[] {
   return out;
 }
 
+/**
+ * Some people keep every heading in small letters, by choice: "about", "experience", "tools".
+ * Three or more of them standing alone cannot be chance, so each gets its capital.
+ */
+function headingsWithCapitals(lines: string[]): string[] {
+  const upper = (line: string) => line.charAt(0).toUpperCase() + line.slice(1);
+  const small = (line: string) =>
+    /^[a-z][a-z &]{2,30}:?$/.test(line) && headingKind(upper(line)) !== null;
+  return lines.filter(small).length >= 3 ? lines.map((l) => (small(l) ? upper(l) : l)) : lines;
+}
+
 /** Sub-headings people put inside a role. They never start a new section. */
 const ROLE_SUBHEADINGS = new Set([
   "responsibilities",
@@ -184,7 +195,7 @@ const startsWithDeed = (line: string) => /^[A-Z]/.test(line) && firstPerson(line
 function continues(previous: string, next: string, wrapWidth: number): boolean {
   if (!previous || !next) return false;
   // "12th passed in 2016" under "10th passed in 2014" is the next exam.
-  if (/^(?:10|12)th\b/i.test(next)) return false;
+  if (/^(?:(?:10|12)th|class (?:x|xi|xii|10|12))\b/i.test(next)) return false;
   if (/^[a-z0-9₹$%(]/.test(next)) return true;
   if (JOINING_END.test(previous.slice(-12))) return true;
   // A line that ran right up to the edge of the page and did not finish its sentence.
@@ -197,7 +208,7 @@ export function usualWrapWidth(lines: string[]): number {
   if (lengths.length < 8) return Infinity;
   lengths.sort((a, b) => a - b);
   const width = lengths[Math.floor(lengths.length * 0.9)] ?? Infinity;
-  return width >= 60 ? width : Infinity;
+  return width >= 70 ? width : Infinity;
 }
 
 // ---------------------------------------------------------------------------
@@ -290,7 +301,13 @@ function readRoles(lines: string[], wrapWidth: number): RolesFound {
     } else {
       for (let j = i + 1, taken = 0; j < lines.length && taken < 2; j++, taken++) {
         const line = lines[j] ?? "";
-        if (kinds[j] !== "text" || !looksLikeTitle(line) || isSubHeading(line)) break;
+        if (
+          kinds[j] !== "text" ||
+          !looksLikeTitle(line) ||
+          isSubHeading(line) ||
+          startsWithDeed(line)
+        )
+          break;
         headingOf[j] = i;
       }
     }
@@ -412,7 +429,9 @@ function readRoles(lines: string[], wrapWidth: number): RolesFound {
     // With no bullet marks under a role, each sentence-like line is a bullet.
     const fromPlain = d.plain
       .map((run) => run.join(" "))
-      .filter((t) => words(t).length >= MIN_BULLET_WORDS && !looksLikeTitle(t));
+      .filter(
+        (t) => words(t).length >= MIN_BULLET_WORDS && (!looksLikeTitle(t) || startsWithDeed(t)),
+      );
     const bullets = (d.marked.length ? d.marked : fromPlain).filter(longEnough);
     return {
       heading: d.parts.join(", "),
@@ -686,7 +705,7 @@ export function parseCv(text: string): ParsedCv {
   const source = String(text ?? "");
   const truncated = source.length > MAX_CHARS;
   const lines = plainRoleLines(
-    toLines(withCapitals(truncated ? source.slice(0, MAX_CHARS) : source)),
+    headingsWithCapitals(toLines(withCapitals(truncated ? source.slice(0, MAX_CHARS) : source))),
   );
   const wrapWidth = usualWrapWidth(lines);
 

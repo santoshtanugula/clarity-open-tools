@@ -82,6 +82,9 @@ const HEADING_NAMES: Record<SectionKind, string[]> = {
     "roles held",
     "internship",
     "internships",
+    "internship training",
+    "internship and training",
+    "internships training",
     "internships and training",
     "work experience and achievements",
     "experience and achievements",
@@ -165,6 +168,9 @@ const HEADING_NAMES: Record<SectionKind, string[]> = {
     "academic projects",
     "personal projects",
     "project details",
+    "project profile",
+    "projects profile",
+    "projects handled",
     "project",
     "academic project",
     "final year project",
@@ -288,6 +294,8 @@ export function headingKind(line: string): SectionKind | null {
   if (!firstLetter || firstLetter[0] !== firstLetter[0].toUpperCase()) return null;
   const key = headingKey(line);
   if (!key) return null;
+  // "Project #1" and "Project 2:" are one project each, not the part that holds them.
+  if (key === "project" && /\d/.test(line)) return null;
   // "E X P E R I E N C E": letters spaced out for show.
   if (/^(?:[a-z] ){3,40}[a-z]$/.test(key))
     return SQUASHED_LOOKUP.get(key.replace(/ /g, "")) ?? null;

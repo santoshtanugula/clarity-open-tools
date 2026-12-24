@@ -130,7 +130,7 @@ ATS | applicant tracking system | applicant tracking systems > Greenhouse ; =Lev
 test automation | automated testing | automation testing | automated tests | automated test > Selenium | Selenium WebDriver ; Cypress ; Playwright ; Appium ; TestNG ; Katalon
 version control | version control systems | source control > =Git ; GitHub ; GitLab ; Bitbucket
 agile | agile methodology | agile methodologies | agile ways of working | agile delivery > =Scrum | scrum master ; Kanban ; sprint planning | sprints ; SAFe agile | Scaled Agile
-containers | containerisation | containerization | container orchestration > Docker ; Kubernetes | K8s ; OpenShift ; Helm charts
+containers | containerisation | containerization | container orchestration > Docker ; Kubernetes | K8s | ~EKS | ~AKS | ~GKE ; OpenShift ; Helm charts
 infrastructure automation | configuration management tools > Terraform ; CloudFormation ; Ansible ; Pulumi
 CI/CD tools | CI tools | build pipelines > Jenkins ; GitHub Actions ; GitLab CI ; CircleCI ; Azure DevOps
 monitoring tools | observability | observability tools > Datadog ; Grafana ; Prometheus ; New Relic ; Splunk

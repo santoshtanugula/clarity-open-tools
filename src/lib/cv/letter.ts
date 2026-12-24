@@ -114,7 +114,7 @@ export function headingParts(heading: string): { title: string; company: string 
 const NOBODY = { title: "", company: "" };
 /** "NORTHWIND CEMENT LTD" is printed as "Northwind Cement Ltd". One word or a field is left out. */
 function named(company: string): string {
-  if (/^client:/i.test(company)) return "";
+  if (/^(?:client:|project\b)/i.test(company)) return "";
   if (company.split(" ").length > 6 || FIELD.test(company)) return "";
   return unshouted(company);
 }

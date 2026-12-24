@@ -102,7 +102,7 @@ function skillsOf(draft: CvDraft, wanted: string[]): string[] {
   const out = new Map<string, string>();
   const ids = new Set<string>();
   for (const name of [...wanted, ...listed, ...work].flatMap((n) => n.split(PARTED))) {
-    const found = skillsIn(name);
+    const found = skillsIn(name.replace(/\s*\(.*$/, ""));
     // "Excel" and "MS Excel" are one skill. "Excel, pivot tables" typed as one is kept whole.
     const id = found.length === 1 && found[0] ? found[0].skill.id : keyOf(name);
     if (ids.has(id) || out.has(keyOf(name)) || isPrivate(name) || DONE.test(name)) continue;
@@ -143,7 +143,9 @@ function studyOf(draft: CvDraft): string {
   const first = lines.find((l) => DEGREE.test(l)) ?? "";
   return bare(
     first.replace(/[\s(,–—-]*\b(?:19|20)\d{2}\b.*$/, "").replace(/\s*\d[\d.]*\s?%.*$/, ""),
-  ).slice(0, 100);
+  )
+    .replace(/\s(?:in|on|from|year|passed)$/i, "")
+    .slice(0, 100);
 }
 
 /** Puts parts together until the next one would not fit. */

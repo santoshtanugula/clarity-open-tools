@@ -54,7 +54,7 @@ export interface Tailoring {
 
 /** Fields of business and things that are measured. True of a job, but nobody lists them as a skill. */
 export const NOT_A_SKILL = new Set(
-  "KPI OKR B2B B2C SLA ROI NPS CSAT TAT CTR CAC LTV attrition ICU OPD FMCG BFSI edtech fintech SaaS 3PL".split(
+  "KPI OKR B2B B2C SLA ROI NPS CSAT TAT CTR CAC LTV attrition ICU OPD FMCG BFSI HRBP edtech fintech SaaS 3PL".split(
     " ",
   ),
 );
