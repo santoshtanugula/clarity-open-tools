@@ -193,8 +193,8 @@ describe("lineScore", () => {
   it("adds the points up", () => {
     // 1 to start + 2 verb + 2 number + 1 size
     expect(lineScore("Led a team of 8 area sales officers").score).toBe(6);
-    // 1 to start + 2 verb + 2 number + 1 before/after + 2 what changed
-    expect(lineScore("Improved forecast accuracy from 71% to 84%").score).toBe(8);
+    // 1 to start + 2 verb + 2 number + 1 before/after + 2 what changed + 1 how big
+    expect(lineScore("Improved forecast accuracy from 71% to 84%").score).toBe(9);
     // 1 to start + 2 number + 1 size, and nothing for the weak opener
     expect(lineScore("Responsible for 40 stores").score).toBe(4);
   });
@@ -259,7 +259,7 @@ describe("advice on lines from everyday CVs", () => {
   it.each<[string, string[], string[]]>([
     // line, already there, still missing
     ["Pass marks rose from 71% to 89% in two years", [NUMBER, CHANGE], [VERB]],
-    ["Reduced loan approval time from 3 days to 4 hours", [VERB, NUMBER, CHANGE], [SIZE]],
+    ["Reduced loan approval time from 3 days to 4 hours", [VERB, NUMBER, CHANGE, SIZE], [WHO]],
     ["Grew subscribers 3x (40k → 120k) in 18 months", [NUMBER, CHANGE, WHO], []],
     ["Cut the AWS bill 31% with spot nodes", [NUMBER, CHANGE], [WHO]],
     ["Shipped the booking flow; bookings up 18%", [CHANGE], [WHO]],
@@ -275,9 +275,15 @@ describe("advice on lines from everyday CVs", () => {
     ["I led two juniors", [VERB, NUMBER, SIZE], [CHANGE]],
     ["Won £85,000 of funding", [SIZE], [CHANGE]],
     ["Payroll: Run payroll for 620 employees", [VERB, SIZE, WHO], [CHANGE]],
+    ["Managed 2000 users", [VERB, NUMBER, SIZE, WHO], [CHANGE]],
+    ["Grew to 2000 active users", [NUMBER, SIZE, WHO], []],
+    ["Led a team of 8 members", [VERB, NUMBER, SIZE], [CHANGE, WHO]],
+    ["Hired 12 team members for a new shift", [VERB, SIZE], [CHANGE]],
     // Nothing here may be praised.
+    ["Opened the office in 2019 across stores", [VERB], [NUMBER, SIZE]],
     ["Fixed production bugs in 3 weeks", [VERB], [CHANGE, SIZE]],
     ["Closed the books by the 4th of every month", [VERB], [CHANGE, SIZE]],
+    ["Taught class 10 physics", [VERB], [CHANGE, SIZE]],
     ["Joined the team in 2019 as an analyst", [], [NUMBER, CHANGE, SIZE]],
     ["Set up the warehouse and the finance desk", [VERB], [NUMBER, CHANGE, SIZE]],
     ["Travelled on a two wheeler to every site", [], [NUMBER, SIZE]],

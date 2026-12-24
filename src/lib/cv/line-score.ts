@@ -46,7 +46,7 @@ const BEFORE_AFTER =
 const TIME =
   "(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|yrs?|times)\\b";
 const NOT_PLURAL =
-  "(?:is|was|has|as|this|his|its|across|less|plus|class|process|business|previous|various|gross|access|success|sales)\\b";
+  "(?:is|was|has|as|this|his|its|across|less|plus|class|process|business|previous|various|gross|access|success|sales|maths|physics|mathematics|economics|electronics|analytics|logistics|always|thus)\\b";
 const MANY =
   "(?:[a-z][a-z-]{1,20}s|people|staff|children|men|women|crew|personnel|equipment|cattle)";
 /**
@@ -80,7 +80,14 @@ const FOR_WHOM = /\b(client|customer|for (a|an|the) [a-z]{1,40}|for [A-Z][a-zA-Z
 const SERVED =
   /\b(?:clients|customers|students|pupils|patients|guests|users|residents|children|families|teachers|nurses|workers|employees|joiners|joinees|hires|starters|subscribers|members|passengers|shoppers|merchants|retailers|businesses|candidates)\b|\b(?:used|adopted) (?:\w+ )?by [a-z\d]/i;
 
-const YEAR = /\b(19|20)\d{2}\b/g;
+/** "A team of 8 members" is the person's own team, not who the work was for. */
+const OWN_TEAM = /\bteams? (?:of \w{1,12}\+?(?: [a-z-]{2,20}){0,2}|members)/gi;
+
+/** 2019 is a year. 2000 in "2000 users" and "2000 active users" is a count. */
+const YEAR = new RegExp(
+  `\\b(?:19|20)\\d{2}\\b(?!\\+?\\s(?:(?:active|daily|new|paying|monthly|more|different)\\s)?(?!${TIME}|${NOT_PLURAL})${MANY}\\b)`,
+  "g",
+);
 const METRIC = new RegExp(
   `\\d|₹|\\$|%|\\b(?:crore|lakh|million|billion|thousand|double[ds]?|tripled?|halved)\\b|\\b${SMALL_NUMBER} (?!wheeler)[a-z]`,
   "i",
@@ -146,14 +153,15 @@ export function lineScore(text: string): LineScore {
     missing.push("Say what changed because of it");
   }
 
-  if (REACH.test(line.replace(YEAR, ""))) {
+  // "From 71% to 89%" shows how big the change was, so nobody is asked for a head count.
+  if (REACH.test(line.replace(YEAR, "")) || (MOVED.test(line) && DIGIT_TO_DIGIT.test(line))) {
     score += 1;
     has.push("Shows how big");
   } else {
     missing.push("Say how many people, users or stores");
   }
 
-  if (FOR_WHOM.test(line) || SERVED.test(line)) {
+  if (FOR_WHOM.test(line) || SERVED.test(line.replace(OWN_TEAM, " "))) {
     score += 1;
     has.push("Says who it was for");
   } else {

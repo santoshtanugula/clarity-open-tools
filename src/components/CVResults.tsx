@@ -78,14 +78,16 @@ function Line({
         <p>
           <Check size={14} />
           <strong>Has</strong>{" "}
-          {line.has.length ? line.has.join(" · ") : "Nothing from our list yet"}
+          <span>{line.has.length ? line.has.join(" · ") : "Nothing from our list yet"}</span>
         </p>
         <p>
           <Circle size={12} />
           <strong>Missing</strong>{" "}
-          {line.missing.length
-            ? line.missing.slice(0, FIRST_MISSING).join(" · ")
-            : "Nothing. This line has it all."}
+          <span>
+            {line.missing.length
+              ? line.missing.slice(0, FIRST_MISSING).join(" · ")
+              : "Nothing. This line has it all."}
+          </span>
         </p>
         {line.missing.length > FIRST_MISSING && (
           <details className="line-more">

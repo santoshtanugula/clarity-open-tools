@@ -444,15 +444,15 @@ describe("overallSummary", () => {
   it("shows the average line score out of 100 with honest wording", () => {
     const lines = scoreLines([
       "Led a team of 8 area managers", // 6
-      "Improved forecast accuracy from 71% to 84%", // 8
+      "Improved forecast accuracy from 71% to 84%", // 9
       "Responsible for weekly reporting", // 1
       "Rebuilt the planning process", // 3
     ]);
-    expect(lines.map((l) => l.score)).toEqual([6, 8, 1, 3]);
+    expect(lines.map((l) => l.score)).toEqual([6, 9, 1, 3]);
     const summary = overallSummary(lines, tidy());
     expect(summary).toMatchObject({
       kind: "scored",
-      score: 45,
+      score: 48,
       linesChecked: 4,
       strongLines: 1,
       label: "Average line strength",
