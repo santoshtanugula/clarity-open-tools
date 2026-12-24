@@ -13,7 +13,7 @@ Check your CV line by line. Practise interviews out loud. No sign-up, and your C
 
 <br><br>
 
-<img src="docs/screenshots/demo.gif" alt="Demo: pasting a made-up CV into CV Check on a phone, then scrolling through its score and line-by-line review" width="300">
+<img src="docs/screenshots/demo.gif" alt="Demo on a phone: a made-up CV checked against a job, then the clean CV, the cover letter, the LinkedIn profile and the interview questions" width="300">
 &nbsp;&nbsp;
 <img src="docs/screenshots/mock-interview-phone.png" alt="Mock Interview on a phone: pick a role, a round and how many questions" width="300">
 
@@ -21,7 +21,7 @@ Check your CV line by line. Practise interviews out loud. No sign-up, and your C
 
 <br><br>
 
-<img src="docs/screenshots/cv-check-results.png" alt="CV Check on a laptop: every line of a made-up CV scored out of 10, with what each line has and what it is missing" width="760">
+<img src="docs/screenshots/cv-check-results.png" alt="CV Check on a laptop: how a made-up CV fits a job, and which of the job's keywords it shows" width="760">
 
 **If these tools help you, a ⭐ helps other job seekers find them.**
 
@@ -39,6 +39,8 @@ Made by [Clarity Lane](https://claritylane.me).
 Both tools also have [optional AI features](#ai-features-optional): an interviewer who asks a follow-up on what you said, a review of each answer with a stronger version, two stronger versions of any CV line, and a plain explanation of your job fit.
 
 ## CV → job → interview
+
+Your results come in four short steps: **Check, Fix, Apply, Practise**. Each one ends with a button to the next.
 
 1. **CV Check** reads your CV and scores every line.
 2. Paste a job post: each keyword turns green (your CV says it), amber (said another way) or red (missing), with the CV line behind it.
@@ -63,6 +65,7 @@ No model decides your score. Each part is a plain rule with made-up examples you
 | [Cover letter](src/lib/cv/letter.ts)                      | Turns CV lines into sentences the person can say ("Led a team" becomes "I led a team"), picks the ones that answer the job, and lists what it did not claim                                    | [CV lines and job posts, some written after the rules](src/lib/cv/letter.test.ts)                         |
 | [CVs as people paste them](src/lib/cv/capitals.ts)        | Reads a CV typed without capitals, work told in paragraphs, projects for clients, and job posts forwarded on a phone; only the size of letters ever changes                                    | [Eleven messy made-up CVs with their jobs, by hand](src/lib/cv/messy.fixtures.ts)                         |
 | [Which job first](src/lib/cv/compare-jobs.ts)             | Puts several jobs in order for one CV, and finds the one missing skill that would better the verdict on most of them, by comparing each job again as if the CV had it                          | [Four made-up jobs, by hand](src/lib/cv/compare-jobs.test.ts)                                             |
+| [CVs from everywhere](src/lib/cv/abroad.fixtures.ts)      | Reads bio-data forms, US and Gulf layouts, two columns on one line, arrows for bullets, and a job post that asks for everything in one sentence                                                | [Eight CVs and jobs, by hand](src/lib/cv/abroad.fixtures.ts)                                              |
 | [LinkedIn profile](src/lib/cv/linkedin.ts)                | Writes headlines, an About section and the text for each job from CV lines, within LinkedIn's limits, and leaves phone numbers and emails out                                                  | [Every number checked against the CV](src/lib/cv/linkedin.test.ts)                                        |
 | [LinkedIn's own PDF](src/lib/cv/linkedin-file.ts)         | Puts a "Save to PDF" file back in the order of a CV: which column is which, and which posts belong to one company                                                                              | [Two files, by hand](src/lib/cv/linkedin-file.fixtures.ts)                                                |
 | [Interview answers](src/lib/interview/structure.ts)       | How much was background, what you did and what changed, and the question likely to come next                                                                                                   | [13 answers, split by hand](src/lib/interview/structure.fixtures.ts)                                      |

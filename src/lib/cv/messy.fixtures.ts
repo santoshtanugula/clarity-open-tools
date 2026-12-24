@@ -207,7 +207,7 @@ Requirements
     mustMissing: ["Kubernetes and Terraform", "PostgreSQL performance tuning"],
     shows: ["Java", "Kafka", "backend systems", "Event-driven systems"],
     lacks: ["Kubernetes", "Terraform"],
-    clean: ["Languages : Java, SQL, JavaScript", "Hyderabad | 98000 00004 | imran.s@example.com"],
+    clean: ["Languages: Java, SQL, JavaScript", "Hyderabad | 98000 00004 | imran.s@example.com"],
     cv: `IMRAN SHEIKH
 Senior Software Engineer
 Hyderabad ● 98000 00004 ● imran.s@example.com

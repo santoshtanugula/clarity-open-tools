@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { ABROAD } from "./abroad.fixtures";
 import { withCapitals } from "./capitals";
 import { buildDraft, draftToText, leftOut } from "./draft";
 import { analyseFit, experienceMonths } from "./fit";
@@ -12,7 +13,7 @@ import { pointsFromProse } from "./role-lines";
 const NOW = new Date(2026, 11, 24);
 
 describe("CVs and job posts as people paste them", () => {
-  describe.each(MESSY)("$id", (it_) => {
+  describe.each([...MESSY, ...ABROAD])("$id", (it_) => {
     const cv = parseCv(it_.cv);
     const draft = buildDraft(cv);
     const text = draftToText(draft);
@@ -99,6 +100,38 @@ describe("found in review", () => {
     expect(months("Store Manager, Gap Retail")).toBe(48);
     expect(months("Career Break, Family")).toBeUndefined();
     expect(months("Maternity Break")).toBeUndefined();
+  });
+});
+
+describe("what a job asks in one line", () => {
+  const asked = (job: string) =>
+    analyseFit(job, parseCv(""), "", NOW).requirements.map((r) => r.text);
+
+  it("takes several things apart", () => {
+    expect(
+      asked("Required: NEBOSH IGC, minimum 5 years in construction, and a valid driving licence"),
+    ).toEqual(["NEBOSH IGC", "minimum 5 years in construction", "a valid driving licence"]);
+  });
+
+  it.each([
+    "Skills: Excel, SAP, Tally",
+    "Required: Java, strong SQL skills, or solid Python experience",
+  ])("keeps a list or a choice whole: %s", (line) => expect(asked(line)).toHaveLength(1));
+
+  it("does not take the title, the employer or the place of a short message for a need", () => {
+    const job = "Java Developer\nContoso Labs\nRemote\nAt least 3 years of experience\nJava";
+    expect(asked(job)).toEqual(["At least 3 years of experience", "Java"]);
+    expect(asked("Office Assistant\nKnowledge of Tally\n2 yrs experience preferred")).toEqual([
+      "Knowledge of Tally",
+      "2 yrs experience preferred",
+    ]);
+  });
+
+  it("does not take the pay for something asked", () => {
+    const job =
+      "Requirements\n- $21.50/hr\n- Salary: £34,000 - £37,000 per annum\n- ₹8 lakh per year";
+    expect(asked(job)).toEqual([]);
+    expect(asked("Requirements\n- Managed a budget of $1M+ a year")).toHaveLength(1);
   });
 });
 

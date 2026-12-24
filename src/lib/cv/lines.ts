@@ -5,8 +5,8 @@
  * symbols that PDF fonts turn bullets into, a lone "o", and "1." or "2)".
  */
 const BULLET_MARK =
-  /^(?:[•*·▪◦‣▸►■□●○◆◇❖➢➤✓✔→⁃∙‧»§\uE000-\uF8FF]\s{0,3}|[-–—](?:\s{1,3}|(?=[A-Za-z₹$(]))|o\s(?=[A-Z])|\(?\d{1,2}[.)]\s{1,3})(?=\S)/u;
-export const LONE_BULLET = /^(?:[•*·▪◦‣▸►■□●○◆◇❖➢➤✓✔→⁃∙‧»§\uE000-\uF8FF–—-]|o)$/u;
+  /^(?:[•*·▪◦‣▸►■□●○◆◇❖➢➤➔➜✓✔→↳▶▷★☆✦⁃∙‧»§\uE000-\uF8FF]\s{0,3}(?![★☆])|>{1,2}\s{1,3}|[-–—](?:\s{1,3}|(?=[A-Za-z₹$(]))|o\s(?=[A-Z])|\(?\d{1,2}[.)]\s{1,3})(?=\S)/u;
+export const LONE_BULLET = /^(?:[•*·▪◦‣▸►■□●○◆◇❖➢➤➔➜✓✔→↳▶▷★☆✦⁃∙‧»§\uE000-\uF8FF–—-]|o)$/u;
 
 export const isBulletLine = (line: string) => BULLET_MARK.test(line);
 
@@ -14,6 +14,10 @@ export const isBulletLine = (line: string) => BULLET_MARK.test(line);
 export const stripBullet = (line: string) => line.replace(BULLET_MARK, "").trim();
 
 export const words = (line: string) => line.split(" ").filter(Boolean);
+
+/** Words that say a line names a job. */
+export const TITLE_WORD =
+  /\b(manager|lead|leader|engineer|analyst|director|head|consultant|executive|specialist|designer|developer|officer|associate|architect|president|vp|avp|svp|partner|scientist|accountant|coordinator|administrator|recruiter|writer|editor|controller|strategist|owner|representative|advis[eo]r|buyer|planner|supervisor|counsel|marketer|auditor|trainer|teacher|professor|nurse|pharmacist|programmer|tester|clerk|cashier|assistant|intern|trainee|tutor|lecturer|principal|founder|chef|doctor|physician|therapist|lawyer|operator|technician|researcher|carer|picker|packer|rep|electrician|mechanic|journalist|photographer|producer|agent|superintendent|driver|rider|receptionist|telecaller|cook|waiter|steward|welder|plumber|carpenter|salesman|saleswoman|salesperson|storekeeper|guard|housekeeper|beautician|chief|c[efomt]o)\b/i;
 
 export const COMPANY_ENDINGS = /(?:ltd|inc|co|corp|pvt|llp|llc|plc)\.$/i;
 

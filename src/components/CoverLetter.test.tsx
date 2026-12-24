@@ -2,8 +2,12 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CVCheckTool } from "./CVCheckTool";
+import { openStep } from "./open-step";
 
-const panel = () => within(document.getElementById("cover-letter")!);
+const panel = () => {
+  openStep("Apply");
+  return within(document.getElementById("cover-letter")!);
+};
 const points = () =>
   panel()
     .getAllByLabelText<HTMLTextAreaElement>("Point")

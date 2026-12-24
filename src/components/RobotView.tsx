@@ -107,37 +107,40 @@ export function RobotView({
         ))}
       </ul>
 
-      {picture ? (
-        <>
-          <div className="robot-switch" role="group" aria-label="Show">
-            {(["page", "text"] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={side === value}
-                onClick={() => setSide(value)}
-              >
-                {value === "page" ? "What you see" : "What it reads"}
-              </button>
-            ))}
-          </div>
-          <div className="robot-pair" data-show={side}>
-            <figure className="robot-side" data-side="page">
-              <figcaption>What you see</figcaption>
-              <div className="robot-page">
-                <img src={picture} alt="The first page of your CV" />
-              </div>
-            </figure>
+      <details className="robot-more" open={problems > 0}>
+        <summary>See what it reads</summary>
+        {picture ? (
+          <>
+            <div className="robot-switch" role="group" aria-label="Show">
+              {(["page", "text"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={side === value}
+                  onClick={() => setSide(value)}
+                >
+                  {value === "page" ? "What you see" : "What it reads"}
+                </button>
+              ))}
+            </div>
+            <div className="robot-pair" data-show={side}>
+              <figure className="robot-side" data-side="page">
+                <figcaption>What you see</figcaption>
+                <div className="robot-page">
+                  <img src={picture} alt="The first page of your CV" />
+                </div>
+              </figure>
+              {reads}
+            </div>
+            {form}
+          </>
+        ) : (
+          <div className="robot-pair">
             {reads}
+            {form}
           </div>
-          {form}
-        </>
-      ) : (
-        <div className="robot-pair">
-          {reads}
-          {form}
-        </div>
-      )}
+        )}
+      </details>
     </section>
   );
 }

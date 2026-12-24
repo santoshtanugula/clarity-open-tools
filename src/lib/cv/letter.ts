@@ -99,7 +99,9 @@ export function headingParts(heading: string): { title: string; company: string 
       .filter(Boolean);
   if (right) {
     const [title, company] = isTitle(left) ? [left, right] : [right, left];
-    return isTitle(title) ? { title, company: named(cut(company)[0] ?? "") } : NOBODY;
+    return isTitle(title)
+      ? { title: unshouted(title), company: named(cut(company)[0] ?? "") }
+      : NOBODY;
   }
   const parts = cut(heading);
   const at = parts.findIndex(isTitle);
@@ -107,24 +109,31 @@ export function headingParts(heading: string): { title: string; company: string 
   // The company stands right after the title or, when it came first, before it. "Category
   // Head, Home" could be a title and its field, and is taken as written only with a company
   // that says what it is.
-  return { title: parts[at] ?? "", company: named(parts[at === 0 ? 1 : 0] ?? "") };
+  return { title: unshouted(parts[at] ?? ""), company: named(parts[at === 0 ? 1 : 0] ?? "") };
 }
 const NOBODY = { title: "", company: "" };
 /** "NORTHWIND CEMENT LTD" is printed as "Northwind Cement Ltd". One word or a field is left out. */
 function named(company: string): string {
   if (/^client:/i.test(company)) return "";
   if (company.split(" ").length > 6 || FIELD.test(company)) return "";
-  return company.length > 5 && company === company.toUpperCase()
-    ? company
-        .toLowerCase()
-        .replace(/(^|\s)(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase())
-    : company;
+  return unshouted(company);
 }
+/** Capitals from end to end are how a form is filled in, not how a sentence is written. */
+const unshouted = (name: string) =>
+  name.length > 5 && name === name.toUpperCase() && /\s|.{8}/.test(name)
+    ? name
+        .toLowerCase()
+        .replace(/(^|[\s(-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase())
+        .replace(/\b(?:Hr|It|Hse|Bpo|Mis|Seo|Qa|Qc|Uk|Usa|Uae|Llp|Llc)\b/g, (w) => w.toUpperCase())
+    : name;
 const FIELD =
   /^(?:home|operations|sales|marketing|finance|maintenance|mechanical|electrical|production|quality|hr|human resources|it|engineering|products?|supply chain|logistics|retail|north|south|east|west|india|general ward|icu|sr|jr|remote|freelance|self[- ]employed)$/i;
 
 const anA = (title: string) =>
-  /^(?:[aeiou]|HR\b|MIS\b|SEO\b)/i.test(title) && !/^(?:uni|use|eu)/i.test(title) ? "an" : "a";
+  (/^(?:[aeiou]|HR\b|MIS\b|SEO\b)/i.test(title) || /^[FHLMNRSX][A-Z]{1,3}\b/.test(title)) &&
+  !/^(?:uni|use|eu)/i.test(title)
+    ? "an"
+    : "a";
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** The line has this word itself. "Rural markets" says nothing about "marketing". */

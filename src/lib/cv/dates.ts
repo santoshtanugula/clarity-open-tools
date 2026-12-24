@@ -31,7 +31,8 @@ const ONE_DATE =
   `|(?:${DAY}[/.-])?${MONTH_NUMBER}\\s?[/.]\\s?${YEAR}` +
   `|${YEAR}[-/.](?:0[1-9]|1[0-2])(?!\\d)` +
   `|${YEAR})`;
-const STILL_HERE = "(?:present|current(?:ly)?|till\\s?date|to\\s?date|till\\snow|now|ongoing|date)";
+const STILL_HERE =
+  "(?:present|current(?:ly)?|till\\s?date|to\\s?date|till\\snow|now|today|ongoing|date)";
 const BETWEEN = "\\s{0,3}(?:-{1,2}|–|—|to|till|until|upto|up\\sto)\\s{0,3}";
 const DATE_RANGE = new RegExp(
   `(?<![A-Za-z0-9/.-])(${ONE_DATE})${BETWEEN}(${ONE_DATE}|${STILL_HERE})(?![A-Za-z0-9])`,

@@ -70,12 +70,16 @@ function readForm(lines: string[], from: number): { lines: string[]; next: numbe
   return { lines: dates ? [heading, dates] : [heading], next: i };
 }
 
+/** "2 years working experience as ...", where the dates that follow say the same. */
+export const SAID_BY_DATES =
+  /^(?:\d{1,2}(?:\.\d)?\s?\+?|one|two|three|four|five)\s(?:years?|yrs?|months?)\s(?:of\s)?(?:(?:work|working|job)\s)?experience\s(?=(?:as|in|at|with)\s)/i;
 const OPENING =
   /^(?:(?:currently|presently|now)\s)?(?:working|worked|employed|associated|served|serving)\s(as|with|at|in|for)\s(?:an?\s|the\s)?/i;
 const NAME_END = /[\s,.;:(–-]+$/;
 
 /** "Worked as Sales Officer in Contoso from June 2013 to May 2016." as "title, company" and dates. */
-function readSentence(line: string): string[] | null {
+function readSentence(whole: string): string[] | null {
+  const line = whole.replace(SAID_BY_DATES, "Working ");
   const opening = OPENING.exec(line);
   const range: DateRange | null = opening ? findDateRange(line) : null;
   if (!opening || !range || range.index < opening[0].length) return null;
@@ -87,7 +91,7 @@ function readSentence(line: string): string[] | null {
     .replace(NAME_END, "");
   const titleFirst = /^as$/i.test(opening[1] ?? "");
   const parts = titleFirst
-    ? /^(.{2,70}?)\s(?:in|at|with|for)\s(?:the\s)?([A-Z0-9].{1,90})$/.exec(middle)
+    ? /^(.{2,70}?)\s(?:in|at|with|for|IN|AT|WITH|FOR)\s(?:the\s)?([A-Z0-9].{1,90})$/.exec(middle)
     : /^(.{2,90}?),?\sas\s(?:an?\s|the\s)?(.{2,70})$/i.exec(middle);
   if (!parts?.[1] || !parts[2]) return null;
   const [title, company] = titleFirst ? [parts[1], parts[2]] : [parts[2], parts[1]];

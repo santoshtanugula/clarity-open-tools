@@ -3,8 +3,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { sessionStore } from "@/lib/session";
 import { CVCheckTool } from "./CVCheckTool";
+import { openStep } from "./open-step";
 
-const panel = () => within(document.getElementById("tailor")!);
+const panel = () => {
+  openStep("Fix");
+  return within(document.getElementById("tailor")!);
+};
 const press = (name: RegExp) => fireEvent.click(panel().getByRole("button", { name }));
 const draft = () => JSON.stringify(sessionStore.get().draft);
 const count = () => Number(screen.getByTestId("tailor-count").textContent);

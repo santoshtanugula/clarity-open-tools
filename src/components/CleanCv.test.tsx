@@ -1,9 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CVCheckTool } from "./CVCheckTool";
+import { openStep } from "./open-step";
 import { sessionStore } from "@/lib/session";
 
-const clean = () => within(screen.getByRole("region", { name: "Your clean CV" }));
+const clean = () => {
+  openStep("Fix");
+  return within(screen.getByRole("region", { name: "Your clean CV" }));
+};
 const score = () => Number(screen.getByTestId("clean-score").textContent);
 const bullets = () => clean().getAllByRole("textbox", { name: "Bullet" });
 
@@ -69,6 +73,7 @@ describe("the clean CV", () => {
 });
 
 it("shows the robot view for pasted text, and suggests uploading the file", () => {
+  openStep("Fix");
   const robot = within(screen.getByRole("region", { name: /hiring software can read this cv/i }));
   expect(robot.getByText(/upload the file instead of pasting/i)).toBeInTheDocument();
   expect(robot.getByText("kavya.raman@example.com")).toBeInTheDocument();

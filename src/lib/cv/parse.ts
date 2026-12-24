@@ -19,6 +19,7 @@ import {
   LONE_BULLET,
   looksLikeTitle,
   stripBullet,
+  TITLE_WORD,
   words,
 } from "./lines";
 import { plainRoleLines, pointsFromProse } from "./role-lines";
@@ -79,17 +80,40 @@ export interface ParsedCv {
 const PAGE_FURNITURE =
   /^(?:page\s?\d{1,3}(?:\s?(?:of|\/)\s?\d{1,3})?|\d{1,2}\s?(?:of|\/)\s?\d{1,2}|\d{1,2})$/i;
 
+/** "NAME :- RAMESH", "Period     : Feb 2021": forms put the colon where they like. */
+const FORM_LABEL = /^([A-Za-z][A-Za-z.'/& ]{1,40}?)\s{0,40}(?::[-–—]{1,2}|(?<=\s):)(?!\/\/)\s{0,3}/;
+
+/**
+ * "Research Associate              University of Example": two columns on one line. Once the
+ * spaces are closed up nobody can tell the job from the place, so a comma keeps them apart.
+ */
+const TWO_COLUMNS = /^(\S(?:.{0,78}\S)?)(?: {4,}| ?\t\s*)(\S(?:.{0,78}\S)?)$/;
+function columnsApart(line: string): string {
+  const [, left = "", right = ""] = TWO_COLUMNS.exec(line) ?? [];
+  const isName = (part: string) =>
+    /^[A-Z][^\d@|:]{2,70}$/.test(part) && !/ {4}|[,;.–-]$/.test(part) && looksLikeTitle(part);
+  if (!isName(left) || !isName(right) || TITLE_WORD.test(left) === TITLE_WORD.test(right))
+    return line;
+  return `${left}, ${right}`;
+}
+
 /** Tidies the raw text into trimmed lines. Blank lines are kept as "". */
 function toLines(text: string): string[] {
   const cleaned = text
     .replace(/\r\n?/g, "\n")
     .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, "")
-    .replace(/[\t\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ")
+    .replace(/\t/g, "    ")
+    .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ")
     .replace(/[\u2010\u2011\u2212]/g, "-")
     .replace(/[\u2018\u2019]/g, "'");
   const lines = cleaned
     .split("\n")
-    .map((raw) => raw.slice(0, MAX_LINE_CHARS).replace(/ {2,}/g, " ").trim());
+    .map((raw) =>
+      columnsApart(raw.slice(0, MAX_LINE_CHARS).trim())
+        .replace(FORM_LABEL, "$1: ")
+        .replace(/ {2,}/g, " ")
+        .trim(),
+    );
   const out: string[] = [];
   let pendingMark = "";
   for (const line of lines) {
@@ -159,6 +183,8 @@ const startsWithDeed = (line: string) => /^[A-Z]/.test(line) && firstPerson(line
  */
 function continues(previous: string, next: string, wrapWidth: number): boolean {
   if (!previous || !next) return false;
+  // "12th passed in 2016" under "10th passed in 2014" is the next exam.
+  if (/^(?:10|12)th\b/i.test(next)) return false;
   if (/^[a-z0-9₹$%(]/.test(next)) return true;
   if (JOINING_END.test(previous.slice(-12))) return true;
   // A line that ran right up to the edge of the page and did not finish its sentence.
@@ -189,7 +215,8 @@ function textAroundDates(line: string, range: DateRange): string {
     .replace(/\(\s?\d[^()]{0,30}\)/g, " ")
     .replace(/ {2,}/g, " ")
     .replace(EDGE_PUNCTUATION, "")
-    .trim();
+    .trim()
+    .replace(/(\([^()]{1,60})$/, "$1)");
 }
 
 /** A date range only marks a role when the rest of the line is a title, not a sentence. */
@@ -468,7 +495,8 @@ function markedBullets(lines: string[], wrapWidth: number): string[] {
 export const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,4}/;
 export const LINKEDIN =
   /(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/(?:in|pub)\/[A-Za-z0-9\-_%.]{2,100}\/?/i;
-const PHONE_CANDIDATE = /(?:\(\+?\d{1,3}\)\s?|\+)?\d[\d\s().-]{7,17}\d/g;
+const PHONE_CANDIDATE =
+  /(?:\+?1[\s.-]?)?\([2-9]\d{2}\)\s?\d{3}[\s.-]?\d{4}(?!\d)|(?:\(\+?\d{1,3}\)\s?|\+)?\d[\d\s().-]{7,17}\d/g;
 const MOBILE_ANYWHERE = /(?:\+\d{1,3}[\s-]?)?(?<!\d)[6-9]\d{4}[\s-]?\d{5}(?!\d)/;
 
 export function phoneIn(line: string): string | undefined {
@@ -594,13 +622,28 @@ const CITY_BEFORE_PLACE = new RegExp(
 );
 const CITY_AFTER_LABEL =
   /(?:location|city|based in|based at|current location)\s?[:-]?\s([A-Z][a-z]{2,20}(?: [A-Z][a-z]{2,20})?)/i;
+const COUNTRIES =
+  "UK|United Kingdom|England|Scotland|Wales|Ireland|USA|United States|Canada|Australia|New Zealand|Germany|France|Netherlands|Spain|Italy|UAE|Qatar|Oman|Kuwait|Bahrain|Saudi Arabia|Malaysia|Nepal|Sri Lanka|Bangladesh|Pakistan|Philippines|Kenya|Nigeria|Ghana|South Africa";
+const US_STATES =
+  "A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]";
+const CITY = "[A-Z][a-z]{2,20}(?: [A-Z][a-z]{2,20}){0,2}";
+/** "Austin, TX", "Manchester, UK", "Leeds LS1 4AB". */
+const CITY_ABROAD = new RegExp(
+  `(?:^|[|,•·]\\s?)(${CITY})(?:,\\s?(?:${COUNTRIES}|(?:${US_STATES})(?: \\d{5})?)|,?\\s[A-Z]{1,2}\\d[A-Z\\d]?\\s\\d[A-Z]{2})(?![A-Za-z])`,
+);
+/** "columbus oh", typed on a phone, on a line of its own. */
+const CITY_AND_STATE = new RegExp(`^(${CITY})\\s(?:${US_STATES})$`, "i");
 const STATE_ONLY = new RegExp(`^(?:India|${STATES})$`, "i");
 
 export function cityIn(line: string): string | undefined {
   if (words(line).length > 14) return undefined;
   const named = CITY_NAME.exec(line);
   if (named) return named[0];
-  const labelled = CITY_AFTER_LABEL.exec(line)?.[1] ?? CITY_BEFORE_PLACE.exec(line)?.[1];
+  const labelled =
+    CITY_AFTER_LABEL.exec(line)?.[1] ??
+    CITY_BEFORE_PLACE.exec(line)?.[1] ??
+    CITY_ABROAD.exec(line)?.[1] ??
+    (/^[A-Z]/.test(line) ? CITY_AND_STATE.exec(line)?.[1] : undefined);
   return labelled && !STATE_ONLY.test(labelled) ? labelled : undefined;
 }
 
@@ -683,7 +726,9 @@ export function parseCv(text: string): ParsedCv {
     const inline = inlineHeading(line);
     // Under a job, "Projects: ..." is about that job. Studies and spoken languages are not.
     const leavesJobs =
-      inline?.kind === "education" || (inline?.kind === "other" && SPOKEN.test(line));
+      inline?.kind === "education" ||
+      (inline?.kind === "other" &&
+        (SPOKEN.test(line) || /^(?:hobbies|interests|references|declaration)/i.test(line)));
     if (current?.kind !== "experience" || leavesJobs) {
       // "Languages : Java, SQL" in a list of skills is one more group of them.
       const group = current?.kind === "skills" && inline && isSkillGroup(line, inline);

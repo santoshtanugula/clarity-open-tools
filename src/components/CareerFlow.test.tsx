@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CVCheckTool } from "./CVCheckTool";
+import { openStep } from "./open-step";
 import { InterviewTool } from "./InterviewTool";
 import { DEMO_CV } from "@/lib/cv/demo";
 import { fakeInterviewAdapters } from "@/lib/interview/speech.fakes";
@@ -46,6 +47,9 @@ describe("CV to job to interview", () => {
     const go = vi.fn();
     const first = render(<CVCheckTool onPractise={go} />);
     tryDemo();
+    fireEvent.click(screen.getByRole("button", { name: "Next: fix your CV" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next: your letter and LinkedIn" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next: practise the interview" }));
     fireEvent.click(screen.getByRole("button", { name: /Start the mock interview/ }));
     expect(go).toHaveBeenCalledOnce();
     first.unmount();
@@ -78,6 +82,9 @@ describe("CV to job to interview", () => {
 
     render(<CVCheckTool onPractise={go} />);
     expect(screen.getByLabelText("or paste the text")).toHaveValue(DEMO_CV);
+    // Back where they were, with everything still there.
+    expect(screen.getByRole("button", { name: /Start the mock interview/ })).toBeInTheDocument();
+    openStep("Check");
     expect(screen.getByTestId("fit-verdict")).toBeInTheDocument();
   });
 

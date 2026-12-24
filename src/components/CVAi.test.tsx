@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AiProvider } from "./ai/AiProvider";
 import { AI_CONSENT_TEXT } from "./ai/AiConsentNotice";
 import { CVCheckTool } from "./CVCheckTool";
+import { openStep } from "./open-step";
 import { AI_MESSAGES, type AiClient } from "@/lib/ai/client";
 import { consentStore } from "@/lib/ai/consent";
 import type { AiResult, FitExplanation, Rewrite } from "@/lib/ai/types";
@@ -91,6 +92,7 @@ function checkFit() {
 
 /** The card of the line that holds `text`. */
 const lineCard = (text: string) => {
+  openStep("Fix");
   // The same line can also appear as an example under "Fix first".
   const line = results()
     .getAllByText(text)
@@ -287,6 +289,7 @@ it("puts an AI version into the clean CV when the person picks it", async () => 
   await renderTool(mockClient());
   fireEvent.change(document.querySelector("#cv-text")!, { target: { value: CV_TEXT } });
   fireEvent.click(screen.getByRole("button", { name: /check my cv/i }));
+  openStep("Fix");
   const row = screen
     .getAllByText(WEAK_LINE)
     .map((el) => el.closest("article"))
