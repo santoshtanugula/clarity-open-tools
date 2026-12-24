@@ -66,7 +66,8 @@ describe("before an interview", () => {
     renderTool();
     expect(results().getByText("EXAMPLE RESULTS")).toBeInTheDocument();
     expect(results().getByText(/this is an example/i)).toBeInTheDocument();
-    expect(results().getByText("Leading through change")).toBeInTheDocument();
+    expect(results().getByText("Nearly ready for a hiring manager")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /weak answers/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Practise again" })).not.toBeInTheDocument();
   });
 
@@ -146,7 +147,7 @@ describe("a whole interview by typing", () => {
     // Only real results now.
     expect(results().queryByText("EXAMPLE RESULTS")).not.toBeInTheDocument();
     expect(results().queryByText("Leading through change")).not.toBeInTheDocument();
-    expect(results().getByText("You answered 2 of 3 questions.")).toBeInTheDocument();
+    expect(results().getByText(/^You answered 2 of 3 questions\./)).toBeInTheDocument();
 
     const cards = results().getAllByRole("article");
     expect(cards).toHaveLength(3);
@@ -257,12 +258,14 @@ describe("a whole interview by voice", () => {
       second.getByText("You spoke for 20 seconds. That is short: add one example."),
     ).toBeInTheDocument();
 
-    // The overall summary sits above the answers and uses the same measurements.
-    expect(results().getByText("You answered 2 of 3 questions.")).toBeInTheDocument();
+    // The scorecard sits above the answers and uses the same measurements.
+    expect(results().getByText(/^You answered 2 of 3 questions\./)).toBeInTheDocument();
     expect(results().getByText(/1 min 30 sec/)).toBeInTheDocument();
     expect(results().getByText(/104 words a minute/)).toBeInTheDocument();
-    expect(results().getByText("To work on")).toBeInTheDocument();
-    expect(results().getByText("What went well")).toBeInTheDocument();
+    expect(results().getByText("Fix these first")).toBeInTheDocument();
+    expect(results().getByText("How you came across")).toBeInTheDocument();
+    expect(results().getByTestId("interview-score")).toHaveTextContent(/^\d+$/);
+    expect(results().getByText(/cannot tell if it was right/)).toBeInTheDocument();
   });
 
   it("keeps the edited words, not the misheard ones", () => {

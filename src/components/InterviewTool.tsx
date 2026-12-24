@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAiClient, useAiEnabled } from "./ai/context";
 import { InterviewResults } from "./InterviewResults";
@@ -7,6 +7,7 @@ import { InterviewSetup } from "./InterviewSetup";
 import { buildDraft } from "@/lib/cv/draft";
 import { askFollowup } from "@/lib/interview/ai-followup";
 import { buildReport } from "@/lib/interview/report";
+import type { Scorecard } from "@/lib/interview/scorecard";
 import { pickTailored } from "@/lib/interview/tailored";
 import { useInterview, type InterviewAdapters } from "@/lib/interview/useInterview";
 import { progressStore } from "@/lib/progress";
@@ -29,6 +30,14 @@ export function InterviewTool({
   const client = useAiClient();
   const aiEnabled = useAiEnabled();
   const session = useSession();
+
+  const withFollowups = useRef(false);
+  const followups = () =>
+    withFollowups.current
+      ? (request: Parameters<typeof askFollowup>[1]) => askFollowup(client, request)
+      : undefined;
+  /** The scorecard that a second go at the weak answers is compared with. */
+  const [before, setBefore] = useState<Scorecard | null>(null);
 
   const { draft, review, jobText } = session;
   const source = useMemo(
@@ -75,6 +84,8 @@ export function InterviewTool({
         onAddCv={onAddCv}
         onStart={({ aiFollowup, personal, ...config }) => {
           const { review, fit, overrides } = session;
+          withFollowups.current = aiFollowup;
+          setBefore(null);
           interview.start({
             ...config,
             pick:
@@ -87,7 +98,7 @@ export function InterviewTool({
                       rng,
                     )
                 : undefined,
-            askFollowup: aiFollowup ? (request) => askFollowup(client, request) : undefined,
+            askFollowup: followups(),
           });
           document.getElementById("interview-session")?.scrollIntoView?.({ behavior: "instant" });
         }}
@@ -100,6 +111,18 @@ export function InterviewTool({
         aiEnabled={aiEnabled}
         source={source}
         onAddCv={onAddCv}
+        before={before}
+        onPractiseWeak={(questions, card) => {
+          const setup = interview.finishedSetup ?? { round: "general", role: "" };
+          setBefore(card);
+          interview.start({
+            ...setup,
+            count: questions.length,
+            pick: () => questions.map((question) => ({ ...question, round: setup.round })),
+            askFollowup: followups(),
+          });
+          document.getElementById("interview-session")?.scrollIntoView?.({ behavior: "instant" });
+        }}
         onPractiseAgain={() => {
           interview.restart();
           document.getElementById("role-title")?.focus();

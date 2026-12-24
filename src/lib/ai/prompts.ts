@@ -11,6 +11,7 @@ import { ROUNDS } from "@/lib/interview/questions";
 import type {
   AiJob,
   AiJobTypes,
+  DebriefInput,
   FitExplainInput,
   FollowupInput,
   ReviewInput,
@@ -39,6 +40,10 @@ const TAGS = [
   "question",
   "answer",
   "follow_up",
+  "tests",
+  "looks_for",
+  "interview",
+  "areas",
   "follow_up_answer",
   "line",
   "cv",
@@ -81,20 +86,59 @@ export function reviewPrompt(input: ReviewInput): ChatMessage[] {
   if (input.followup && input.followupAnswer) {
     parts.push(tag("follow_up", input.followup), tag("follow_up_answer", input.followupAnswer));
   }
+  if (input.tests) parts.push(tag("tests", input.tests));
+  if (input.looksFor) parts.push(tag("looks_for", input.looksFor));
   return [
     {
       role: "system",
       content: `${RULES}
 
 Your task: you are an interview coach. Review the candidate's answer for a ${roundLabel(input.round)} interview for ${roleOrDefault(input.role)}. If there was a follow-up question, treat the follow-up answer as part of the same story.
+- "rating": mark the answer the way a fair, experienced interviewer in this round would, from what was said and nothing else. <tests> says what the question is for, and <looks_for> what a good answer contains.
+  4 = strong: answers the question asked, with specifics, the person's own part, and proof or clear reasoning.
+  3 = solid: answers the question with a real example or clear reasoning, with one useful thing missing.
+  2 = needs work: only partly answers, or stays general, or leaves out what the question is for.
+  1 = weak: does not answer the question, or gives almost nothing to judge.
+  Be honest, not kind. A long or well-spoken answer to a different question is a 1. A short answer to a short factual question can be a 4. Never mark down for accent, grammar, or how the words were turned into text.
 - "star": for each of situation, task, action and result, true only if the answer clearly contains it, otherwise false.
 - "strongest": one sentence on what worked, quoting a short phrase from the answer in double quotes.
-- "improve": one sentence on the single most useful change.
+- "improve": one sentence on the single most useful change, said to the person ("Say what..."). It must be about this answer, and explain what kept the rating from being higher.
 - "stronger_answer": the answer rewritten so it could be said in about 90 seconds (about 200 words), in the first person ("I"), in the order situation, task, action, result. Use ONLY facts the candidate gave. Wherever a number, name or detail is missing, write a bracketed placeholder such as [number of people], [result] or [how long it took]. Never write a figure the candidate did not say.
 
-Reply in this shape: {"star": {"situation": true, "task": true, "action": true, "result": false}, "strongest": "...", "improve": "...", "stronger_answer": "..."}`,
+Reply in this shape: {"rating": 2, "star": {"situation": true, "task": true, "action": true, "result": false}, "strongest": "...", "improve": "...", "stronger_answer": "..."}`,
     },
     { role: "user", content: parts.join("\n\n") },
+  ];
+}
+
+const RATINGS = ["skipped", "weak", "needs work", "solid", "strong"];
+
+export function debriefPrompt(input: DebriefInput): ChatMessage[] {
+  const areas = input.areas
+    .map((a) => `- ${clean(a.id)}: ${clean(a.label)}. ${clean(a.checks)}`)
+    .join("\n");
+  const interview = input.answers
+    .map((a, i) =>
+      [
+        `Question ${i + 1} (area: ${clean(a.area)}, marked: ${RATINGS[a.rating] ?? "skipped"})`,
+        clean(a.question),
+        `Answer: ${clean(a.answer) || "(skipped)"}`,
+      ].join("\n"),
+    )
+    .join("\n\n");
+  return [
+    {
+      role: "system",
+      content: `${RULES}
+
+Your task: you interviewed this candidate in a ${roundLabel(input.round)} interview for ${roleOrDefault(input.role)}. Each answer is already marked. Now look across all of them and tell the candidate, as "you", how it went. Agree with the marks: do not praise an area that was marked weak.
+- "summary": two short sentences. First the clearest strength across the answers, then the one pattern that would worry you most. Name things they said. No score, and no promise about getting the job.
+- "areas": one item for each area listed in <areas>, with its "id" exactly as given, and "why": one sentence on why it was marked that way, from what they said.
+- "priorities": the 3 changes that would help most in the next interview, most useful first. Each is one short sentence that starts with a verb and could be done tomorrow. No two about the same thing.
+
+Reply in this shape: {"summary": "...", "areas": [{"id": "...", "why": "..."}], "priorities": ["...", "...", "..."]}`,
+    },
+    { role: "user", content: [tag("areas", areas), tag("interview", interview)].join("\n\n") },
   ];
 }
 
@@ -156,6 +200,7 @@ Reply in this shape: {"summary": "...", "gaps": [{"requirement": "...", "why": "
 export const PROMPTS: { [J in AiJob]: (input: AiJobTypes[J]["input"]) => ChatMessage[] } = {
   interview_followup: followupPrompt,
   interview_review: reviewPrompt,
+  interview_debrief: debriefPrompt,
   cv_rewrite: rewritePrompt,
   fit_explain: fitPrompt,
 };

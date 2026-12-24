@@ -4,6 +4,7 @@
  */
 
 import { analyseAnswer, summarise, type AnswerAnalysis, type OverallSummary } from "./delivery";
+import { scorecardLines, type Scorecard } from "./scorecard";
 import type { StoryPart } from "./structure";
 import { fullQuestion } from "./questions";
 import { quoteFeedback } from "./tailored";
@@ -68,8 +69,9 @@ export const shapeAsText = (share: Record<StoryPart, number>) =>
   PARTS.map((part) => `${PART_LABELS[part]} ${share[part]}%`).join(", ");
 
 /** The whole practice as plain text, for pasting into notes or a message. */
-export function answersAsText(report: InterviewReport): string {
+export function answersAsText(report: InterviewReport, card?: Scorecard): string {
   const lines = ["My mock interview practice (Clarity Open Tools)", ""];
+  if (card) lines.push(...scorecardLines(card), "");
   report.items.forEach(({ answer, analysis, againstCv }, index) => {
     lines.push(`${index + 1}. ${fullQuestion(answer.question)}`);
     lines.push(`My answer: ${answer.text || "(no answer)"}`);

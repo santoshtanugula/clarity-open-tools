@@ -8,12 +8,13 @@ import { AI_MESSAGES, type AiClient } from "@/lib/ai/client";
 import { consentStore } from "@/lib/ai/consent";
 import { ownAi } from "@/lib/ai/own-ai";
 import { RETRY } from "@/lib/ai/retry";
-import type { AiErrorCode, AiResult, Followup, Review, ReviewInput } from "@/lib/ai/types";
+import type { AiErrorCode, AiResult, Debrief, Followup, Review, ReviewInput } from "@/lib/ai/types";
 import { fakeInterviewAdapters } from "@/lib/interview/speech.fakes";
 
 const FOLLOWUP = "You said the team was 12 people. What did they change first?";
 
 const REVIEW: Review = {
+  rating: 2,
   star: { situation: true, task: false, action: true, result: false },
   strongest: 'You said "I run a plant of 400 people", which sets the scene.',
   improve: "Say what changed because of your work.",
@@ -33,6 +34,7 @@ function mockClient(overrides: Partial<AiClient> = {}) {
       data: REVIEW,
       adjusted: true,
     })),
+    debrief: vi.fn(async (): Promise<AiResult<Debrief>> => ({ ok: false, code: "failed" })),
     rewrite: vi.fn(async () => ({ ok: false, code: "failed" }) as const),
     explainFit: vi.fn(async () => ({ ok: false, code: "failed" }) as const),
     ...overrides,
@@ -272,6 +274,7 @@ describe("the AI review in the results", () => {
     expect(star.getAllByText(": missing")).toHaveLength(2);
     expect(first.getByText(REVIEW.strongest)).toBeInTheDocument();
     expect(first.getByText(REVIEW.improve)).toBeInTheDocument();
+    await waitFor(() => expect(first.getByText("Needs work")).toBeInTheDocument());
     expect(first.getByText("A stronger version")).toBeInTheDocument();
     const marks = (cards[0] as HTMLElement).querySelectorAll("mark.ai-placeholder");
     expect([...marks].map((m) => m.textContent)).toEqual(["[number]", "[what you did]"]);
@@ -279,6 +282,82 @@ describe("the AI review in the results", () => {
 
     // The unanswered question gets no review.
     expect(within(cards[2] as HTMLElement).queryByLabelText("AI review")).not.toBeInTheDocument();
+  });
+
+  const scorecard = () => within(results().getByRole("region", { name: "Your scorecard" }));
+  const DEBRIEF: Debrief = {
+    summary: "You are clear about your plant. You leave out what changed.",
+    areas: [{ id: "story", why: "You said how big the plant is." }],
+    priorities: ["End each story with a result."],
+  };
+
+  it("shows no score while it is marking, then the AI's verdict with every area", async () => {
+    let finish: (value: AiResult<Debrief>) => void = () => {};
+    const debrief = vi.fn(() => new Promise<AiResult<Debrief>>((resolve) => (finish = resolve)));
+    const client = mockClient({ debrief });
+    await finishWithAi(client);
+    await waitFor(() => expect(debrief).toHaveBeenCalledTimes(1));
+    expect(results().getByText("Writing your verdict…")).toBeInTheDocument();
+    expect(results().queryByTestId("interview-score")).not.toBeInTheDocument();
+    await act(async () => finish({ ok: true, data: DEBRIEF, adjusted: false }));
+
+    expect(scorecard().getByText("AI interviewer’s verdict")).toBeInTheDocument();
+    expect(scorecard().getByText(DEBRIEF.summary)).toBeInTheDocument();
+    expect(scorecard().getByText(DEBRIEF.priorities[0]!)).toBeInTheDocument();
+    expect(scorecard().getByText("You said how big the plant is.")).toBeInTheDocument();
+    expect(debrief).toHaveBeenCalledWith(
+      expect.objectContaining({
+        answers: [
+          expect.objectContaining({ rating: 2, area: "story" }),
+          expect.objectContaining({ rating: 2 }),
+          expect.objectContaining({ rating: 0, answer: "" }),
+        ],
+      }),
+    );
+  });
+
+  it("still gives the AI's verdict when the look across the answers fails", async () => {
+    await finishWithAi(mockClient());
+    await waitFor(() =>
+      expect(scorecard().getByText("AI interviewer’s verdict")).toBeInTheDocument(),
+    );
+    expect(scorecard().getByText(/You skipped 1 question/)).toBeInTheDocument();
+  });
+
+  it("asks the weak answers again, and shows what moved", async () => {
+    let rating: Review["rating"] = 2;
+    const review = vi.fn(async (): Promise<AiResult<Review>> => ({
+      ok: true,
+      data: { ...REVIEW, rating },
+      adjusted: false,
+    }));
+    await finishWithAi(mockClient({ review }));
+    await waitFor(() =>
+      expect(scorecard().getByText("AI interviewer’s verdict")).toBeInTheDocument(),
+    );
+    const asked = results()
+      .getAllByRole("article")
+      .map((card) => within(card).getByRole("heading", { level: 3 }).textContent);
+    rating = 4;
+    fireEvent.click(scorecard().getByRole("button", { name: /try my weak answers again/i }));
+    // The skipped question comes first: it is the weakest.
+    expect(session().getByText("QUESTION 1 OF 3")).toBeInTheDocument();
+    expect(session().getByText(asked[2]!)).toBeInTheDocument();
+    for (const last of [false, false, true]) {
+      typeAnswer("I cut scrap from 9 to 4 percent.");
+      press(/continue/i);
+      await act(async () => {});
+      press(/skip the follow-up/i);
+      await act(async () => {});
+      if (last && session().queryByRole("button", { name: /see my results/i }))
+        press(/see my results/i);
+    }
+    await waitFor(() => expect(scorecard().getAllByText("Strong").length).toBeGreaterThan(2));
+    const moved = document.querySelectorAll('.area-moved[data-up="true"]');
+    expect([...moved].map((el) => el.textContent)).toEqual([
+      expect.stringMatching(/^Needs work.*Strong$/),
+      expect.stringMatching(/^Needs work.*Strong$/),
+    ]);
   });
 
   const second = { ok: true, data: REVIEW, adjusted: false } as const;
@@ -368,7 +447,7 @@ describe("the AI review in the results", () => {
     await act(async () => {});
     expect(client.review).not.toHaveBeenCalled();
 
-    fireEvent.click(results().getByRole("button", { name: /review my answers with AI/i }));
+    fireEvent.click(results().getByRole("button", { name: /get my AI verdict/i }));
     expect(results().getByText(AI_CONSENT_TEXT)).toBeInTheDocument();
     fireEvent.click(results().getByRole("button", { name: "Use AI" }));
     await waitFor(() => expect(client.review).toHaveBeenCalledTimes(1));
@@ -383,7 +462,7 @@ describe("the AI review in the results", () => {
     press(/next question/i);
     press(/see my results/i);
     await act(async () => {});
-    expect(results().queryByRole("button", { name: /review my answers/i })).not.toBeInTheDocument();
+    expect(results().queryByRole("button", { name: /AI verdict/i })).not.toBeInTheDocument();
     expect(results().queryByLabelText("AI review")).not.toBeInTheDocument();
   });
 });

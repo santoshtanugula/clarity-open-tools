@@ -16,6 +16,7 @@ import type {
   AiJob,
   AiJobTypes,
   AiResult,
+  DebriefInput,
   FitExplainInput,
   FollowupInput,
   ReviewInput,
@@ -55,6 +56,10 @@ export const aiInterviewFollowup = createServerFn({ method: "POST" })
 export const aiInterviewReview = createServerFn({ method: "POST" })
   .validator((data: ReviewInput) => data)
   .handler(({ data }) => run("interview_review", data));
+
+export const aiInterviewDebrief = createServerFn({ method: "POST" })
+  .validator((data: DebriefInput) => data)
+  .handler(({ data }) => run("interview_debrief", data));
 
 export const aiCvRewrite = createServerFn({ method: "POST" })
   .validator((data: RewriteInput) => data)

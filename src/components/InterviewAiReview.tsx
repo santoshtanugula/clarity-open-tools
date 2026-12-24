@@ -22,11 +22,11 @@ export function AiReviewOffer({
   return (
     <div className="ai-offer">
       <p>
-        <Sparkles size={14} aria-hidden="true" /> Want a second opinion? A free AI model can check
-        each answer for situation, task, action and result, and suggest a stronger version.
+        <Sparkles size={14} aria-hidden="true" /> These marks are for how you told it. An AI
+        interviewer can also mark what you said, and show a stronger version of each answer.
       </p>
       <button type="button" className="button secondary" onClick={onAsk}>
-        <Sparkles size={15} aria-hidden="true" /> Review my answers with AI
+        <Sparkles size={15} aria-hidden="true" /> Get my AI verdict
       </button>
     </div>
   );

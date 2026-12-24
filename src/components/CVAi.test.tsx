@@ -9,7 +9,7 @@ import { AI_MESSAGES, type AiClient } from "@/lib/ai/client";
 import { consentStore } from "@/lib/ai/consent";
 import { ownAi } from "@/lib/ai/own-ai";
 import { RETRY } from "@/lib/ai/retry";
-import type { AiResult, FitExplanation, Rewrite } from "@/lib/ai/types";
+import type { AiResult, Debrief, FitExplanation, Rewrite } from "@/lib/ai/types";
 
 // Every name, firm and number here is made up.
 const CV_TEXT = `Meera Iyer
@@ -52,6 +52,7 @@ function mockClient(overrides: Partial<AiClient> = {}) {
     status: vi.fn(async () => true),
     followup: vi.fn(async () => ({ ok: false, code: "failed" }) as const),
     review: vi.fn(async () => ({ ok: false, code: "failed" }) as const),
+    debrief: vi.fn(async (): Promise<AiResult<Debrief>> => ({ ok: false, code: "failed" })),
     rewrite: vi.fn(async (): Promise<AiResult<Rewrite>> => ({
       ok: true,
       data: REWRITE,

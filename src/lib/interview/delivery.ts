@@ -647,7 +647,7 @@ export interface OverallSummary {
 }
 
 /** Things to work on, most useful first. Used to break ties between equally common ones. */
-const IMPROVE_ORDER: RuleId[] = [
+export const IMPROVE_ORDER: RuleId[] = [
   "shape-no-action",
   "general-talk",
   "shape-long-scene",
@@ -662,7 +662,7 @@ const IMPROVE_ORDER: RuleId[] = [
   "pace-slow",
 ];
 
-const GOOD_ORDER: RuleId[] = [
+export const GOOD_ORDER: RuleId[] = [
   "shape-good",
   "result-yes",
   "number-yes",
