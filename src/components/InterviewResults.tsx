@@ -185,7 +185,7 @@ function RealResults({
         <ScorecardView
           card={card}
           before={before}
-          note={`You answered ${report.summary.answered} of ${report.summary.questions} ${report.summary.questions === 1 ? "question" : "questions"}. ${totalsText(report.summary)}`}
+          note={`You answered ${report.summary.answered} of ${report.summary.questions} ${report.summary.questions === 1 ? "question" : "questions"}. ${totalsText(report.summary, report.fillersKnown)}`}
           offer={
             reviews.offer && (
               <AiReviewOffer
@@ -288,7 +288,7 @@ function fillerList(summary: OverallSummary): string {
 }
 
 /** The totals in a sentence or two. Every figure comes straight from the summary. */
-function totalsText(summary: OverallSummary): string {
+function totalsText(summary: OverallSummary, fillersKnown: boolean): string {
   if (summary.answered === 0) {
     return "No answers were recorded. Practise again, and answer out loud or by typing.";
   }
@@ -309,6 +309,7 @@ function totalsText(summary: OverallSummary): string {
       `Your answers were typed (${summary.totalWords} words in all), so pace is not measured.`,
     );
   }
+  if (!fillersKnown) return parts.join(" ");
   parts.push(
     summary.totalFillers === 0
       ? "No filler words were found."
@@ -413,10 +414,12 @@ function AnswerCard({
                 : "Words per minute"}
             </span>
           </div>
-          <div>
-            <strong>{analysis.fillerTotal}</strong>
-            <span>Filler words</span>
-          </div>
+          {!answer.fillersUnknown && (
+            <div>
+              <strong>{analysis.fillerTotal}</strong>
+              <span>Filler words</span>
+            </div>
+          )}
         </div>
       )}
       {answered && (

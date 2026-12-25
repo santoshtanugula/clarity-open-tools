@@ -15,12 +15,13 @@
  * privacy setting on its own, or log a person's CV or answers. Logs hold only the job,
  * the model, the outcome and the time taken.
  */
+import { DEFAULT_BASE_URL } from "./address";
 import { collectNumbers, createGuard } from "./guard";
 import { PROMPTS, type ChatMessage } from "./prompts";
 import { INPUT_SCHEMAS, OUTPUT_SCHEMAS, modelJsonObjects } from "./schemas";
 import type { AiErrorCode, AiJob, AiJobTypes, AiResult } from "./types";
 
-export const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
+export { DEFAULT_BASE_URL };
 
 export interface AiEnv {
   /** The OpenRouter key: the site's own on the server, or the person's in their browser. */
@@ -239,6 +240,17 @@ export const GUARDS: {
     const g = createGuard(collectNumbers(input.question, input.answer));
     const data = { followup: g.text(output.followup, { words: false }) };
     return { data, removed: g.removed };
+  },
+  interview_turn(output, input) {
+    const g = createGuard(
+      collectNumbers(
+        input.question,
+        input.about,
+        ...input.said.map((line) => line.text),
+        ...input.earlier.flatMap((e) => [e.question, e.answer]),
+      ),
+    );
+    return { data: { ...output, say: g.text(output.say, { words: false }) }, removed: g.removed };
   },
   interview_review(output, input) {
     const g = createGuard(

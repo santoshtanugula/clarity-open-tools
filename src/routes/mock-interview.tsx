@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { FlowSteps } from "@/components/FlowSteps";
+import { LiveBanner } from "@/components/live/LiveBanner";
 import { PageHeading } from "@/components/PageHeading";
 import { InterviewTool } from "@/components/InterviewTool";
 import { AiProvider } from "@/components/ai/AiProvider";
@@ -35,6 +36,7 @@ function MockInterview() {
         description="A calm space to practise out loud, reflect on your answers, and feel a little more prepared."
       />
       <FlowSteps current="interview" />
+      <LiveBanner />
       <AiProvider client={siteAiClient}>
         <InterviewTool onAddCv={() => void navigate({ to: "/cv-check" })} />
       </AiProvider>
