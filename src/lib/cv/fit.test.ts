@@ -662,6 +662,19 @@ describe("a line that only shares everyday words", () => {
     expect(keywords.find((k) => k.text === "project budgets")?.status).toBe("same");
   });
 
+  it("is met in part when one of two named skills is shown, and the keywords say the same", () => {
+    const { asked, keywords } = check("Excel for weekly reports", "Excel and Python");
+    expect(asked).toMatchObject({ status: "met", partly: ["Python"] });
+    expect(keywords.find((k) => k.text === "Python")?.status).toBe("missing");
+  });
+
+  it("is met in full when either skill, or either degree, is enough", () => {
+    expect(check("Excel for weekly reports", "Excel or Python").asked?.partly).toBeUndefined();
+    const degree = check("MBA, Example University", "Bachelor's degree or MBA").asked;
+    expect(degree?.status).toBe("met");
+    expect(degree?.partly).toBeUndefined();
+  });
+
   it("is met in part when one of two things is shown, and the keywords say the same", () => {
     const { asked, keywords } = check(
       "Managed a project to open 12 stores",

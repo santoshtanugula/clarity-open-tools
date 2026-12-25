@@ -782,7 +782,9 @@ function checkRequirement(
   else if (years && years.ok === null) status = "unknown";
   else status = "met";
 
-  const partly = status === "met" ? missed : [];
+  // Degrees are left out: a job line lists the ones it would accept, not ones it wants together.
+  const missedSpecials = specials.filter((s) => !s.degree && notFound.includes(s.label));
+  const partly = status === "met" ? [...missedSpecials.map((s) => s.label), ...missed] : [];
   return {
     ...requirement,
     found,
