@@ -1,8 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Phone } from "lucide-react";
 
+/**
+ * Off until calls have worked on real phones. The page itself is open to anyone with the
+ * link. Set to true to show the banner on the home page and on Mock Interview.
+ */
+const SHOWN: boolean = false;
+
 /** The way in to the live interview, from the pages around it. */
 export function LiveBanner() {
+  if (!SHOWN) return null;
   return (
     <Link to="/live-interview" className="live-banner">
       <span className="live-face" aria-hidden="true">
