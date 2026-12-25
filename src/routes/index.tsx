@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Check, LockKeyhole, Github, ArrowUpRight } from "lucide-react";
 import { AiProvider } from "@/components/ai/AiProvider";
 import { FreeAiStrip } from "@/components/ai/FreeAiMeter";
+import { LiveBanner } from "@/components/live/LiveBanner";
 import { ToolCard } from "@/components/ToolCard";
 import { siteAiClient } from "@/lib/ai/client";
 
@@ -46,6 +47,7 @@ function Home() {
       <section className="tools-grid" aria-label="Free career tools">
         <ToolCard />
         <ToolCard interview />
+        <LiveBanner />
       </section>
       <AiProvider client={siteAiClient}>
         <FreeAiStrip />

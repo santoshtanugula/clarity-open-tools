@@ -20,18 +20,38 @@ export interface ReportItem {
 export interface InterviewReport {
   items: ReportItem[];
   summary: OverallSummary;
+  /** False when filler words were left out of the words, so nothing may be said about them. */
+  fillersKnown: boolean;
 }
 
 export function buildReport(answers: readonly RecordedAnswer[]): InterviewReport {
   const items = answers.map((answer) => ({
     answer,
-    analysis: analyseAnswer(answer.text, answer.seconds, answer.question.style),
+    analysis: withoutFillers(
+      answer,
+      analyseAnswer(answer.text, answer.seconds, answer.question.style),
+    ),
     againstCv: quoteFeedback(
       answer.question.quote,
       [answer.text, answer.followup?.text].filter(Boolean).join(" "),
     ),
   }));
-  return { items, summary: summarise(items.map((item) => item.analysis)) };
+  return {
+    items,
+    summary: summarise(items.map((item) => item.analysis)),
+    fillersKnown: !answers.some((answer) => answer.fillersUnknown),
+  };
+}
+
+/** Leaves out what cannot be known: "um" and "uh" were never written down for this answer. */
+function withoutFillers(answer: RecordedAnswer, analysis: AnswerAnalysis): AnswerAnalysis {
+  if (!answer.fillersUnknown) return analysis;
+  return {
+    ...analysis,
+    fillers: [],
+    fillerTotal: 0,
+    feedback: analysis.feedback.filter((line) => !line.rule.startsWith("fillers")),
+  };
 }
 
 /** "38 sec", "1 min", "3 min 12 sec". */
@@ -46,14 +66,15 @@ export function formatDuration(seconds: number): string {
 const fillerWords = (count: number) => `${count} filler ${count === 1 ? "word" : "words"}`;
 
 /** One line of measurements for an answer, for the plain-text copy. */
-export function measurements(analysis: AnswerAnalysis): string {
+export function measurements(analysis: AnswerAnalysis, fillersKnown = true): string {
+  const fillers = fillersKnown ? [fillerWords(analysis.fillerTotal)] : [];
   if (analysis.seconds === null || analysis.wordsPerMinute === null) {
-    return `Typed answer · ${analysis.words} words · ${fillerWords(analysis.fillerTotal)}`;
+    return ["Typed answer", `${analysis.words} words`, ...fillers].join(" · ");
   }
   return [
     formatDuration(analysis.seconds),
     `${analysis.wordsPerMinute} words a minute`,
-    fillerWords(analysis.fillerTotal),
+    ...fillers,
   ].join(" · ");
 }
 
@@ -80,7 +101,7 @@ export function answersAsText(report: InterviewReport, card?: Scorecard): string
       lines.push(`My answer: ${answer.followup.text || "(no answer)"}`);
     }
     if (analysis.words > 0) {
-      lines.push(measurements(analysis));
+      lines.push(measurements(analysis, !answer.fillersUnknown));
       if (againstCv) lines.push(`- ${againstCv.text}`);
       for (const line of analysis.feedback) lines.push(`- ${line.text}`);
       if (analysis.shape) lines.push(`Shape: ${shapeAsText(analysis.shape.share)}`);

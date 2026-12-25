@@ -13,6 +13,8 @@ export async function runOwn<J extends AiJob>(
   input: AiJobTypes[J]["input"],
   { key, model }: OwnAi,
   fetchImpl: typeof fetch = (url, init) => fetch(url, init),
+  /** Gives up after this long. For a live call, where a late answer is no answer. */
+  timeoutMs?: number,
 ): Promise<AiResult<AiJobTypes[J]["output"]>> {
   const result = await runJob(job, input, {
     env: { apiKey: key ?? undefined, baseUrl: DEFAULT_BASE_URL, dataCollection: "deny" },
@@ -21,6 +23,7 @@ export async function runOwn<J extends AiJob>(
     models: model ? [[model.id]] : [FREE_MODELS, MORE_FREE_MODELS],
     paid: model !== null,
     log: () => {},
+    ...(timeoutMs ? { timeoutMs } : {}),
   });
   if (!result.ok && result.code === "not_configured") {
     // OpenRouter no longer accepts the key: it was deleted or has expired.

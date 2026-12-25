@@ -62,7 +62,7 @@ export function practicePage(
                     ]
                   : []),
               ],
-              spoken ? measurements(analysis) : "",
+              spoken ? measurements(analysis, !answer.fillersUnknown) : "",
             ),
             ...block(
               "What we noticed",

@@ -24,7 +24,12 @@ export const AI_ERROR_CODES = [
 export type AiErrorCode = (typeof AI_ERROR_CODES)[number];
 
 export type AiJob =
-  "interview_followup" | "interview_review" | "interview_debrief" | "cv_rewrite" | "fit_explain";
+  | "interview_followup"
+  | "interview_turn"
+  | "interview_review"
+  | "interview_debrief"
+  | "cv_rewrite"
+  | "fit_explain";
 
 export type AiResult<T> =
   | {
@@ -53,6 +58,10 @@ export const AI_LIMITS = {
   /** Each answer in the debrief, which reads them all at once. */
   debriefAnswer: 1_500,
   debriefAnswers: 12,
+  /** One thing said in a live call, and how many of them are looked at. */
+  turnLine: 2_500,
+  turnLines: 12,
+  turnEarlier: 200,
   /** What a question or an area looks for. */
   looksFor: 400,
   line: 600,
@@ -72,6 +81,27 @@ export interface FollowupInput {
   role: string;
   question: string;
   answer: string;
+}
+
+/** One moment of a live call: the person has just stopped speaking. */
+export interface TurnInput {
+  round: string;
+  role: string;
+  /** How the interviewer behaves, such as "friendly". */
+  manner: string;
+  question: string;
+  /** The CV line or requirement the question is about, if any. */
+  about?: string | undefined;
+  /** Everything said about this question so far, the newest last. */
+  said: { who: "you" | "candidate"; text: string }[];
+  /** Earlier questions, with a short piece of each answer. */
+  earlier: { question: string; answer: string }[];
+  /** How many more follow-ups fit. At 0 she must move on. */
+  followupsLeft: number;
+  /** What to do: carry on the interview, or answer the person's own question at the end. */
+  task: "interview" | "their_question";
+  /** Recorded follow-ups to choose from. */
+  picks: { id: string; text: string }[];
 }
 
 export interface ReviewInput {
@@ -120,6 +150,15 @@ export interface Followup {
   followup: string;
 }
 
+export interface Turn {
+  /** "ask" digs further into the same answer; "next" moves on; "repeat" asks it another way. */
+  move: "ask" | "next" | "repeat";
+  /** What she says, in her own words. */
+  say: string;
+  /** The recorded line closest to it, when she asks. */
+  pick: string;
+}
+
 export interface Review {
   /** 1 weak, 2 needs work, 3 solid, 4 strong. Null when the model gave none we could use. */
   rating: 1 | 2 | 3 | 4 | null;
@@ -154,6 +193,7 @@ export interface FitExplanation {
 
 export interface AiJobTypes {
   interview_followup: { input: FollowupInput; output: Followup };
+  interview_turn: { input: TurnInput; output: Turn };
   interview_review: { input: ReviewInput; output: Review };
   interview_debrief: { input: DebriefInput; output: Debrief };
   cv_rewrite: { input: RewriteInput; output: Rewrite };

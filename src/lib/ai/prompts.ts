@@ -16,6 +16,7 @@ import type {
   FollowupInput,
   ReviewInput,
   RewriteInput,
+  TurnInput,
 } from "./types";
 
 export interface ChatMessage {
@@ -49,6 +50,10 @@ const TAGS = [
   "cv",
   "job",
   "check",
+  "about",
+  "earlier",
+  "conversation",
+  "choices",
 ];
 const TAG_PATTERN = new RegExp(`</?(${TAGS.join("|")})\\s*>`, "gi");
 
@@ -77,6 +82,66 @@ Reply in this shape: {"followup": "your question"}`,
     {
       role: "user",
       content: [tag("question", input.question), tag("answer", input.answer)].join("\n\n"),
+    },
+  ];
+}
+
+const FRIENDLY = "warm and relaxed";
+const MANNERS: Record<string, string> = {
+  friendly: FRIENDLY,
+  quiet: "calm, and says very little",
+  tough: "polite but hard to convince: presses on vague claims and asks for proof",
+};
+
+/** One turn of the live call. Said out loud, so it must sound like talking, not writing. */
+export function turnPrompt(input: TurnInput): ChatMessage[] {
+  const conversation = input.said
+    .map((line) => `${line.who === "you" ? "YOU" : "CANDIDATE"}: ${clean(line.text)}`)
+    .join("\n");
+  const earlier = input.earlier
+    .map((e) => `Q: ${clean(e.question)}\nA: ${clean(e.answer) || "(skipped)"}`)
+    .join("\n");
+  const task =
+    input.task === "their_question"
+      ? `Your task: you have asked what the candidate would like to ask you, and they have just spoken. Reply in one or two short sentences, at most 40 words.
+- You are an AI practice interviewer. You do not know the company, the team, the pay or the result, so never make those up. Say in a few words that the real interviewer would answer that, and what a good answer would tell them.
+- "move" is always "next" and "pick" is always "".`
+      : `Your task: the candidate has just stopped speaking. Decide what a good interviewer says next.
+- "move": "ask" when one thing is missing, vague or worth digging into. "next" when the answer is complete, or they have nothing more to give.${
+          input.followupsLeft > 0
+            ? ""
+            : ' There is no time for another follow-up, so "move" must be "next".'
+        }
+  "repeat" only when they did not answer because they missed the question, or asked what it means.
+- "say" for "repeat": your last question again, in simpler words. At most 25 words.
+- "say" for "ask": first two to six words that pick up something they actually said, in their own words, then ONE short question. At most 25 words. For example: "You moved the cut-off to Wednesday. And what came of it?"
+- "say" for "next": at most 12 words that show you heard them, using their words, and no question. For example: "Fourteen late deliveries down to three. Okay, thank you."
+- "pick" for "ask": the id of the line in <choices> closest to your question. "" for "next".
+- Do not ask for something they already said, and do not repeat a question from the conversation.`;
+  return [
+    {
+      role: "system",
+      content: `${RULES}
+
+You are Kavita, an interviewer on a live voice call, in a ${roundLabel(input.round)} interview for ${roleOrDefault(input.role)}. You are ${MANNERS[input.manner] ?? FRIENDLY}.
+Your words are spoken aloud: talk the way people talk. Contractions, short words, no lists, no brackets, no symbols. Write numbers as the candidate said them. Never use a placeholder: leave the missing thing out.
+Never praise ("great", "impressive", "excellent"), never give feedback or a score, and never ask two questions at once.
+
+${task}
+
+Reply in this shape: {"move": "ask", "say": "...", "pick": "..."}`,
+    },
+    {
+      role: "user",
+      content: [
+        ...(earlier ? [tag("earlier", earlier)] : []),
+        ...(input.about ? [tag("about", input.about)] : []),
+        tag("question", input.question),
+        tag("conversation", conversation),
+        ...(input.task === "interview"
+          ? [tag("choices", input.picks.map((p) => `${p.id}: ${p.text}`).join("\n"))]
+          : []),
+      ].join("\n\n"),
     },
   ];
 }
@@ -199,6 +264,7 @@ Reply in this shape: {"summary": "...", "gaps": [{"requirement": "...", "why": "
 
 export const PROMPTS: { [J in AiJob]: (input: AiJobTypes[J]["input"]) => ChatMessage[] } = {
   interview_followup: followupPrompt,
+  interview_turn: turnPrompt,
   interview_review: reviewPrompt,
   interview_debrief: debriefPrompt,
   cv_rewrite: rewritePrompt,
