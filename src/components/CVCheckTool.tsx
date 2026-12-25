@@ -13,6 +13,7 @@ import { JobKeywords } from "./JobKeywords";
 import { PractiseBand } from "./PractiseBand";
 import type { FitExplainInput } from "@/lib/ai/types";
 import { analyseFit, fitOutcome, type FitAnalysis, type Override } from "@/lib/cv/fit";
+import { pageOf } from "@/lib/cv/reading";
 import { DEMO_CV, DEMO_JOB, DEMO_OTHER_JOBS, isMadeUp } from "@/lib/cv/demo";
 import { buildDraft, draftToText, editLine, scoredLines, type CvDraft } from "@/lib/cv/draft";
 import { undoAll, type Tailored } from "@/lib/cv/tailor";
@@ -136,6 +137,10 @@ export function CVCheckTool({
     step,
   ]);
 
+  const ownPage = useMemo(
+    () => (review?.lines.length && !isMadeUp(review.text) ? pageOf(review) : null),
+    [review],
+  );
   const keywords = useMemo(
     () => (fit && review ? matchKeywords(fit.job, fit.analysis, review.text) : null),
     [fit, review],
@@ -381,6 +386,7 @@ export function CVCheckTool({
         status={status}
         onDemo={handleDemo}
         beat={beat}
+        page={ownPage}
       />
       <CVResults
         shown={resultsShown}

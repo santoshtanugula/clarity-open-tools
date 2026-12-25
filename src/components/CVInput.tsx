@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Upload, LockKeyhole, ArrowRight } from "lucide-react";
 import { DEMO_CV } from "@/lib/cv/demo";
-import { pageOf } from "@/lib/cv/reading";
+import { pageOf, type PageLine } from "@/lib/cv/reading";
 import { reviewCv } from "@/lib/cv/review";
 import { CvPage } from "./CvPage";
 
@@ -34,6 +34,8 @@ interface CVInputProps {
   onDemo: () => void;
   /** The score in the link that brought them here, if a friend shared one. */
   beat?: number | undefined;
+  /** The person's own page once their CV has a result. Until then the page is a labelled sample. */
+  page: PageLine[] | null;
 }
 
 const alertClass =
@@ -65,6 +67,7 @@ export function CVInput({
   status,
   onDemo,
   beat,
+  page,
 }: CVInputProps) {
   const [dragging, setDragging] = useState(false);
   const reading = file.status === "reading";
@@ -83,8 +86,11 @@ export function CVInput({
               sign-up.
             </p>
             <div className="desk-page">
-              <CvPage page={SAMPLE_PAGE} />
-              <p>Yellow shows how strong each line is. This page is from a made-up CV.</p>
+              <CvPage page={page ?? SAMPLE_PAGE} />
+              <p>
+                Yellow shows how strong each line is.{" "}
+                {page ? "This page is your CV." : "This page is from a made-up CV."}
+              </p>
             </div>
           </div>
           <section className="cv-start" id="cv-step" aria-label="Your CV">

@@ -2,7 +2,8 @@ import { useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 
 import { download, type FileKind, type PageKind } from "@/lib/cv/download";
-import type { CvDraft } from "@/lib/cv/draft";
+import { isMadeUp } from "@/lib/cv/demo";
+import { draftToText, type CvDraft } from "@/lib/cv/draft";
 import { FollowCard } from "./Support";
 
 type Saving =
@@ -61,7 +62,9 @@ export function DownloadBar({
       >
         {message}
       </p>
-      {what === "CV" && message && saving.state === "saved" && <FollowCard />}
+      {what === "CV" && message && saving.state === "saved" && !isMadeUp(draftToText(page)) && (
+        <FollowCard />
+      )}
     </>
   );
 }

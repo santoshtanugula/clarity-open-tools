@@ -65,6 +65,7 @@ describe("the result of a CV check", () => {
     expect(share()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /try a made-up one/i }));
     expect(share()).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Support the project" })).toBeNull();
     expect(screen.getByRole("link", { name: /now check your own cv/i })).toBeInTheDocument();
   });
 
@@ -72,8 +73,10 @@ describe("the result of a CV check", () => {
     render(<CVCheckTool />);
     const support = () => screen.queryByRole("complementary", { name: "Support the project" });
     expect(support()).toBeNull();
+    expect(screen.getByText(/this page is from a made-up cv/i)).toBeInTheDocument();
     check();
     expect(support()).toBeInTheDocument();
+    expect(screen.getByText(/this page is your cv/i)).toBeInTheDocument();
   });
 
   it("compares a job that is already in the box, without a second press", () => {
@@ -101,7 +104,7 @@ describe("the result of a CV check", () => {
 });
 
 describe("the follow card", () => {
-  const page = buildDraft(parseCv(DEMO_CV));
+  const page = buildDraft(parseCv(CV));
   const follow = () => screen.queryByRole("link", { name: /follow on linkedin/i });
 
   it("comes after a CV has been downloaded, not before", async () => {
@@ -113,6 +116,17 @@ describe("the follow card", () => {
     expect(follow()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /pdf/i }));
     await waitFor(() => expect(follow()).toBeInTheDocument());
+  });
+
+  it("stays away from the made-up CV", async () => {
+    render(
+      <DownloadBar page={buildDraft(parseCv(DEMO_CV))} what="CV">
+        {null}
+      </DownloadBar>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /pdf/i }));
+    await waitFor(() => expect(screen.getByText(/is in your downloads/)).toBeInTheDocument());
+    expect(follow()).toBeNull();
   });
 
   it("stays away from other downloads", async () => {

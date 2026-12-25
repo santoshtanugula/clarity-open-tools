@@ -356,6 +356,9 @@ export function CVResults({
     </section>
   );
 
+  // A star is asked for only once a person has a result of their own.
+  const ownScore = !madeUp && shown.overall.kind === "scored";
+
   const notes = !sample && (
     <div className="reading-notes">
       {readingNotes(shown).map((note) => (
@@ -399,7 +402,7 @@ export function CVResults({
             id="check"
             now={step}
             next={{ title: "Next: fix your CV", why: whyFix(shown), go: () => goTo("fix") }}
-            end={shown.overall.kind === "scored" && <Support />}
+            end={ownScore && <Support />}
           >
             {shown.overall.kind === "too-few" ? (
               <TooFew overall={shown.overall} />
@@ -459,7 +462,7 @@ export function CVResults({
           <Step id="practise" now={step}>
             {practise}
             {progress}
-            <Support />
+            {ownScore && <Support />}
           </Step>
         </div>
       )}
