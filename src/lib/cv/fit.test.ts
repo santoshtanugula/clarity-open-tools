@@ -666,6 +666,17 @@ describe("a line that only shares everyday words", () => {
     });
   });
 
+  it("is not in part when another line asks for it alone, in other words", () => {
+    const { fit, keywords } = check(
+      "Managed projects for 3 clients",
+      "Strong project management and budget control\n- Budget controls",
+    );
+    expect(fit.requirements.slice(0, 2).map((r) => r.status)).toEqual(["met", "missing"]);
+    const keyword = keywords.find((k) => k.text === "budget control");
+    expect(keyword?.status).toBe("missing");
+    expect(keyword?.inPart).toBeUndefined();
+  });
+
   it("never calls a whole must-have missing in one place and met in the other", () => {
     for (const { job, cv } of [...MESSY]) {
       const fit = analyseFit(job, parseCv(cv), cv, NOW);

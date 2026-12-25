@@ -63,8 +63,6 @@ export interface KeywordMatch {
 
 const MAX_KEYWORDS = 40;
 const MAX_JOB_CHARS = 60_000;
-const asks = (requirement: { text: string }, keyword: { pattern: RegExp }) =>
-  requirement.text.search(keyword.pattern) >= 0;
 
 /** Marks every keyword of an analysed job post against the CV. */
 export function matchKeywords(
@@ -76,11 +74,22 @@ export function matchKeywords(
   const index = indexCv(cvText);
   const cv = cvLines(index.text);
 
-  const byKey = new Map<string, JobKeyword & { pattern: RegExp }>();
-  const add = (key: string, words: string[], kind: RequirementKind, shown: Shown) => {
+  /** `askedBy` holds every line that asks for it, also when they spell it differently. */
+  const byKey = new Map<
+    string,
+    JobKeyword & { pattern: RegExp; askedBy: FitAnalysis["requirements"] }
+  >();
+  const add = (
+    key: string,
+    words: string[],
+    requirement: FitAnalysis["requirements"][number],
+    shown: Shown,
+  ) => {
+    const { kind } = requirement;
     const known = byKey.get(key);
     if (known) {
       if (kind === "must") known.kind = "must";
+      known.askedBy.push(requirement);
       return;
     }
     if (byKey.size >= MAX_KEYWORDS) return;
@@ -91,6 +100,7 @@ export function matchKeywords(
       mentions: 0,
       ...shown,
       pattern: phrasePattern(words),
+      askedBy: [requirement],
     });
   };
 
@@ -147,11 +157,11 @@ export function matchKeywords(
         special.degree?.id ??
         special.skill?.id ??
         special.label.toLowerCase().replace(/[^a-z0-9&]/g, "");
-      add(`special:${key}`, words, requirement.kind, shown);
+      add(`special:${key}`, words, requirement, shown);
     }
     for (const phrase of phrasesShown(requirement.text, terms.rest, cv)) {
       const key = phrase.words.flatMap(partsOf).map(stem).join(" ");
-      add(key, phrase.words, requirement.kind, phrase.shown);
+      add(key, phrase.words, requirement, phrase.shown);
     }
   }
 
@@ -159,8 +169,8 @@ export function matchKeywords(
   // not a must-have the CV lacks.
   for (const keyword of byKey.values()) {
     if (keyword.status !== "missing") continue;
-    const asking = analysis.requirements.filter((r) => r.kind === keyword.kind && asks(r, keyword));
-    if (asking.length > 0 && asking.every((r) => r.status === "met")) keyword.inPart = true;
+    const asking = keyword.askedBy.filter((r) => r.kind === keyword.kind);
+    if (asking.every((r) => r.status === "met")) keyword.inPart = true;
   }
 
   // Where each keyword sits in the post. Longer keywords win where two overlap.
@@ -183,7 +193,7 @@ export function matchKeywords(
   if (at < job.length) pieces.push({ text: job.slice(at), keywordId: null });
 
   const keywords = [...byKey.values()]
-    .map(({ pattern: _pattern, ...keyword }) => ({
+    .map(({ pattern: _pattern, askedBy: _askedBy, ...keyword }) => ({
       ...keyword,
       mentions: Math.max(1, keyword.mentions),
     }))
