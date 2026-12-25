@@ -16,36 +16,36 @@ import {
   degreeShown,
   indexCv,
   jobHeading,
-  stem,
-  STOP,
   termsOf,
   type FitAnalysis,
   type RequirementKind,
 } from "./fit";
+import {
+  cvLines,
+  NOT_SHOWN,
+  partsOf,
+  phrasePattern,
+  phrasesShown,
+  type KeywordStatus,
+  type Shown,
+} from "./phrases";
+import { stem } from "./words";
 import { TITLE_WORD } from "./lines";
 import { stripBullet } from "./parse";
 import { keyOf, nearSkill, showsSkill } from "./skills";
 
-export type KeywordStatus = "same" | "close" | "missing";
+export type { KeywordStatus } from "./phrases";
 
-export interface JobKeyword {
+export interface JobKeyword extends Shown {
   id: string;
   /** The keyword as the job post writes it. */
   text: string;
   /** "must" when any must-have line asks for it. */
   kind: RequirementKind;
-  status: KeywordStatus;
   /** How many times the job post says it. */
   mentions: number;
-  /** The CV line that shows it, when there is one. */
-  cvLine: string | null;
-  /** For "close": what the CV has, and which of the job's words it lacks. */
-  cvWords: string[];
-  lacking: string[];
-  /** The job names several and wants one: every name in that list. */
-  oneOf?: string[];
-  /** For "missing": another tool of the same kind that the CV does have. */
-  near?: string;
+  /** True when it is missing, but every line that asks for it is met by its other words. */
+  inPart?: boolean;
 }
 
 /** A stretch of the job post: plain text, or one keyword. */
@@ -63,174 +63,8 @@ export interface KeywordMatch {
 
 const MAX_KEYWORDS = 40;
 const MAX_JOB_CHARS = 60_000;
-/** Longer runs of words are cut into pairs: nobody searches a CV for a five-word phrase. */
-const MAX_PHRASE_WORDS = 3;
-
-/** Verbs that start most job lines and say nothing on their own, in every plain form. */
-const PLAIN_VERBS =
-  `manage lead drive own deliver build create develop support handle improve increase reduce achieve
-execute implement coordinate collaborate maintain monitor oversee provide perform prepare review run set establish
-identify partner participate contribute define act serve meet grow close keep track write present enable optimize
-optimise ensure conduct guide mentor work bring show demonstrate influence align engage assist facilitate handle
-translate resolve solve champion shape turn move start know love value welcome offer hold report interact liaise`.split(
-    /\s+/,
-  );
-/** Other words that are too general to be a keyword when they stand alone or at an edge. */
-const PLAIN_WORDS =
-  `down up overdue end timely regular weekly monthly daily quarterly annual overall area areas range goal goals
-result results success outcome outcomes objective objectives activity activities issue issues need needs way ways
-thing things opportunity opportunities member members internal external appropriate necessary effective efficient
-efficiently clear clearly right key core main major world class leading high quality hoc continuous ongoing
-direct directly closely together related exposure basis hand term long short wide broad variety number different
-current future existing latest complete accurate accurately independently independent space sector industry
-industries south north east west setting settings similar size scale tight deadline deadlines detail details thinking thinker problem
-problems location india remote hybrid onsite office travel lakh lakhs crore crores day days week weeks month months year
-years two three four five six seven eight nine ten exp ug pg valid`.split(/\s+/);
-
-const PLAIN_NOUNS = new Set(PLAIN_WORDS);
-export const PLAIN = new Set([
-  ...PLAIN_WORDS,
-  ...PLAIN_VERBS.flatMap((v) => {
-    const base = v.replace(/e$/, "");
-    const last = v[v.length - 1] ?? "";
-    return [v, `${v}s`, `${base}ing`, `${base}ed`, `${v}${last}ing`, `${v}${last}ed`];
-  }),
-  ...["led", "built", "ran", "grew", "drove", "held", "written", "known", "shown"],
-]);
-
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** Finds a phrase as whole words, whatever the capitals and spacing. */
-const phrasePattern = (words: string[]) =>
-  new RegExp(
-    `(?<![A-Za-z0-9])${words.map((w) => escape(w)).join("\\s{1,3}")}(?![A-Za-z0-9+#])`,
-    "gi",
-  );
-const singular = (word: string) => {
-  const w = word.toLowerCase();
-  return w.length > 3 && w.endsWith("s") && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w;
-};
-
-interface Token {
-  raw: string;
-  stem: string;
-}
-interface CvLine {
-  text: string;
-  tokens: Token[];
-}
-
-/**
- * Words of a line. A hyphen holds a word together ("last-mile", "month-end"), and so does
- * a slash between one or two capitals ("A/B", "CI/CD"); any other slash means "or".
- */
-const PHRASE_WORD =
-  /[A-Z]{1,2}\/[A-Z]{1,2}(?![A-Za-z])|[A-Za-z][A-Za-z0-9+#]{0,39}(?:[-.][A-Za-z0-9+#]{1,39}){0,4}/g;
-/** Hyphens and spaces are the same thing to a reader: "last mile" shows "last-mile". */
-const partsOf = (word: string) =>
-  word
-    .replace(/\b([A-Z]{1,2})\/([A-Z]{1,2})\b/g, "$1$2")
-    .split(/[-./\s]+/)
-    .filter(Boolean);
-
-const tokensOf = (line: string): Token[] =>
-  partsOf(line.replace(/[^A-Za-z0-9+#/]+/g, " ")).map((raw) => ({ raw, stem: stem(raw) }));
-
-interface Phrase {
-  words: string[];
-  start: number;
-  end: number;
-}
-
-/** Runs of neighbouring words that mean something, without general words at either end. */
-function phrasesOf(line: string): Phrase[] {
-  const runs: { word: string; at: number }[][] = [];
-  let lastEnd = -1;
-  let open = false;
-  for (const m of line.matchAll(PHRASE_WORD)) {
-    const word = m[0];
-    const parts = partsOf(word);
-    const acronym = /^[A-Z][A-Z0-9+#/]+$/.test(word);
-    const keep =
-      (word.length >= 3 || acronym) &&
-      parts.some((p) => !STOP.has(p.toLowerCase()) && !STOP.has(stem(p)));
-    const touching = open && /^ {1,2}$/.test(line.slice(lastEnd, m.index));
-    if (keep && touching) runs[runs.length - 1]?.push({ word, at: m.index });
-    else if (keep) runs.push([{ word, at: m.index }]);
-    open = keep;
-    lastEnd = m.index + word.length;
-  }
-  const out: Phrase[] = [];
-  const keepRun = (run: { word: string; at: number }[]) => {
-    const [first, last] = [run[0], run[run.length - 1]];
-    if (first && last)
-      out.push({
-        words: run.map((r) => r.word),
-        start: first.at,
-        end: last.at + last.word.length,
-      });
-  };
-  for (const run of runs) {
-    let from = 0;
-    let to = run.length;
-    while (from < to && PLAIN.has((run[from]?.word ?? "").toLowerCase())) from++;
-    while (to > from && PLAIN_NOUNS.has((run[to - 1]?.word ?? "").toLowerCase())) to--;
-    const kept = run.slice(from, to);
-    if (!kept.length) continue;
-    // "Kerala Nursing Council registration": a name is not cut in two.
-    const isOneName = kept.length <= 5 && kept.slice(0, 3).every((r) => /^[A-Z][a-z]/.test(r.word));
-    if (kept.length <= MAX_PHRASE_WORDS || isOneName) keepRun(kept);
-    else for (let i = 0; i < kept.length; i += 2) keepRun(kept.slice(i, i + 2));
-  }
-  return out;
-}
-
-type Shown = Omit<JobKeyword, "id" | "text" | "kind" | "mentions">;
-const NOT_SHOWN: Shown = { status: "missing", cvLine: null, cvWords: [], lacking: [] };
-
-/** True when the job writes this word like a name ("SAP", "Salesforce"), so nothing else will do. */
-const isName = (word: string, first: boolean) =>
-  /^[A-Z][A-Z0-9+#]+$/.test(word) || (!first && /^[A-Z]/.test(word));
-
-/** How one phrase shows in the CV. `written` is the phrase as the job writes it. */
-function phraseShown(written: string[], startsLine: boolean, cv: CvLine[]): Shown {
-  const wanted = written
-    .flatMap(partsOf)
-    .map((w) => ({ raw: w, plain: singular(w), stem: stem(w) }));
-
-  for (const line of cv) {
-    const at = line.tokens.findIndex((_, i) =>
-      wanted.every((w, j) => singular(line.tokens[i + j]?.raw ?? "") === w.plain),
-    );
-    if (at >= 0) return { status: "same", cvLine: line.text, cvWords: [], lacking: [] };
-  }
-
-  // Not in the job's words. Find the line that shows most of it.
-  let best: { line: CvLine; words: string[] } | null = null;
-  const anywhere = new Map<string, string>();
-  for (const line of cv) {
-    const words: string[] = [];
-    for (const w of wanted) {
-      const hit = line.tokens.find((t) => t.stem === w.stem);
-      if (!hit) continue;
-      words.push(hit.raw);
-      if (!anywhere.has(w.stem)) anywhere.set(w.stem, hit.raw);
-    }
-    if (words.length && (!best || words.length > best.words.length)) best = { line, words };
-  }
-  if (!best) return NOT_SHOWN;
-  const lacking = wanted.filter((w) => !anywhere.has(w.stem)).map((w) => w.raw);
-  const shown: Shown = {
-    status: "close",
-    cvLine: best.line.text,
-    cvWords: [...new Set(anywhere.values())],
-    lacking,
-  };
-  if (!lacking.length) return shown;
-  // One word out of two is a different thing: "supply chain" does not show "cold chain".
-  const mostOfIt = lacking.length * 3 <= wanted.length;
-  const nameLacking = lacking.some((w) => isName(w, startsLine && w === wanted[0]?.raw));
-  return mostOfIt && !nameLacking ? shown : NOT_SHOWN;
-}
+const asks = (requirement: { text: string }, keyword: { pattern: RegExp }) =>
+  requirement.text.search(keyword.pattern) >= 0;
 
 /** Marks every keyword of an analysed job post against the CV. */
 export function matchKeywords(
@@ -240,11 +74,7 @@ export function matchKeywords(
 ): KeywordMatch {
   const job = jobText.slice(0, MAX_JOB_CHARS);
   const index = indexCv(cvText);
-  const cv: CvLine[] = index.text
-    .split("\n")
-    .map((l) => stripBullet(l.trim()))
-    .filter(Boolean)
-    .map((text) => ({ text, tokens: tokensOf(text) }));
+  const cv = cvLines(index.text);
 
   const byKey = new Map<string, JobKeyword & { pattern: RegExp }>();
   const add = (key: string, words: string[], kind: RequirementKind, shown: Shown) => {
@@ -319,24 +149,18 @@ export function matchKeywords(
         special.label.toLowerCase().replace(/[^a-z0-9&]/g, "");
       add(`special:${key}`, words, requirement.kind, shown);
     }
-    const phrases = phrasesOf(terms.rest).map((phrase) => ({
-      ...phrase,
-      shown: phraseShown(phrase.words, requirement.text.startsWith(phrase.words[0] ?? ""), cv),
-    }));
-    phrases.forEach((phrase, i) => {
-      // "Instructional design or teaching": with one of the two shown, the other is not asked.
-      const either = (a: Phrase | undefined, b: Phrase | undefined) =>
-        a && b && /^\s?(?:\/|,?\s(?:or|and\/or)\s)\s?$/i.test(terms.rest.slice(a.end, b.start));
-      const other = [phrases[i - 1], phrases[i + 1]].some(
-        (near, j) =>
-          near &&
-          near.shown.status !== "missing" &&
-          (j === 0 ? either(near, phrase) : either(phrase, near)),
-      );
-      if (phrase.shown.status === "missing" && other) return;
+    for (const phrase of phrasesShown(requirement.text, terms.rest, cv)) {
       const key = phrase.words.flatMap(partsOf).map(stem).join(" ");
       add(key, phrase.words, requirement.kind, phrase.shown);
-    });
+    }
+  }
+
+  // A line can be met while one phrase in it is not shown. That phrase is part of a must-have,
+  // not a must-have the CV lacks.
+  for (const keyword of byKey.values()) {
+    if (keyword.status !== "missing") continue;
+    const asking = analysis.requirements.filter((r) => r.kind === keyword.kind && asks(r, keyword));
+    if (asking.length > 0 && asking.every((r) => r.status === "met")) keyword.inPart = true;
   }
 
   // Where each keyword sits in the post. Longer keywords win where two overlap.
@@ -378,7 +202,7 @@ const listOf = (names: string[]) => {
 
 /** One plain sentence on what the check saw, and what to do about it. */
 export function keywordNote(keyword: JobKeyword): string {
-  const { text, status, cvWords, lacking, oneOf, near } = keyword;
+  const { text, status, cvWords, lacking, oneOf, near, inPart } = keyword;
   const choice = oneOf && `The job asks for any one of ${listOf(oneOf)}, so one is enough.`;
   if (status === "same")
     return choice
@@ -388,6 +212,8 @@ export function keywordNote(keyword: JobKeyword): string {
     return `“${text}” is not in your CV, but “${near}” is, and it does the same kind of work. Say in an interview how you would move across. Add “${text}” only if you have used it.`;
   if (status === "missing" && choice)
     return `“${text}” is not in your CV. ${choice} Add the one you have used.`;
+  if (status === "missing" && inPart)
+    return `Your CV shows the rest of this line, but not “${text}”. If you have done this, add it in the job’s words.`;
   if (status === "missing")
     return `“${text}” is not in your CV. If you have done this, add it in the job’s words. If not, get ready to be asked about it.`;
   const said = cvWords.map((w) => `“${w}”`).join(" and ");
