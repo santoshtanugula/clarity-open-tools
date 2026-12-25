@@ -636,6 +636,14 @@ describe("a line that only shares everyday words", () => {
     expect(fitOutcome(fit, {}).mustMet).toBe(0);
   });
 
+  it("is not turned down when one of several choices is fully shown", () => {
+    const line = "Manage projects or recruit nurses or train staff";
+    expect(check("Managed projects", line).asked?.status).toBe("met");
+    expect(check("Managed projects", line.replace("Manage", "Audit")).asked?.status).toBe(
+      "missing",
+    );
+  });
+
   it("is not turned down over a preference", () => {
     const cv = "Managed projects for 3 clients";
     expect(check(cv, "Manage projects, preferably in healthcare").asked?.status).toBe("met");

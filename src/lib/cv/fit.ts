@@ -740,10 +740,11 @@ function checkRequirement(
   const mainPartMet =
     mainPart !== null &&
     checkRequirement({ ...requirement, text: mainPart }, cv, experience).status === "met";
+  const choiceMet = !specials.length && oneChoiceShown(terms.rest, cv);
   const enoughTerms =
     total === 0 ||
     (matched + wordsMatched) / total >= ENOUGH_TERMS ||
-    (!specials.length && oneChoiceShown(terms.rest, cv)) ||
+    choiceMet ||
     mainPartMet ||
     (matched > 0 &&
       plain !== requirement.text &&
@@ -767,9 +768,10 @@ function checkRequirement(
     .filter((p) => p.shown.status === "missing")
     .map((p) => p.words.join(" "));
   // "Managed a project" shares two words with "managing project budgets" and shows none of it.
-  // A preference after "ideally" cannot turn it down: the part that is asked for was shown.
+  // A preference after "ideally", or the rest of an "either, or", cannot turn it down.
   const onlyGeneral =
     !mainPartMet &&
+    !choiceMet &&
     missed.length > 0 &&
     matched === 0 &&
     terms.years === null &&
