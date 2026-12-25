@@ -90,6 +90,10 @@ No model decides your score. Each part is a plain rule with made-up examples you
 - **Your own AI, if you connect one** ([`own-brain.ts`](src/lib/live/own-brain.ts)): it hears each answer and asks in its own words. If it is slow, fails, praises you or makes up a number, the recorded questions carry on instead.
 - **Voice**: every line is recorded in one voice. Without your own AI, your browser turns speech into text. With a paid one, your voice goes from your browser straight to OpenRouter, for a few US cents a call, shown before you start.
 
+### The Telegram bot (optional)
+
+A bot in Telegram asks who should interview you and for how long, then opens the call with those choices made. It keeps nothing: what you picked travels inside the buttons. What it says is in [`chat.ts`](src/lib/telegram/chat.ts), and its connection is in [`bot.server.ts`](src/lib/telegram/bot.server.ts). To run your own, change `BOT_SITE` there to your site, make a bot with [@BotFather](https://t.me/BotFather), save its token as the server secret `TELEGRAM_BOT_TOKEN`, and open `/api/telegram` on your site once.
+
 ## AI features (optional)
 
 When the site has an OpenRouter key, the tools offer a few AI extras on top of the fixed rules:

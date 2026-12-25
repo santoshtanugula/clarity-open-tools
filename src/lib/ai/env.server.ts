@@ -18,7 +18,7 @@ import { DEFAULT_BASE_URL, type AiEnv } from "./openrouter";
 
 type EnvSource = Record<string, unknown>;
 
-function runtimeValue(name: string): unknown {
+export function runtimeValue(name: string): unknown {
   const fromProcess = typeof process !== "undefined" ? process.env?.[name] : undefined;
   if (typeof fromProcess === "string" && fromProcess.trim()) return fromProcess;
   const workerEnv = (globalThis as { __env__?: EnvSource }).__env__;

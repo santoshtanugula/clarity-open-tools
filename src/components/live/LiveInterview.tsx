@@ -5,10 +5,12 @@ import { InterviewResults } from "../InterviewResults";
 import { CallScreen } from "./CallScreen";
 import { CallNotes } from "./CallNotes";
 import { LiveSetup, type LiveChoice } from "./LiveSetup";
+import { OpenOutside } from "./OpenOutside";
 import { useLiveCall } from "./useLiveCall";
 import { WaitingRoom } from "./WaitingRoom";
 import { buildDraft } from "@/lib/cv/draft";
 import { questionsFor } from "@/lib/live/interviewer";
+import type { Preset } from "@/lib/live/preset";
 import { pickQuestions, type Question } from "@/lib/interview/questions";
 import { buildReport } from "@/lib/interview/report";
 import { buildScorecard, type Scorecard } from "@/lib/interview/scorecard";
@@ -18,7 +20,7 @@ import { progressStore } from "@/lib/progress";
 import { sessionStore, useSession } from "@/lib/session";
 
 /** The live interview: setting it up, the call itself, and the notes afterwards. */
-export function LiveInterview({ onAddCv }: { onAddCv?: () => void }) {
+export function LiveInterview({ onAddCv, preset }: { onAddCv?: () => void; preset?: Preset }) {
   const live = useLiveCall();
   const session = useSession();
   const aiEnabled = useAiEnabled();
@@ -120,7 +122,14 @@ export function LiveInterview({ onAddCv }: { onAddCv?: () => void }) {
           She asks, you answer out loud, and she picks up on what you said. No score until it ends.
         </p>
       </header>
-      <LiveSetup session={session} last={choice} onStart={start} onAddCv={onAddCv} />
+      <OpenOutside />
+      <LiveSetup
+        session={session}
+        last={choice}
+        preset={preset}
+        onStart={start}
+        onAddCv={onAddCv}
+      />
     </>
   );
 }
