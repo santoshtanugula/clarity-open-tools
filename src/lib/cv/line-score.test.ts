@@ -306,4 +306,32 @@ describe("advice on lines from everyday CVs", () => {
     expect(lineScore("Set up 60 dark stores in 11 months").score).toBeLessThan(7);
     expect(lineScore("Reduced medication errors from 9 to 2").score).toBeGreaterThanOrEqual(7);
   });
+
+  it("credits a hyphenated first verb and a size given in words", () => {
+    const line = lineScore("Co-founded student organisations and led hundreds of volunteers");
+    expect(line.score).toBe(4);
+    expect(line.has).toEqual(["Starts with what you did", "Shows how big"]);
+    // A rough size is not a number, so the real one is still asked for.
+    expect(line.missing[0]).toBe("Add a number");
+  });
+
+  it.each(["Re-designed the store layout", "Pre-sold tickets", "Co-led the audit"])(
+    "reads %j as something done",
+    (text) => expect(lineScore(text).has).toContain("Starts with what you did"),
+  );
+
+  it.each(["Co-founder of a student club", "Pre-sales for retail"])(
+    "does not take the title in %j for a verb",
+    (text) => expect(lineScore(text).has).not.toContain("Starts with what you did"),
+  );
+
+  it.each(["Led hundreds of hours of training", "Tried hundreds of different things"])(
+    "does not read %j as a head count",
+    (text) => expect(lineScore(text).has).not.toContain("Shows how big"),
+  );
+
+  it.each([
+    "Proficient in Excel, Word and PowerPoint",
+    "Hardworking individual seeking to contribute to a dynamic organisation",
+  ])("still gives %j one out of ten", (text) => expect(lineScore(text).score).toBe(1));
 });

@@ -36,6 +36,11 @@ const IRREGULAR_VERB =
  */
 const PRESENT_VERB =
   /^(?:run|pick|use|take|make|give|manage|lead|own|drive|build|create|develop|deliver|oversee|coordinate|maintain|prepare|monitor|execute|establish|analy[sz]e|mentor|train|coach|teach|negotiate|close|sell|hire|write|review|plan|reduce|increase|improve|grow|launch|implement|ensure|define|supervise|conduct|organi[sz]e|automate|reconcile|audit|treat|care for|look after|serve|spend|head|guide|advise|report to|track|test|fix|ship|set up|bring|keep|hold)s?\b(?!\s{0,2}[:&/-])/i;
+/**
+ * "Co-founded a club", "Re-designed the store", "Pre-sold 40 flats": what follows the hyphen is
+ * the verb, so it is judged like any other. "Co-founder" and "Re-seller" are still no verb.
+ */
+const HYPHEN_START = /^(?:co|re|pre)-(?=[a-z]{2})/i;
 /** "Conducting safety talks": a form that says what goes on, not what was done. */
 const ING_START = /^[a-z]{3,20}ing\b(?!\s{0,2}[:&/-])/i;
 /** "Payroll: Run payroll for 620 people". The label is not the first word of the sentence. */
@@ -59,6 +64,15 @@ const REACH = new RegExp(
     "|\\d\\+?\\s(?:[a-z-]{2,20}\\s){0,2}(?:a|an|per|every|each)\\s(?:hour|shift|day|night|week|month|quarter|year)\\b" +
     "|[₹$£€]\\s?\\d|\\b(?:rs\\.?|inr|aed|usd|gbp|eur|sar|qar)\\s?\\d|₹|\\bcrore|\\blakh|\\bmillion|\\bbillion" +
     `|\\b${SMALL_NUMBER} (?:(?!${TIME})[a-z][a-z-]{0,20}\\s){0,1}(?!${TIME}|${NOT_PLURAL})${MANY}\\b`,
+  "i",
+);
+/**
+ * "Hundreds of volunteers", "dozens of shops": a size in words. It shows how big the work was,
+ * but it is not a number, so the line is still asked for the real one. "Hundreds of hours" is a
+ * length of time and "hundreds of different things" names nobody and nothing that can be counted.
+ */
+const ROUGH_REACH = new RegExp(
+  `\\b(?:dozens|hundreds|thousands|lakhs|crores|millions) of (?:(?!${TIME})[a-z][a-z-]{0,20}\\s){0,2}(?!${TIME}|${NOT_PLURAL}|things\\b|reasons\\b|ways\\b)${MANY}\\b`,
   "i",
 );
 /** Words that introduce the result of the work. */
@@ -99,7 +113,7 @@ export function hasMetric(line: string): boolean {
 }
 
 function startsWithVerb(line: string): boolean {
-  const plain = line.replace(LEADING_ADVERB, "");
+  const plain = line.replace(LEADING_ADVERB, "").replace(HYPHEN_START, "");
   return PAST_VERB.test(plain) || IRREGULAR_VERB.test(plain) || PRESENT_VERB.test(plain);
 }
 
@@ -154,7 +168,11 @@ export function lineScore(text: string): LineScore {
   }
 
   // "From 71% to 89%" shows how big the change was, so nobody is asked for a head count.
-  if (REACH.test(line.replace(YEAR, "")) || (MOVED.test(line) && DIGIT_TO_DIGIT.test(line))) {
+  if (
+    REACH.test(line.replace(YEAR, "")) ||
+    ROUGH_REACH.test(line) ||
+    (MOVED.test(line) && DIGIT_TO_DIGIT.test(line))
+  ) {
     score += 1;
     has.push("Shows how big");
   } else {

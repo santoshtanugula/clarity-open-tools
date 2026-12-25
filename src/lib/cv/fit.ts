@@ -737,12 +737,14 @@ function checkRequirement(
   const mainPart = NICE_ENDING.test(requirement.text)
     ? requirement.text.replace(/,\s(?:ideally|preferably)\b.*$/i, "")
     : null;
+  const mainPartMet =
+    mainPart !== null &&
+    checkRequirement({ ...requirement, text: mainPart }, cv, experience).status === "met";
   const enoughTerms =
     total === 0 ||
     (matched + wordsMatched) / total >= ENOUGH_TERMS ||
     (!specials.length && oneChoiceShown(terms.rest, cv)) ||
-    (mainPart !== null &&
-      checkRequirement({ ...requirement, text: mainPart }, cv, experience).status === "met") ||
+    mainPartMet ||
     (matched > 0 &&
       plain !== requirement.text &&
       termsOf(plain).specials.length > 0 &&
@@ -765,7 +767,9 @@ function checkRequirement(
     .filter((p) => p.shown.status === "missing")
     .map((p) => p.words.join(" "));
   // "Managed a project" shares two words with "managing project budgets" and shows none of it.
+  // A preference after "ideally" cannot turn it down: the part that is asked for was shown.
   const onlyGeneral =
+    !mainPartMet &&
     missed.length > 0 &&
     matched === 0 &&
     terms.years === null &&
