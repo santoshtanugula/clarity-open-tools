@@ -1,10 +1,11 @@
-import { StarPrompt } from "./StarPrompt";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
+import { Support } from "./Support";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { CvReveal } from "./CvReveal";
 import { ArrowRight, Check, Circle } from "lucide-react";
 import { SampleNotice } from "./PageHeading";
 import { CVFit } from "./CVFit";
 import { SAMPLE_FIT, SAMPLE_REVIEW } from "./CVSample";
-import type { CheckItem, Overall, ScoredLine } from "@/lib/cv/checks";
+import type { CheckItem, OverallTooFew, ScoredLine } from "@/lib/cv/checks";
 import type { CvReview } from "@/lib/cv/review";
 
 /** How many lines are shown before the "show all" control. */
@@ -14,35 +15,14 @@ const WORTH_FOLDING = FIRST_LINES + 3;
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function Summary({ overall }: { overall: Overall }) {
-  if (overall.kind === "too-few") {
-    return (
-      <div className="summary-card" id="cv-score">
-        <div>
-          <p className="eyebrow">NOT ENOUGH TO SCORE</p>
-          <h3>{overall.headline}</h3>
-          <p>{overall.message}</p>
-        </div>
-      </div>
-    );
-  }
+/** Shown in place of the result when there are too few lines for a fair number. */
+function TooFew({ overall }: { overall: OverallTooFew }) {
   return (
     <div className="summary-card" id="cv-score">
-      <div className="score-ring" style={{ "--score": overall.score } as CSSProperties}>
-        <strong data-testid="overall-score">{overall.score}</strong>
-        <span>/ 100</span>
-      </div>
       <div>
-        <p className="eyebrow">AVERAGE LINE STRENGTH</p>
+        <p className="eyebrow">NOT ENOUGH TO SCORE</p>
         <h3>{overall.headline}</h3>
-        <p className="text-[13px]">{overall.advice}</p>
-        <p className="mt-2 max-w-[640px] text-[12px] text-muted-foreground">
-          {overall.explanation}
-        </p>
-        <p>
-          {count(overall.linesChecked, "line", "lines")} checked · {overall.strongLines}{" "}
-          {overall.strongLines === 1 ? "scores" : "score"} 7 or more
-        </p>
+        <p>{overall.message}</p>
       </div>
     </div>
   );
@@ -170,11 +150,14 @@ function Step({
   now,
   next,
   children,
+  end,
 }: {
   id: ResultsStep;
   now: ResultsStep;
   next?: { title: string; why: string; go: () => void };
   children: ReactNode;
+  /** What comes after the way on to the next step. */
+  end?: ReactNode;
 }) {
   return (
     <section
@@ -193,6 +176,7 @@ function Step({
           </button>
         </div>
       )}
+      {end}
     </section>
   );
 }
@@ -202,7 +186,7 @@ function FitPrompt() {
     <section className="panel fit-panel" aria-label="Job fit">
       <p className="eyebrow">JOB FIT</p>
       <h3>See how a job fits</h3>
-      <p>Paste a job description in step 2 above, then press “Check my fit”.</p>
+      <p>Paste a job description above, then press “Check my fit”.</p>
     </section>
   );
 }
@@ -266,6 +250,8 @@ interface CVResultsProps {
   progress?: ReactNode;
   /** True when these are the results of the built-in made-up CV. */
   madeUp?: boolean;
+  /** Goes up with every check. 0 when the person has only come back to the page. */
+  shown?: number;
   headingRef?: Ref<HTMLHeadingElement>;
   step?: ResultsStep;
   onStep?: (step: ResultsStep) => void;
@@ -287,6 +273,7 @@ export function CVResults({
   jobs,
   progress,
   madeUp = false,
+  shown: shownAt = 0,
   headingRef,
   lineAction,
   step = "check",
@@ -369,8 +356,23 @@ export function CVResults({
     </section>
   );
 
+  // A star is asked for only once a person has a result of their own.
+  const ownScore = !madeUp && shown.overall.kind === "scored";
+
+  const notes = !sample && (
+    <div className="reading-notes">
+      {readingNotes(shown).map((note) => (
+        <p key={note}>{note}</p>
+      ))}
+    </div>
+  );
+
   return (
-    <section id="cv-results" className="results-section" aria-labelledby="cv-results-title">
+    <section
+      id="cv-results"
+      className="container results-section"
+      aria-labelledby="cv-results-title"
+    >
       <div className="section-title">
         <h2 id="cv-results-title" ref={headingRef} tabIndex={-1}>
           Your CV, a little clearer
@@ -383,16 +385,10 @@ export function CVResults({
           These are example results from a made-up CV. Check your own CV above and your results will
           replace them.
         </SampleNotice>
-      ) : (
-        <div className="mb-5 text-[12px] leading-relaxed text-muted-foreground">
-          {readingNotes(shown).map((note) => (
-            <p key={note}>{note}</p>
-          ))}
-        </div>
-      )}
+      ) : null}
       {sample ? (
         <>
-          <Summary overall={shown.overall} />
+          <CvReveal review={shown} mode="example" />
           {lines}
           <div className="results-grid">
             {fixFirst}
@@ -406,8 +402,20 @@ export function CVResults({
             id="check"
             now={step}
             next={{ title: "Next: fix your CV", why: whyFix(shown), go: () => goTo("fix") }}
+            end={ownScore && <Support />}
           >
-            <Summary overall={shown.overall} />
+            {shown.overall.kind === "too-few" ? (
+              <TooFew overall={shown.overall} />
+            ) : (
+              <CvReveal
+                key={shownAt}
+                review={shown}
+                mode={madeUp ? "made-up" : "own"}
+                fresh={shownAt > 0}
+                onFix={() => goTo("fix")}
+              />
+            )}
+            {notes}
             {keywords || fit ? (
               <div className="job-match" id="job-match">
                 {fit}
@@ -446,9 +454,7 @@ export function CVResults({
             {letter ?? (
               <section className="panel" aria-label="Cover letter">
                 <h3>Want a cover letter too?</h3>
-                <p className="muted">
-                  Paste a job description in step 2 above, then press “Check my fit”.
-                </p>
+                <p className="muted">Paste a job description above, then press “Check my fit”.</p>
               </section>
             )}
             {linkedin}
@@ -456,7 +462,7 @@ export function CVResults({
           <Step id="practise" now={step}>
             {practise}
             {progress}
-            <StarPrompt />
+            {ownScore && <Support />}
           </Step>
         </div>
       )}

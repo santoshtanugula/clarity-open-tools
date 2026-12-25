@@ -1,0 +1,614 @@
+/*
+ * CV Check: the desk, the paper and the highlighter.
+ *
+ * One idea carries the tool: a CV is a sheet of paper, and yellow marks what a reader would
+ * mark. The same page is drawn on the first screen, in the result and in the shared picture.
+ */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/bricolage-grotesque.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+/* The sheet of paper */
+.cv-page {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 5 / 6.6;
+  padding: 9% 9% 7%;
+  border-radius: 5px;
+  background: var(--background);
+  box-shadow: 0 18px 40px oklch(0.15 0.04 232 / 0.35);
+}
+.cv-page i {
+  display: block;
+  border-radius: 2px;
+}
+.cv-page-name {
+  width: 45%;
+  height: 3.6%;
+  background: var(--desk);
+}
+.cv-page-contact {
+  width: 66%;
+  height: 1.6%;
+  margin: 3% 0 8%;
+  background: var(--rule);
+}
+.cv-page-lines {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cv-page-lines i {
+  flex: 1 1 0;
+  max-height: 8cqw;
+  min-height: 1px;
+  margin-bottom: min(5cqw, calc(45cqw / var(--lines)));
+  background:
+    linear-gradient(var(--marker), var(--marker)) no-repeat left / calc(var(--marked) * 100%) 100%,
+    var(--rule);
+}
+.cv-page-lines .opens-job {
+  margin-top: 5%;
+}
+.cv-page.is-sweeping .cv-page-lines i {
+  animation: mark-line 0.45s cubic-bezier(0.3, 0.8, 0.4, 1) both;
+  animation-delay: calc(var(--at) * 1.05s);
+}
+@keyframes mark-line {
+  from {
+    background-size:
+      0 100%,
+      auto;
+  }
+}
+
+/* The first screen */
+.desk {
+  background: var(--desk);
+  color: var(--background);
+  padding: 58px 0 64px;
+}
+.desk-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+  gap: 64px;
+  align-items: center;
+}
+.desk h1 {
+  font-family: "Bricolage Grotesque", "Inter", sans-serif;
+  font-size: clamp(38px, 5.4vw, 66px);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.desk-say {
+  max-width: 34ch;
+  margin-top: 20px;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--desk-soft);
+}
+.desk-beat {
+  display: inline-block;
+  margin-bottom: 20px;
+  padding: 7px 14px;
+  border-radius: 4px;
+  background: var(--marker);
+  color: var(--desk);
+  font-size: 15px;
+  font-weight: 650;
+}
+.desk-page {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  gap: 26px;
+  align-items: center;
+  margin-top: 38px;
+}
+.desk-page .cv-page {
+  rotate: -2deg;
+}
+.desk-page p {
+  max-width: 22ch;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--desk-soft);
+}
+.cv-start {
+  padding: 24px;
+  border-radius: 14px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 18px 40px oklch(0.15 0.04 232 / 0.35);
+}
+.cv-start .drop-area {
+  gap: 6px;
+  padding: 30px 18px 26px;
+  border-width: 2px;
+  background: var(--soft-teal);
+  border-color: oklch(0.8 0.05 220);
+}
+.cv-start .drop-area strong {
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.cv-start .drop-area span {
+  font-size: 14px;
+}
+.cv-start .drop-area small {
+  font-size: 12.5px;
+}
+.cv-start .privacy-note {
+  margin: 13px 0 18px;
+  font-size: 13px;
+}
+.cv-start .field-label {
+  font-size: 14px;
+}
+.cv-start textarea {
+  min-height: 92px;
+}
+.cv-start .button {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 14px;
+  font-size: 16px;
+}
+.cv-start .demo-button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 6px 0 -8px;
+  text-align: center;
+  font-size: 14px;
+}
+.job-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+  gap: 64px;
+  align-items: start;
+  padding: 44px 0 0;
+}
+.job-start h2 {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.job-start h2 + p {
+  max-width: 40ch;
+  margin-top: 8px;
+  font-size: 15px;
+  color: var(--muted-foreground);
+}
+.job-start .field-label {
+  font-size: 14px;
+}
+.job-start textarea {
+  min-height: 118px;
+}
+.job-start .button {
+  min-height: 48px;
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+/* The result */
+.reveal {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  column-gap: 56px;
+  padding: 44px 48px;
+  border-radius: 18px;
+  background: var(--desk);
+  color: var(--background);
+}
+.reveal .cv-page {
+  grid-row: 1 / -1;
+  align-self: center;
+  rotate: -2deg;
+}
+.reveal-name > p:first-child {
+  font-size: 18px;
+  color: var(--desk-soft);
+}
+.reveal h3 {
+  margin-top: 2px;
+  font-family: "Bricolage Grotesque", "Inter", sans-serif;
+  font-size: clamp(38px, 5.2vw, 60px);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.reveal-says {
+  max-width: 40ch;
+  margin-top: 12px;
+  font-size: 17px;
+  line-height: 1.5;
+}
+.reveal-numbers {
+  display: flex;
+  gap: 44px;
+  margin-top: 26px;
+}
+.reveal-numbers p {
+  display: flex;
+  flex-direction: column;
+}
+.reveal-numbers strong {
+  font-family: "Bricolage Grotesque", "Inter", sans-serif;
+  font-size: 72px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.reveal-numbers p:first-child strong {
+  color: var(--marker);
+}
+.reveal-numbers span {
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--desk-soft);
+}
+.reveal-share,
+.reveal-own {
+  margin-top: 30px;
+}
+.reveal-own {
+  justify-self: start;
+  align-self: start;
+}
+.reveal-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.reveal-buttons > *,
+.reveal-main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 50px;
+  padding: 0 20px;
+  border: 1.5px solid oklch(1 0 0 / 0.4);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--background);
+  font-size: 15px;
+  font-weight: 650;
+}
+.reveal-buttons > *:hover {
+  background: oklch(1 0 0 / 0.1);
+}
+.reveal .reveal-main {
+  border-color: var(--marker);
+  background: var(--marker);
+  color: var(--desk);
+}
+.reveal .reveal-main:hover {
+  filter: brightness(1.06);
+}
+.reveal :focus-visible,
+.desk .desk-inner > div:first-child :focus-visible {
+  outline-color: var(--marker);
+}
+.reveal-links {
+  max-width: 52ch;
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--desk-soft);
+}
+.reveal-links a {
+  color: var(--background);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reveal-status:not(:empty) {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--marker);
+}
+.reveal-how {
+  margin: 14px 4px 24px;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.reveal-how summary {
+  display: inline-block;
+  padding: 10px 0;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--primary);
+}
+.reveal-how p {
+  max-width: 70ch;
+  margin-top: 4px;
+}
+.reveal-how b {
+  font-size: 12px;
+}
+.reveal-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+.reveal-quote {
+  display: flex;
+  flex-direction: column;
+  padding: 24px 26px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.reveal-quote header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+.reveal-quote h3 {
+  font-size: 16px;
+  font-weight: 650;
+}
+.reveal-quote header span {
+  font-family: "Bricolage Grotesque", "Inter", sans-serif;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+}
+.reveal-quote header small {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.reveal-quote blockquote {
+  margin: 14px 0 16px;
+  font-size: 18px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.reveal-quote mark {
+  padding: 3px 0;
+  color: inherit;
+  background: linear-gradient(var(--marker-soft), var(--marker-soft)) no-repeat left;
+}
+.reveal-quote ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.reveal-quote li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.reveal-quote li svg {
+  flex: none;
+  color: var(--success);
+}
+.reveal-quote .is-missing svg {
+  color: var(--primary);
+}
+.reveal-quote .button {
+  align-self: flex-start;
+  min-height: 46px;
+  margin-top: 18px;
+  font-size: 14px;
+}
+
+.reading-notes {
+  margin: 0 4px 24px;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+
+/* After a CV has been downloaded */
+.follow-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 10px 0 22px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: var(--marker-soft);
+  color: var(--desk);
+}
+.follow-card b {
+  display: block;
+  font-size: 17px;
+}
+.follow-card span {
+  font-size: 14px;
+}
+.follow-card .button {
+  flex: none;
+  min-height: 46px;
+  gap: 8px;
+  font-size: 14px;
+}
+
+/* The invitation, once a person has what they came for */
+.support {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 24px;
+  padding: 24px 26px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.support h3 {
+  font-size: 18px;
+  font-weight: 650;
+}
+.support p {
+  max-width: 48ch;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.support-links {
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+.support-links .button {
+  min-height: 48px;
+  gap: 8px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .desk {
+    padding: 28px 0 32px;
+  }
+  .desk-inner,
+  .job-start {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .desk h1 {
+    font-size: clamp(36px, 10.6vw, 60px);
+  }
+  .desk-say {
+    max-width: none;
+    margin-top: 12px;
+    font-size: 16px;
+  }
+  .desk-beat {
+    margin-bottom: 14px;
+  }
+  .desk-page {
+    display: none;
+  }
+  .cv-start {
+    padding: 16px;
+  }
+  .job-start {
+    padding-top: 32px;
+    gap: 18px;
+  }
+  .job-start .button {
+    width: 100%;
+  }
+  .reveal {
+    grid-template-columns: 128px minmax(0, 1fr);
+    grid-template-rows: none;
+    column-gap: 24px;
+    padding: 24px 20px;
+    border-radius: 16px;
+  }
+  .reveal .cv-page {
+    grid-row: 2;
+    align-self: start;
+    margin: 22px 0 0 4px;
+  }
+  .reveal-name {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .reveal-name > p:first-child {
+    font-size: 16px;
+  }
+  .reveal h3 {
+    font-size: clamp(34px, 10.4vw, 56px);
+  }
+  .reveal-says {
+    margin-top: 8px;
+    font-size: 16px;
+  }
+  .reveal-numbers {
+    flex-direction: column;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 22px;
+  }
+  .reveal-numbers p:first-child strong {
+    font-size: 76px;
+  }
+  .reveal-numbers strong {
+    font-size: 36px;
+  }
+  .reveal-share,
+  .reveal-own {
+    grid-column: 1 / -1;
+    margin-top: 24px;
+  }
+  .reveal-own {
+    justify-self: stretch;
+  }
+  .reveal-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .reveal-buttons > * {
+    padding: 0 10px;
+  }
+  .reveal-buttons > button.reveal-main {
+    grid-column: 1 / -1;
+  }
+  .reveal-pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .reveal-quote {
+    padding: 20px;
+  }
+  .reveal-quote .button {
+    align-self: stretch;
+  }
+  .follow-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .support {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    padding: 20px;
+  }
+  .support-links {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .support-links .button {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 379px) {
+  .cv-start {
+    padding: 12px;
+  }
+  .reveal {
+    grid-template-columns: 112px minmax(0, 1fr);
+    column-gap: 18px;
+    padding: 22px 16px;
+  }
+  .reveal-numbers strong {
+    font-size: 32px;
+  }
+  .reveal-buttons > * {
+    gap: 6px;
+    padding: 0 6px;
+    font-size: 14px;
+  }
+}

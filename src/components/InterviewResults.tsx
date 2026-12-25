@@ -1,4 +1,4 @@
-import { StarPrompt } from "./StarPrompt";
+import { Support } from "./Support";
 import { useMemo, useState } from "react";
 import { ArrowRight, Check, Copy, Info, RotateCcw } from "lucide-react";
 
@@ -86,7 +86,7 @@ export function InterviewResults({
           before={before}
         />
       )}
-      {answers !== null && <StarPrompt />}
+      {answers !== null && <Support />}
     </section>
   );
 }
