@@ -63,7 +63,10 @@ function fitExplainInput(
  * it: it is not saved anywhere, and it is gone when the page is closed or reloaded. It is sent nowhere, unless AI is switched on for
  * the site and the person asks for an AI suggestion and agrees to send it.
  */
-export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
+export function CVCheckTool({
+  onPractise,
+  beat,
+}: { onPractise?: () => void; beat?: number | undefined } = {}) {
   // What was here before the person went to Mock Interview and came back.
   const [before] = useState(sessionStore.get);
   const [cvText, setCvText] = useState(before.cvText);
@@ -180,7 +183,12 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
     try {
       const next = reviewCv(text, pages);
       // A job that was already compared is compared again with the newly checked CV.
-      if (fit) setFit({ job: fit.job, analysis: analyseFit(fit.job, next.parsed, next.text) });
+      // One that is only waiting in the box is compared too: nobody should have to press twice.
+      const job = fit?.job ?? jobText;
+      if (job.trim()) {
+        setFit({ job, analysis: analyseFit(job, next.parsed, next.text) });
+        setJobs((current) => withJob(current, job));
+      }
       const roles = next.parsed.roles.length
         ? ` from ${count(next.parsed.roles.length, "role", "roles")}`
         : "";
@@ -300,7 +308,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
 
   const handleFit = (job = jobText) => {
     if (!review && !cvText.trim()) {
-      setFitError("Check your CV first: upload it or paste the text in step 1.");
+      setFitError("Check your CV first: upload it or paste the text.");
       return;
     }
     if (!job.trim()) {
@@ -372,8 +380,10 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
         fitError={fitError}
         status={status}
         onDemo={handleDemo}
+        beat={beat}
       />
       <CVResults
+        shown={resultsShown}
         review={review}
         headingRef={resultsHeading}
         step={step}
@@ -463,7 +473,8 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
           review?.overall.kind === "scored" && !isMadeUp(review.text) && shareFacts ? (
             <div className="results-pair" id="cv-progress">
               <ProgressPanel kind="cv" />
-              <ShareCard facts={shareFacts} />
+              {/* The result itself is shared from the Check step. This one is for a score that rose. */}
+              {shareFacts.from && <ShareCard facts={shareFacts} />}
             </div>
           ) : undefined
         }

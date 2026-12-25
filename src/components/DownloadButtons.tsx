@@ -3,6 +3,7 @@ import { Download } from "lucide-react";
 
 import { download, type FileKind, type PageKind } from "@/lib/cv/download";
 import type { CvDraft } from "@/lib/cv/draft";
+import { FollowCard } from "./Support";
 
 type Saving =
   { state: "idle" | "working" } | { state: "saved" | "failed"; message: string; page: CvDraft };
@@ -60,6 +61,7 @@ export function DownloadBar({
       >
         {message}
       </p>
+      {what === "CV" && message && saving.state === "saved" && <FollowCard />}
     </>
   );
 }

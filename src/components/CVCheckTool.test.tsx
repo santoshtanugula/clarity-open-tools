@@ -94,7 +94,7 @@ describe("checking pasted text", () => {
 
     expect(screen.queryByText("EXAMPLE RESULTS")).not.toBeInTheDocument();
     expect(screen.queryByText("SAMPLE ONLY")).not.toBeInTheDocument();
-    expect(screen.queryByText(/made-up cv/i)).not.toBeInTheDocument();
+    expect(results().queryByText(/made-up cv/i)).not.toBeInTheDocument();
     expect(
       screen.queryByText("Managed cross-functional projects for enterprise clients."),
     ).not.toBeInTheDocument();
@@ -355,7 +355,7 @@ describe("job fit", () => {
     fireEvent.change(jobBox(), { target: { value: JOB_TEXT } });
     fireEvent.click(fitButton());
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Check your CV first: upload it or paste the text in step 1.",
+      "Check your CV first: upload it or paste the text.",
     );
     expect(screen.getByText("EXAMPLE RESULTS")).toBeInTheDocument();
   });
