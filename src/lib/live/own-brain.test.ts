@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { AiResult, Turn, TurnInput } from "@/lib/ai/types";
 
-import { ownBrain, sayable } from "./own-brain";
+import { ownBrain, sayable, THINK_MS } from "./own-brain";
 
 const INPUT: TurnInput = {
   round: "manager",
@@ -73,6 +73,36 @@ describe("the person's own AI as interviewer", () => {
     const { brain, run } = brainWith({ ok: false, code: "busy" });
     for (let i = 0; i < 4; i += 1) expect(await brain.decide(INPUT)).toBeNull();
     expect(run).toHaveBeenCalledTimes(2);
+  });
+  it("leaves it to the rules when the whole turn takes too long", async () => {
+    vi.useFakeTimers();
+    try {
+      const onProblem = vi.fn();
+      const run = vi.fn(() => new Promise(() => {}));
+      const brain = ownBrain(OWN, { voice: true, run: run as never, onProblem });
+      const move = brain.decide(INPUT);
+      await vi.advanceTimersByTimeAsync(THINK_MS);
+      expect(await move).toBeNull();
+      expect(onProblem).toHaveBeenCalledWith("failed");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("says the recorded line it picked when the voice comes too late, then stops asking for one", async () => {
+    vi.useFakeTimers();
+    try {
+      const run = vi.fn(async () => ok(ASK));
+      const say = vi.fn(() => new Promise<never>(() => {}));
+      const brain = ownBrain(OWN, { voice: true, run: run as never, say });
+      for (let i = 0; i < 3; i += 1) {
+        const move = brain.decide(INPUT);
+        await vi.advanceTimersByTimeAsync(THINK_MS);
+        expect(await move).toMatchObject({ line: { clip: "/voice/live-came-of-it.mp3" } });
+      }
+      expect(say).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

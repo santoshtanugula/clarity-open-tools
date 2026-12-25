@@ -22,7 +22,7 @@ export interface Brain {
   decide(input: TurnInput): Promise<BrainMove | null>;
 }
 
-/** Longer than this and the silence feels broken. */
+/** For the whole turn, words and voice. Longer than this and the silence feels broken. */
 export const THINK_MS = 7_000;
 
 const PRAISE =
@@ -57,6 +57,8 @@ export function ownBrain(
   let voiceWorks = voice;
   /** After two failures in a row the call stops asking, so that it is not slow every time. */
   let failures = 0;
+  /** The same for a voice that keeps coming too late. */
+  let lateVoices = 0;
 
   const spoken = async (text: string): Promise<SpokenLine | null> => {
     if (!voiceWorks) return null;
@@ -69,25 +71,51 @@ export function ownBrain(
   return {
     async decide(input) {
       if (failures >= 2) return null;
-      const result = await run("interview_turn", input, own, undefined, THINK_MS);
-      if (!result.ok) {
-        failures += 1;
-        onProblem?.(result.code);
-        return null;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      // One limit for everything: a second try, another free model and the voice all count.
+      const late = new Promise<"late">((resolve) => {
+        timer = setTimeout(() => resolve("late"), THINK_MS);
+      });
+      try {
+        return await turnBy(late, input);
+      } finally {
+        clearTimeout(timer);
       }
-      failures = 0;
-      const turn = result.data;
-      const move = input.followupsLeft > 0 || turn.move === "repeat" ? turn.move : "next";
-      // A number it made up was taken out, which leaves a hole that cannot be said.
-      const ownWords =
-        !result.adjusted && move === turn.move && sayable(turn, input.task)
-          ? await spoken(turn.say)
-          : null;
-      if (move !== "ask") return { move, line: ownWords };
-      const id = isLiveLine(turn.pick) && input.picks.some((p) => p.id === turn.pick);
-      const pick = id ? (turn.pick as LiveLineId) : null;
-      if (ownWords) return { move, line: ownWords, id: pick };
-      return pick ? { move, line: liveLine(pick), id: pick } : null;
     },
   };
+
+  async function turnBy(late: Promise<"late">, input: TurnInput): Promise<BrainMove | null> {
+    const result = await Promise.race([
+      run("interview_turn", input, own, undefined, THINK_MS),
+      late,
+    ]);
+    if (result === "late") {
+      failures += 1;
+      onProblem?.("failed");
+      return null;
+    }
+    if (!result.ok) {
+      failures += 1;
+      onProblem?.(result.code);
+      return null;
+    }
+    failures = 0;
+    const turn = result.data;
+    const move = input.followupsLeft > 0 || turn.move === "repeat" ? turn.move : "next";
+    // A number it made up was taken out, which leaves a hole that cannot be said.
+    const voiced =
+      !result.adjusted && move === turn.move && sayable(turn, input.task)
+        ? await Promise.race([spoken(turn.say), late])
+        : null;
+    if (voiced === "late") {
+      lateVoices += 1;
+      if (lateVoices >= 2) voiceWorks = false;
+    } else if (voiced) lateVoices = 0;
+    const ownWords = voiced === "late" ? null : voiced;
+    if (move !== "ask") return { move, line: ownWords };
+    const id = isLiveLine(turn.pick) && input.picks.some((p) => p.id === turn.pick);
+    const pick = id ? (turn.pick as LiveLineId) : null;
+    if (ownWords) return { move, line: ownWords, id: pick };
+    return pick ? { move, line: liveLine(pick), id: pick } : null;
+  }
 }

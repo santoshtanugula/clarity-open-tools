@@ -158,6 +158,47 @@ describe("listening with the browser", () => {
     expect(ears.heard()).toMatchObject({ talking: true, interim: "I run sourcing in Pune" });
   });
 
+  it("listens again after a dropped connection, and keeps the words so far", async () => {
+    vi.useFakeTimers();
+    try {
+      FakeRecognition.reset();
+      const ears = browserEars(createListener(fakeWindow({ recognition: "standard" })));
+      const problem = vi.fn();
+      const opened = ears.open(problem);
+      FakeRecognition.latest.emitResults(["hello"]);
+      await opened;
+      ears.mark();
+      FakeRecognition.latest.emitResults(["hello", { interim: "I run sourcing" }]);
+      const first = FakeRecognition.latest;
+      first.emitError("network");
+      first.emitEnd();
+      expect(problem).toHaveBeenLastCalledWith("missed");
+      await vi.advanceTimersByTimeAsync(600);
+      expect(FakeRecognition.latest).not.toBe(first);
+      FakeRecognition.latest.emitResults(["in Pune"]);
+      expect(ears.heard().words).toBe("I run sourcing in Pune");
+      // Again at once: the connection is gone, so the call has to be told.
+      FakeRecognition.latest.emitError("network");
+      expect(problem).toHaveBeenLastCalledWith("network");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves out what was said while muted", async () => {
+    FakeRecognition.reset();
+    const ears = browserEars(createListener(fakeWindow({ recognition: "standard" })));
+    const opened = ears.open(() => {});
+    const recogniser = FakeRecognition.latest;
+    recogniser.emitResults(["I run sourcing"]);
+    await opened;
+    ears.mute(true);
+    recogniser.emitResults(["I run sourcing", "dinner is at eight"]);
+    ears.mute(false);
+    recogniser.emitResults(["I run sourcing", "dinner is at eight", "in Pune"]);
+    expect(ears.heard().words).toBe("I run sourcing in Pune");
+  });
+
   it("says when the browser refuses", async () => {
     FakeRecognition.reset();
     const ears = browserEars(createListener(fakeWindow({ recognition: "standard" })));

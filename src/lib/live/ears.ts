@@ -9,7 +9,12 @@
  *
  * The sound is never stored, and never sent to this site.
  */
-import { createListener, type Listener, type ListenProblem } from "@/lib/interview/speech";
+import {
+  createListener,
+  type ListenHandlers,
+  type Listener,
+  type ListenProblem,
+} from "@/lib/interview/speech";
 import type { VoiceProblem, VoiceResult } from "@/lib/ai/own-voice";
 
 import { base64Of, HEAR_RATE, levelOf, toHearRate, wavOf } from "./sound";
@@ -31,6 +36,8 @@ export interface Heard {
 }
 
 export type EarProblem = "blocked" | "no-microphone" | "failed" | "network" | VoiceProblem;
+/** "missed": the last words were lost, and it is listening again. Anything else has ended it. */
+export type LaterProblem = EarProblem | "missed";
 
 export interface Ears {
   kind: "browser" | "own";
@@ -39,7 +46,7 @@ export interface Ears {
   /** False when "um" and "uh" are left out of the words, so they cannot be counted. */
   hearsFillers: boolean;
   /** Asks for the microphone. Resolves to null when it is listening. */
-  open(onProblem: (problem: EarProblem) => void): Promise<EarProblem | null>;
+  open(onProblem: (problem: LaterProblem) => void): Promise<EarProblem | null>;
   /** Forgets what was heard so far. */
   mark(): void;
   /** What she is saying now, or null. Her own voice is then not taken for the person's. */
@@ -68,6 +75,9 @@ const tokens = (text: string) => text.split(/\s+/).filter(Boolean);
 const TALKING_MS = 700;
 /** The end of her line can still be written down for this long after she has said it. */
 const TAIL_MS = 1_200;
+/** After a dropped connection it listens again, once in this long. More often is no use. */
+const RETRY_AFTER_MS = 30_000;
+const RETRY_WAIT_MS = 500;
 
 export function browserEars(
   listener: Listener = createListener(),
@@ -83,11 +93,26 @@ export function browserEars(
   let last: number | null = null;
   let muted = false;
   let before = "";
+  /** What the browser has written since it last started, before anything is left out. */
+  let raw = { finals: [] as string[], guess: [] as string[] };
+  /** Words from before it last started or was muted, and how many of `raw` to leave out. */
+  let base = "";
+  let skip = 0;
+  let restarting: ReturnType<typeof setTimeout> | null = null;
+  let retriedAt = -Infinity;
+  let closed = false;
 
   const all = () => tokens([finals, guess].filter(Boolean).join(" "));
   const since = (list: string[]) => {
     const text = list.slice(marked).join(" ");
     return hers ? withoutEcho(text, hers) : text;
+  };
+
+  /** Keeps the words so far as they are, whatever the browser writes next. */
+  const freeze = () => {
+    base = all().join(" ");
+    finals = base;
+    guess = "";
   };
 
   return {
@@ -109,11 +134,14 @@ export function browserEars(
         // The browser says when listening goes wrong, and nothing when it goes right. A
         // refusal comes at once; a person reading the question takes longer.
         const waiting = setTimeout(() => settle(null), 1_200);
-        listener.start({
+        const start = () => listener.start(handlers);
+        const handlers: ListenHandlers = {
           onText(finalText, interimText) {
+            if (restarting) return;
+            raw = { finals: tokens(finalText), guess: tokens(interimText) };
             if (muted) return;
-            finals = finalText;
-            guess = interimText;
+            finals = [base, ...raw.finals.slice(skip)].filter(Boolean).join(" ");
+            guess = raw.guess.slice(Math.max(0, skip - raw.finals.length)).join(" ");
             if (ended && !hers && now() - ended.at < TAIL_MS) {
               const late = all().slice(marked).join(" ");
               if (!withoutEcho(late, ended.line)) marked = all().length;
@@ -129,10 +157,24 @@ export function browserEars(
           onProblem(problem: ListenProblem) {
             if (problem === "no-speech") return;
             clearTimeout(waiting);
+            const dropped = problem === "network" || problem === "failed";
+            if (opened && !closed && dropped && now() - retriedAt > RETRY_AFTER_MS) {
+              retriedAt = now();
+              freeze();
+              raw = { finals: [], guess: [] };
+              skip = 0;
+              restarting = setTimeout(() => {
+                restarting = null;
+                start();
+              }, RETRY_WAIT_MS);
+              onProblem("missed");
+              return;
+            }
             settle(problem);
           },
           onEnd() {},
-        });
+        };
+        start();
       });
     },
     mark() {
@@ -160,9 +202,15 @@ export function browserEars(
     },
     level: () => null,
     mute(next) {
+      if (next === muted) return;
+      if (next) freeze();
+      // The browser went on writing. What was said while muted is left out.
+      else skip = raw.finals.length + raw.guess.length;
       muted = next;
     },
     close() {
+      closed = true;
+      if (restarting) clearTimeout(restarting);
       listener.abort();
     },
   };
@@ -224,7 +272,7 @@ export function ownEars(
   now: () => number = Date.now,
 ): Ears {
   const gate = createGate();
-  let onProblem: (problem: EarProblem) => void = () => {};
+  let onProblem: (problem: LaterProblem) => void = () => {};
   let speaking = false;
   /** What she said last. The end of it can still be in the room when she has finished. */
   let line = "";
@@ -256,7 +304,7 @@ export function ownEars(
         const text = result.ok ? withoutEcho(result.value, echoOf) : "";
         parts[at] = voiced < 1_000 && FROM_NOISE.test(text) ? "" : text;
       }
-      if (!result.ok) onProblem(result.problem);
+      if (!result.ok) onProblem(result.problem === "failed" ? "missed" : result.problem);
     };
     void attempt();
   };

@@ -57,6 +57,8 @@ export function useLiveCall() {
   const openEars = useRef<Ears | null>(null);
   const live = useRef<Call | null>(null);
   const visit = useRef(0);
+  /** Goes up whenever an attempt to open the microphone is no longer wanted. */
+  const attempt = useRef(0);
 
   const state = useSyncExternalStore(
     (call ?? NO_CALL).subscribe,
@@ -66,6 +68,7 @@ export function useLiveCall() {
 
   const dropAll = useCallback(() => {
     visit.current += 1;
+    attempt.current += 1;
     live.current?.close();
     live.current = null;
     openEars.current?.close();
@@ -83,7 +86,8 @@ export function useLiveCall() {
 
   /** Opens the microphone, trying the other way of listening when the first cannot work. */
   const listen = useCallback(async (own: boolean) => {
-    const at = visit.current;
+    attempt.current += 1;
+    const at = attempt.current;
     setMic({ status: "asking" });
     const { key } = ownAi.get();
     const ways: (() => Promise<Ears>)[] = [];
@@ -96,10 +100,14 @@ export function useLiveCall() {
     let why: EarProblem = "failed";
     for (const [i, way] of ways.entries()) {
       const next = await way();
+      if (at !== attempt.current) {
+        next.close();
+        return;
+      }
       const problem = await next.open((later) => {
         if (openEars.current !== next) return;
         // One lost stretch of speech: the call carries on, and the screen says so.
-        if (later === "failed" || later === "network") {
+        if (later === "missed") {
           setNotice("Your last words did not come through. Please say them again.");
           return;
         }
@@ -113,7 +121,7 @@ export function useLiveCall() {
         setMic({ status: "off", why: later });
         setNotice(`${MIC_HELP[later].title}. You can type from here.`);
       });
-      if (at !== visit.current) {
+      if (at !== attempt.current) {
         next.close();
         return;
       }
@@ -195,6 +203,7 @@ export function useLiveCall() {
   }, []);
 
   const typeInstead = useCallback(() => {
+    attempt.current += 1;
     openEars.current?.close();
     put(null);
     setMic({ status: "typing" });
