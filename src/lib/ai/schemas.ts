@@ -17,6 +17,23 @@ export const INPUT_SCHEMAS = {
     question: required(L.question),
     answer: required(L.answer),
   }),
+  interview_turn: z.object({
+    round: text(L.round),
+    role: text(L.role),
+    manner: required(L.round),
+    question: required(L.question),
+    about: text(L.requirement).optional(),
+    said: z
+      .array(z.object({ who: z.enum(["you", "candidate"]), text: required(L.turnLine) }))
+      .min(1)
+      .max(L.turnLines),
+    earlier: z
+      .array(z.object({ question: required(L.question), answer: text(L.turnEarlier) }))
+      .max(L.debriefAnswers),
+    followupsLeft: z.number().int().min(0).max(5),
+    task: z.enum(["interview", "their_question"]),
+    picks: z.array(z.object({ id: required(L.round), text: required(L.role) })).max(30),
+  }),
   interview_review: z.object({
     round: text(L.round),
     role: text(L.role),
@@ -98,6 +115,15 @@ const upTo = <T extends z.ZodType>(item: T, max: number) =>
 
 export const OUTPUT_SCHEMAS = {
   interview_followup: z.object({ followup: sentence(30) }),
+  interview_turn: z.object({
+    move: z.enum(["ask", "next", "repeat"]),
+    say: sentence(45),
+    pick: z
+      .string()
+      .max(L.round)
+      .nullish()
+      .transform((id) => id ?? ""),
+  }),
   interview_review: z.object({
     // Some models write "3" or 3.0. Anything else is no rating, and the rest is still useful.
     rating: z

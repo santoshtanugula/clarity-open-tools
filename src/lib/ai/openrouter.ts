@@ -240,6 +240,17 @@ export const GUARDS: {
     const data = { followup: g.text(output.followup, { words: false }) };
     return { data, removed: g.removed };
   },
+  interview_turn(output, input) {
+    const g = createGuard(
+      collectNumbers(
+        input.question,
+        input.about,
+        ...input.said.map((line) => line.text),
+        ...input.earlier.flatMap((e) => [e.question, e.answer]),
+      ),
+    );
+    return { data: { ...output, say: g.text(output.say, { words: false }) }, removed: g.removed };
+  },
   interview_review(output, input) {
     const g = createGuard(
       collectNumbers(input.question, input.answer, input.followup, input.followupAnswer),

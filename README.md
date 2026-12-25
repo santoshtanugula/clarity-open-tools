@@ -35,6 +35,7 @@ Made by [Clarity Lane](https://claritylane.me).
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | **CV Check**       | Scores every line of your CV, then colours a job post's keywords: green in your CV, amber close, red missing. Shows what hiring software reads, then gives you a clean CV to edit and download. | Working                                  |
 | **Mock Interview** | Asks out loud about your own CV lines and the job's gaps, listens, and shows how you came across.                                                                                               | Working; voice tested only in simulation |
+| **Live Interview** | A spoken call that runs like a real interview: she asks, you talk, she picks up on what you said. Interrupt her, ask her to repeat, or take your time. Then see the one thing to fix.           | Working; voice tested only in simulation |
 
 Both tools also have [optional AI features](#ai-features-optional): an interviewer who asks a follow-up on what you said, a review of each answer with a stronger version, two stronger versions of any CV line, and a plain explanation of your job fit.
 
@@ -79,6 +80,15 @@ No model decides your score. Each part is a plain rule with made-up examples you
 - **Fixed rules first.** Every score and every piece of fixed feedback comes from a rule you can read in `src/lib/`. The same input always gives the same result. This always works, with or without AI.
 - **Your CV stays in your browser.** Files are read on your own device. Nothing is uploaded and no word of it is stored: moving from CV Check to Mock Interview keeps your CV in the page's memory, and a reload forgets it. If you press **Keep my scores on this device**, dates and numbers stay in your browser until you delete them. The only exception is an AI feature you choose to use, after you agree to it (see below).
 - **Voice uses what your browser already has.** The interviewer's voice and the speech-to-text are the browser's own. In Chrome, the audio goes to Google to be turned into text; nothing is sent to this site.
+
+## Live Interview
+
+`/live-interview` is one conversation with nothing to tap. [`call.ts`](src/lib/live/call.ts) runs it, and every rule in it can be read and tested:
+
+- **Turn-taking** ([`turns.ts`](src/lib/live/turns.ts)): how long a silence means "I have finished", judged by the words just before it. "I spoke to the vendor and…" gets twice as long as a finished sentence.
+- **Follow-ups** ([`interviewer.ts`](src/lib/live/interviewer.ts)): picked by what the answer lacks, such as your own part or the result. Friendly, quiet or tough; like a person, or like an AI screening call.
+- **Your own AI, if you connect one** ([`own-brain.ts`](src/lib/live/own-brain.ts)): it hears each answer and asks in its own words. If it is slow, fails, praises you or makes up a number, the recorded questions carry on instead.
+- **Voice**: every line is recorded in one voice. Without your own AI, your browser turns speech into text. With a paid one, your voice goes from your browser straight to OpenRouter, for a few US cents a call, shown before you start.
 
 ## AI features (optional)
 
@@ -134,9 +144,10 @@ The same three checks run on every pull request.
 
 | Path              | What lives there                                                    |
 | ----------------- | ------------------------------------------------------------------- |
-| `src/routes/`     | Home, CV Check, Mock Interview, connect your own AI                 |
+| `src/routes/`     | Home, CV Check, Mock Interview, Live Interview, connect your own AI |
 | `src/components/` | Screens and shared layout                                           |
 | `src/lib/`        | The rules: CV reading and scoring, interview questions and feedback |
+| `src/lib/live/`   | The live interview call: turn-taking, follow-ups, hearing, speaking |
 | `src/lib/ai/`     | The optional AI: server functions, prompts, number guard, client    |
 | `src/test/`       | Test setup and routing test                                         |
 

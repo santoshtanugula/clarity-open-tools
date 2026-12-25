@@ -96,6 +96,8 @@ export interface RecordedAnswer {
   seconds: number | null;
   /** The AI interviewer's follow-up question and the answer to it, when there was one. */
   followup?: { question: string; text: string; seconds: number | null } | undefined;
+  /** True when "um" and "uh" were left out of the words, so filler words cannot be counted. */
+  fillersUnknown?: true | undefined;
 }
 
 export type Phase =
