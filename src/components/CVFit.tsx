@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check, Circle, CircleHelp, Minus } from "lucide-react";
+import { ArrowUpRight, Check, Circle, CircleDashed, CircleHelp, Minus } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { fitOutcome, type FitAnalysis, type Override, type RequirementResult } from "@/lib/cv/fit";
 
@@ -38,6 +38,8 @@ function yearsNote(requirement: RequirementResult, complete: boolean): string | 
 function statusOf(requirement: RequirementResult, override: Override | undefined) {
   if (override === "have") return { label: "You marked: I have this", icon: <Check size={15} /> };
   if (override === "na") return { label: "You marked: doesn't apply", icon: <Minus size={15} /> };
+  if (requirement.status === "met" && requirement.partly)
+    return { label: "Found in part", icon: <CircleDashed size={14} /> };
   if (requirement.status === "met") return { label: "Found in your CV", icon: <Check size={15} /> };
   if (requirement.status === "unknown")
     return { label: "Could not check", icon: <CircleHelp size={14} /> };
@@ -130,6 +132,7 @@ export function CVFit({
   // What needs a look comes first. A line stays where it is when the person marks it.
   const toSort = must.filter((r) => r.status !== "met");
   const shown = must.filter((r) => r.status === "met");
+  const inPart = shown.filter((r) => r.partly && !overrides[r.id]).length;
   const listOf = (name: string, lines: RequirementResult[], canSetAside: boolean) => (
     <ul aria-label={name} className="m-0 list-none p-0">
       {lines.map((r) => (
@@ -181,6 +184,7 @@ export function CVFit({
           </>
         )}
         Must-haves met: {outcome.mustMet} of {outcome.mustTotal}
+        {inPart > 0 && ` (${inPart} in part)`}
         {outcome.niceTotal > 0 &&
           ` · Nice-to-haves met: ${outcome.niceMet} of ${outcome.niceTotal}`}
       </p>

@@ -24,8 +24,10 @@ import {
   type DraftLine,
   type DraftSection,
 } from "./draft";
-import { analyseFit, experienceMonths, stem, termsOf, type FitAnalysis } from "./fit";
-import { matchKeywords, PLAIN, TITLE_WORD, type JobKeyword } from "./keywords";
+import { analyseFit, experienceMonths, termsOf, type FitAnalysis } from "./fit";
+import { matchKeywords, TITLE_WORD, type JobKeyword } from "./keywords";
+import { PLAIN } from "./phrases";
+import { stem } from "./words";
 import { parseCv } from "./parse";
 import { isLoosePhrase, sameThing, showsSkill, skillsIn, skillsShown, type Skill } from "./skills";
 

@@ -5,12 +5,14 @@ import {
   experienceMonths,
   extractRequirements,
   fitOutcome,
-  stem,
   verdictFor,
   type FitAnalysis,
   type Override,
   type RequirementResult,
 } from "./fit";
+import { stem } from "./words";
+import { matchKeywords } from "./keywords";
+import { MESSY } from "./messy.fixtures";
 import { parseCv } from "./parse";
 
 // The person, the firms and the job are all made up.
@@ -611,5 +613,110 @@ describe("fitOutcome", () => {
     expect(outcome.verdict).toBe("Apply after one fix");
     expect(outcome.closeFirst?.text).toBe("Experience with Salesforce dashboards");
     expect(fitOutcome(real, { [outcome.closeFirst?.id ?? ""]: "have" }).mustMet).toBe(5);
+  });
+});
+
+describe("a line that only shares everyday words", () => {
+  const NOW = new Date(2026, 11, 25);
+  const text = (point: string) =>
+    `Asha Verma\nExperience\nProject Manager, Lakeside Foods\nJan 2018 - Present\n- ${point}\n- Cut costs by 14%`;
+  const check = (point: string, line: string) => {
+    const job = `Project Manager\nRequirements\n- ${line}\n- Must know Excel`;
+    const cv = text(point);
+    const fit = analyseFit(job, parseCv(cv), cv, NOW);
+    return { asked: fit.requirements[0], keywords: matchKeywords(job, fit, cv).keywords, fit };
+  };
+
+  it("is not met: managing a project does not show managing project budgets", () => {
+    const { asked, fit } = check(
+      "Managed a project to open 12 stores",
+      "Must have experience managing project budgets",
+    );
+    expect(asked?.status).toBe("missing");
+    expect(fitOutcome(fit, {}).mustMet).toBe(0);
+  });
+
+  it("is not turned down when one of several choices is fully shown", () => {
+    const line = "Manage projects or recruit nurses or train staff";
+    const { asked, keywords } = check("Managed projects", line);
+    expect(asked?.status).toBe("met");
+    expect(asked?.partly).toBeUndefined();
+    expect(keywords.map((k) => k.text)).not.toContain("train staff");
+    expect(check("Managed projects", line.replace("Manage", "Audit")).asked?.status).toBe(
+      "missing",
+    );
+  });
+
+  it("is met in part when one whole part of it is shown", () => {
+    const { asked, keywords } = check("Managed projects", "Manage projects and recruit nurses");
+    expect(asked).toMatchObject({ status: "met", partly: ["recruit nurses"] });
+    expect(keywords.find((k) => k.text === "recruit nurses")?.status).toBe("missing");
+  });
+
+  it("is not turned down over a preference", () => {
+    const cv = "Managed projects for 3 clients";
+    expect(check(cv, "Manage projects, preferably in healthcare").asked?.status).toBe("met");
+    expect(check(cv, "Manage project budgets, preferably in healthcare").asked?.status).toBe(
+      "missing",
+    );
+  });
+
+  it("is met once the CV names it", () => {
+    const { asked, keywords } = check(
+      "Managed project budgets of 2 crore",
+      "Must have experience managing project budgets",
+    );
+    expect(asked?.status).toBe("met");
+    expect(asked?.partly).toBeUndefined();
+    expect(keywords.find((k) => k.text === "project budgets")?.status).toBe("same");
+  });
+
+  it("is met in part when one of two named skills is shown, and the keywords say the same", () => {
+    const { asked, keywords } = check("Excel for weekly reports", "Excel and Python");
+    expect(asked).toMatchObject({ status: "met", partly: ["Python"] });
+    expect(keywords.find((k) => k.text === "Python")?.status).toBe("missing");
+  });
+
+  it("is met in full when either skill, or either degree, is enough", () => {
+    expect(check("Excel for weekly reports", "Excel or Python").asked?.partly).toBeUndefined();
+    const degree = check("MBA, Example University", "Bachelor's degree or MBA").asked;
+    expect(degree?.status).toBe("met");
+    expect(degree?.partly).toBeUndefined();
+  });
+
+  it("is met in part when one of two things is shown, and the keywords say the same", () => {
+    const { asked, keywords } = check(
+      "Managed a project to open 12 stores",
+      "Strong project management and budget control",
+    );
+    expect(asked).toMatchObject({ status: "met", partly: ["budget control"] });
+    expect(keywords.find((k) => k.text === "budget control")).toMatchObject({
+      status: "missing",
+      inPart: true,
+    });
+  });
+
+  it("is not in part when another line asks for it alone, in other words", () => {
+    const { fit, keywords } = check(
+      "Managed projects for 3 clients",
+      "Strong project management and budget control\n- Budget controls",
+    );
+    expect(fit.requirements.slice(0, 2).map((r) => r.status)).toEqual(["met", "missing"]);
+    const keyword = keywords.find((k) => k.text === "budget control");
+    expect(keyword?.status).toBe("missing");
+    expect(keyword?.inPart).toBeUndefined();
+  });
+
+  it("never calls a whole must-have missing in one place and met in the other", () => {
+    for (const { job, cv } of [...MESSY]) {
+      const fit = analyseFit(job, parseCv(cv), cv, NOW);
+      for (const k of matchKeywords(job, fit, cv).keywords) {
+        if (k.status !== "missing" || k.kind !== "must" || k.inPart || k.oneOf) continue;
+        const asking = fit.requirements.filter(
+          (r) => r.kind === "must" && r.text.toLowerCase().includes(k.text.toLowerCase()),
+        );
+        expect([k.text, asking.some((r) => r.status !== "met")]).toEqual([k.text, true]);
+      }
+    }
   });
 });

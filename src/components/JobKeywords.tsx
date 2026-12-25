@@ -26,7 +26,15 @@ function Detail({ keyword }: { keyword: JobKeyword }) {
       <p className="kw-detail-title">
         <StatusIcon status={keyword.status} size={15} />
         <strong>{keyword.text}</strong>
-        <span>{keyword.kind === "must" ? "Must-have" : "Nice to have"}</span>
+        <span>
+          {keyword.inPart
+            ? keyword.kind === "must"
+              ? "Part of a must-have"
+              : "Part of a nice to have"
+            : keyword.kind === "must"
+              ? "Must-have"
+              : "Nice to have"}
+        </span>
       </p>
       <p>{keywordNote(keyword)}</p>
       {keyword.cvLine && (

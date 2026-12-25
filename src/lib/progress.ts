@@ -21,7 +21,7 @@ export interface CvEntry {
  * Goes up when the rules in cv/line-score.ts give the same CV a different score. Scores from
  * an older scale are kept but not compared, or a new rule would look like a worse CV.
  */
-export const CV_SCALE = 2;
+export const CV_SCALE = 3;
 
 export interface InterviewEntry {
   kind: "interview";
