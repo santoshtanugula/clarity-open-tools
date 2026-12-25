@@ -28,10 +28,13 @@ const STEPS = [
 export function ConnectAi({
   open: openAtFirst = false,
   lead,
+  shared = true,
 }: {
   /** True to show the steps at once, such as when the shared AI has just run out. */
   open?: boolean;
   lead?: string;
+  /** False where the site's shared free AI is not used, so its count would mislead. */
+  shared?: boolean;
 }) {
   const own = useOwnAi();
   const [open, setOpen] = useState(openAtFirst);
@@ -40,7 +43,7 @@ export function ConnectAi({
   if (own.key) return <Connected own={own} apiKey={own.key} open={openAtFirst} />;
   return (
     <div className="own-ai">
-      <FreeAiMeter />
+      {shared && <FreeAiMeter />}
       <button
         type="button"
         className="own-ai-toggle"

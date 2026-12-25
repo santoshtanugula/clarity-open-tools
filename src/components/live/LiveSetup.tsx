@@ -10,6 +10,7 @@ import { callCents } from "@/lib/ai/own-voice";
 import { jobTitle } from "@/lib/cv/keywords";
 import { ROUNDS, type RoundId } from "@/lib/interview/questions";
 import { LENGTHS, type Format, type Manner, type Minutes } from "@/lib/live/interviewer";
+import type { Preset } from "@/lib/live/preset";
 import type { CareerSession } from "@/lib/session";
 
 export interface LiveChoice {
@@ -106,18 +107,23 @@ function Choice<T extends string | number>({
 export function LiveSetup({
   session,
   last,
+  preset,
   onStart,
   onAddCv,
 }: {
   session: CareerSession;
   /** What was chosen for the last call. */
   last: LiveChoice | null;
+  /** What the link that brought them here had already chosen. */
+  preset?: Preset | undefined;
   onStart: (choice: LiveChoice) => void;
   onAddCv?: (() => void) | undefined;
 }) {
   const own = useOwnAi();
   const job = session.fit?.job ?? "";
-  const [choice, setChoice] = useState<LiveChoice>(() => last ?? { ...FIRST, role: jobTitle(job) });
+  const [choice, setChoice] = useState<LiveChoice>(
+    () => last ?? { ...FIRST, ...preset, role: jobTitle(job) },
+  );
   /** Null until they touch the switch: then it follows whether they chose a paid AI. */
   const [voiceChoice, setVoiceChoice] = useState<boolean | null>(last ? last.voice : null);
   const [asking, setAsking] = useState(false);
@@ -197,7 +203,7 @@ export function LiveSetup({
             ? "Yours is connected. It listens to each answer and asks about what you said."
             : "It works without any. With your own, she asks about exactly what you said."}
         </p>
-        <ConnectAi lead="Connect my own AI" />
+        <ConnectAi lead="Connect my own AI" shared={false} />
         {own.key && (
           <>
             <label className="ai-switch live-switch">
