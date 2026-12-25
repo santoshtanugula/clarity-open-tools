@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ConnectAi } from "./ai/ConnectAi";
 import { useAiEnabled } from "./ai/context";
 import { CVAiFit, CVAiLine } from "./CVAi";
 import { CVFit } from "./CVFit";
@@ -466,6 +467,7 @@ export function CVCheckTool({ onPractise }: { onPractise?: () => void } = {}) {
             </div>
           ) : undefined
         }
+        ownAi={aiEnabled && review ? <ConnectAi /> : undefined}
         lineAction={
           aiEnabled && review
             ? (line) => (

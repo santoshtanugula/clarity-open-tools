@@ -5,6 +5,7 @@ import { AiProvider } from "./ai/AiProvider";
 import { AI_CONSENT_TEXT } from "./ai/AiConsentNotice";
 import { InterviewTool } from "./InterviewTool";
 import { AI_MESSAGES, type AiClient } from "@/lib/ai/client";
+import type { FreeUse } from "@/lib/ai/free-use";
 import { consentStore } from "@/lib/ai/consent";
 import { ownAi } from "@/lib/ai/own-ai";
 import { RETRY } from "@/lib/ai/retry";
@@ -24,6 +25,7 @@ const REVIEW: Review = {
 function mockClient(overrides: Partial<AiClient> = {}) {
   const client = {
     status: vi.fn(async () => true),
+    freeUse: vi.fn(async (): Promise<FreeUse> => ({ status: "unknown" })),
     followup: vi.fn(async (): Promise<AiResult<Followup>> => ({
       ok: true,
       data: { followup: FOLLOWUP },

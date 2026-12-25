@@ -150,7 +150,7 @@ describe("the connection", () => {
       ),
     ).toEqual({
       status: "works",
-      free: { left: 47, limit: 50 },
+      free: { used: 3, left: 47, limit: 50 },
       everPaid: true,
     });
     expect(

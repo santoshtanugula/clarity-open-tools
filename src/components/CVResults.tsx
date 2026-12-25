@@ -256,6 +256,8 @@ interface CVResultsProps {
   clean?: ReactNode;
   /** Every job compared so far, in order. */
   jobs?: ReactNode;
+  /** Whose AI makes lines stronger, and how much of the shared one is left. */
+  ownAi?: ReactNode;
   /** The cover letter for the job. */
   letter?: ReactNode;
   /** The LinkedIn profile made from the CV. */
@@ -279,6 +281,7 @@ export function CVResults({
   robot,
   clean,
   tailor,
+  ownAi,
   letter,
   linkedin,
   jobs,
@@ -427,6 +430,7 @@ export function CVResults({
             {fixFirst}
             {tailor}
             {clean}
+            {ownAi}
             {lines}
             {robot}
           </Step>

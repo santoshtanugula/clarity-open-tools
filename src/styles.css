@@ -1581,6 +1581,58 @@ legend {
   line-height: 1.5;
   color: var(--muted-foreground);
 }
+/* Today's shared free AI: the count, a bar that fills up, and one line. */
+.free-ai strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+}
+.free-ai small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+.free-ai-bar {
+  display: block;
+  height: 8px;
+  margin: 8px 0;
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--primary) 14%, var(--background));
+  overflow: hidden;
+}
+.free-ai-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--primary);
+  transition: width 0.4s;
+}
+.free-ai.is-low .free-ai-bar > span {
+  background: var(--star);
+}
+.free-ai.is-gone .free-ai-bar > span {
+  background: var(--miss);
+}
+.free-ai.is-low small,
+.free-ai.is-gone small {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.own-ai > .free-ai {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.free-ai-strip {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px 28px;
+  align-items: center;
+  margin-top: 24px;
+  padding: 20px 29px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
 .own-ai-toggle {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -1833,6 +1885,14 @@ legend {
   color: var(--primary);
 }
 @media (max-width: 640px) {
+  .free-ai-strip {
+    grid-template-columns: 1fr;
+    margin-top: 18px;
+    padding: 18px 23px;
+  }
+  .free-ai-strip .button {
+    justify-content: center;
+  }
   .own-ai-steps {
     grid-template-columns: 1fr;
     gap: 8px;

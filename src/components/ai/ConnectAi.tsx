@@ -1,8 +1,10 @@
 import { useEffect, useId, useState } from "react";
 import { Check, ChevronDown, KeyRound, LogIn, ShieldCheck, Undo2 } from "lucide-react";
 
+import { FreeAiMeter } from "./FreeAiMeter";
 import { ModelPicker } from "./ModelPicker";
 import { consentStore } from "@/lib/ai/consent";
+import type { FreeCount } from "@/lib/ai/free-use";
 import {
   checkKey,
   OPENROUTER_CREDIT_URL,
@@ -10,7 +12,6 @@ import {
   ownAi,
   signInAddress,
   useOwnAi,
-  type FreeLeft,
   type OwnAi,
 } from "@/lib/ai/own-ai";
 
@@ -39,6 +40,7 @@ export function ConnectAi({
   if (own.key) return <Connected own={own} apiKey={own.key} open={openAtFirst} />;
   return (
     <div className="own-ai">
+      <FreeAiMeter />
       <button
         type="button"
         className="own-ai-toggle"
@@ -189,7 +191,9 @@ function PasteKey({ remember }: { remember: boolean }) {
 }
 
 function Connected({ own, apiKey, open }: { own: OwnAi; apiKey: string; open: boolean }) {
-  const [account, setAccount] = useState<{ free: FreeLeft | null; everPaid: boolean } | null>(null);
+  const [account, setAccount] = useState<{ free: FreeCount | null; everPaid: boolean } | null>(
+    null,
+  );
   useEffect(() => {
     let live = true;
     void checkKey(apiKey).then((result) => {

@@ -10,6 +10,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 
 import { readAiEnv } from "./env.server";
+import { createFreeUseReader, readFreeUse } from "./free-use";
 import { ipLimiter } from "./limits.server";
 import { runJob } from "./openrouter";
 import type {
@@ -34,12 +35,22 @@ function visitorKey(): string {
   }
 }
 
-function run<J extends AiJob>(job: J, data: unknown): Promise<AiResult<AiJobTypes[J]["output"]>> {
-  return runJob(job, data, {
+/** Today's count for the site's key, kept for a few seconds per worker. */
+const freeUse = createFreeUseReader(() =>
+  readFreeUse(readAiEnv(), (input, init) => fetch(input, init)),
+);
+
+async function run<J extends AiJob>(
+  job: J,
+  data: unknown,
+): Promise<AiResult<AiJobTypes[J]["output"]>> {
+  const result = await runJob(job, data, {
     env: readAiEnv(),
     fetch: (input, init) => fetch(input, init),
     allow: () => ipLimiter.take(visitorKey()),
   });
+  freeUse.forget();
+  return result;
 }
 
 /** Whether AI is switched on for this site. Never calls OpenRouter. */
@@ -48,6 +59,9 @@ export const aiStatus = createServerFn({ method: "GET" }).handler(() => aiStatus
 export function aiStatusFor(env: { apiKey: string | undefined }): { enabled: boolean } {
   return { enabled: Boolean(env.apiKey) };
 }
+
+/** How much of today's shared free AI is used, as OpenRouter counts it. Asks no model. */
+export const aiFreeUse = createServerFn({ method: "GET" }).handler(() => freeUse.get());
 
 export const aiInterviewFollowup = createServerFn({ method: "POST" })
   .validator((data: FollowupInput) => data)

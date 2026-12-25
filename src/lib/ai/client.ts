@@ -10,11 +10,14 @@
 import {
   aiCvRewrite,
   aiFitExplain,
+  aiFreeUse,
   aiInterviewDebrief,
   aiInterviewFollowup,
   aiInterviewReview,
   aiStatus,
 } from "./ai.functions";
+import type { FreeUse } from "./free-use";
+import { sharedAiUsed } from "./free-use-store";
 import { ownAi, type OwnAi } from "./own-ai";
 import {
   AI_ERROR_CODES,
@@ -37,6 +40,8 @@ import {
 export interface AiClient {
   /** Whether AI is switched on for this site. Does not call any model. */
   status(): Promise<boolean>;
+  /** How much of today's shared free AI is used. Does not call any model. */
+  freeUse(): Promise<FreeUse>;
   followup(input: FollowupInput): Promise<AiResult<Followup>>;
   review(input: ReviewInput): Promise<AiResult<Review>>;
   debrief(input: DebriefInput): Promise<AiResult<Debrief>>;
@@ -120,6 +125,7 @@ export const serverAiClient: AiClient = {
       .catch(() => false);
     return statusOnce;
   },
+  freeUse: () => aiFreeUse().catch((): FreeUse => ({ status: "unknown" })),
   followup: (data) => safely(() => aiInterviewFollowup({ data })),
   review: (data) => safely(() => aiInterviewReview({ data })),
   debrief: (data) => safely(() => aiInterviewDebrief({ data })),
@@ -134,13 +140,14 @@ function through<J extends AiJob>(
   site: () => Promise<AiResult<AiJobTypes[J]["output"]>>,
 ): Promise<AiResult<AiJobTypes[J]["output"]>> {
   const own = ownAi.get();
-  if (!own.key) return site();
+  if (!own.key) return site().finally(sharedAiUsed);
   return safely(async () => (await import("./own-client")).runOwn(job, input, own));
 }
 
 /** The real client, used on the site. */
 export const siteAiClient: AiClient = {
   status: async () => ownAi.get().key !== null || serverAiClient.status(),
+  freeUse: serverAiClient.freeUse,
   followup: (data) => through("interview_followup", data, () => serverAiClient.followup(data)),
   review: (data) => through("interview_review", data, () => serverAiClient.review(data)),
   debrief: (data) => through("interview_debrief", data, () => serverAiClient.debrief(data)),
@@ -153,6 +160,7 @@ const off = async () => ({ ok: false, code: "not_configured" }) as const;
 /** A client with AI switched off. Used wherever no client is given, such as in tests. */
 export const disabledAiClient: AiClient = {
   status: async () => false,
+  freeUse: async () => ({ status: "off" }),
   followup: off,
   review: off,
   debrief: off,

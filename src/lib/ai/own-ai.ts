@@ -12,6 +12,7 @@
  */
 import { useSyncExternalStore } from "react";
 
+import { freeCountFrom, type FreeCount } from "./free-use";
 import { isModelId } from "./models";
 
 const API = "https://openrouter.ai/api/v1";
@@ -261,11 +262,6 @@ export async function finishSignIn(
 // Asking OpenRouter about a key
 // ---------------------------------------------------------------------------
 
-export interface FreeLeft {
-  left: number;
-  limit: number;
-}
-
 /**
  * How a key is doing: whether it works, how many free answers are left today, if known, and
  * whether the account has ever bought credit, which paid models need.
@@ -274,26 +270,17 @@ export async function checkKey(
   key: string,
   fetchImpl: typeof fetch = (input, init) => fetch(input, init),
 ): Promise<
-  { status: "works"; free: FreeLeft | null; everPaid: boolean } | { status: "refused" | "offline" }
+  { status: "works"; free: FreeCount | null; everPaid: boolean } | { status: "refused" | "offline" }
 > {
   if (!KEY_SHAPE.test(key)) return { status: "refused" };
   try {
     const response = await fetchImpl(`${API}/key`, { headers: { Authorization: `Bearer ${key}` } });
     if (response.status === 401 || response.status === 403) return { status: "refused" };
     if (!response.ok) return { status: "offline" };
-    const body = (await response.json()) as {
-      data?: {
-        is_free_tier?: unknown;
-        free_model_daily_requests?: { remaining?: unknown; limit?: unknown } | null;
-      };
-    } | null;
-    const daily = body?.data?.free_model_daily_requests;
-    const left = daily?.remaining;
-    const limit = daily?.limit;
-    const known = typeof left === "number" && typeof limit === "number" && limit > 0;
+    const body = (await response.json()) as { data?: { is_free_tier?: unknown } } | null;
     return {
       status: "works",
-      free: known ? { left: Math.max(0, left), limit } : null,
+      free: freeCountFrom(body),
       everPaid: body?.data?.is_free_tier !== true,
     };
   } catch {
