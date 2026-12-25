@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Check, LockKeyhole, Github, ArrowUpRight } from "lucide-react";
+import { AiProvider } from "@/components/ai/AiProvider";
+import { FreeAiStrip } from "@/components/ai/FreeAiMeter";
 import { ToolCard } from "@/components/ToolCard";
+import { siteAiClient } from "@/lib/ai/client";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -44,6 +47,9 @@ function Home() {
         <ToolCard />
         <ToolCard interview />
       </section>
+      <AiProvider client={siteAiClient}>
+        <FreeAiStrip />
+      </AiProvider>
       <section className="trust-row" aria-label="Our commitments">
         <span>
           <Check size={17} /> No sign-up

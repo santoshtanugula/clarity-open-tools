@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AiProvider } from "@/components/ai/AiProvider";
 import { ConnectAiReturn } from "@/components/ConnectAiReturn";
+import { siteAiClient } from "@/lib/ai/client";
 
 export const Route = createFileRoute("/connect-ai")({
   head: () => ({
@@ -10,5 +12,13 @@ export const Route = createFileRoute("/connect-ai")({
       { name: "referrer", content: "no-referrer" },
     ],
   }),
-  component: ConnectAiReturn,
+  component: ConnectAi,
 });
+
+function ConnectAi() {
+  return (
+    <AiProvider client={siteAiClient}>
+      <ConnectAiReturn />
+    </AiProvider>
+  );
+}

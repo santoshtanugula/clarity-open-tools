@@ -6,6 +6,7 @@ import { AI_CONSENT_TEXT } from "./ai/AiConsentNotice";
 import { CVCheckTool } from "./CVCheckTool";
 import { openStep } from "./open-step";
 import { AI_MESSAGES, type AiClient } from "@/lib/ai/client";
+import type { FreeUse } from "@/lib/ai/free-use";
 import { consentStore } from "@/lib/ai/consent";
 import { ownAi } from "@/lib/ai/own-ai";
 import { RETRY } from "@/lib/ai/retry";
@@ -50,6 +51,7 @@ const FIT: FitExplanation = {
 function mockClient(overrides: Partial<AiClient> = {}) {
   return {
     status: vi.fn(async () => true),
+    freeUse: vi.fn(async (): Promise<FreeUse> => ({ status: "unknown" })),
     followup: vi.fn(async () => ({ ok: false, code: "failed" }) as const),
     review: vi.fn(async () => ({ ok: false, code: "failed" }) as const),
     debrief: vi.fn(async (): Promise<AiResult<Debrief>> => ({ ok: false, code: "failed" })),
