@@ -5,7 +5,7 @@
  * this site. These two models cost money (a small part of a US cent for a call), so they are
  * used only when the person switched the live voice on. They are never swapped for others.
  */
-import { DEFAULT_BASE_URL } from "./openrouter";
+import { DEFAULT_BASE_URL } from "./address";
 
 /** The same voice as the recorded questions, so an AI's own words sound like the same person. */
 export const SPEAK_MODEL = "hexgrad/kokoro-82m";
