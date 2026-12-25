@@ -647,6 +647,12 @@ describe("a line that only shares everyday words", () => {
     );
   });
 
+  it("is met in part when one whole part of it is shown", () => {
+    const { asked, keywords } = check("Managed projects", "Manage projects and recruit nurses");
+    expect(asked).toMatchObject({ status: "met", partly: ["recruit nurses"] });
+    expect(keywords.find((k) => k.text === "recruit nurses")?.status).toBe("missing");
+  });
+
   it("is not turned down over a preference", () => {
     const cv = "Managed projects for 3 clients";
     expect(check(cv, "Manage projects, preferably in healthcare").asked?.status).toBe("met");

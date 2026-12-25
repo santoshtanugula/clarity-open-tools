@@ -764,15 +764,16 @@ function checkRequirement(
     years = { needed: terms.years, months, ok };
   }
 
-  const missed = phrasesShown(requirement.text, terms.rest, cv.lines)
-    .filter((p) => p.shown.status === "missing")
-    .map((p) => p.words.join(" "));
+  const phrases = phrasesShown(requirement.text, terms.rest, cv.lines);
+  const missed = phrases.filter((p) => p.shown.status === "missing").map((p) => p.words.join(" "));
   // "Managed a project" shares two words with "managing project budgets" and shows none of it.
+  // "Manage projects and recruit nurses" is different: that CV shows the whole first part.
   // A preference after "ideally", or the rest of an "either, or", cannot turn it down.
   const onlyGeneral =
     !mainPartMet &&
     !choiceMet &&
     missed.length > 0 &&
+    missed.length === phrases.length &&
     matched === 0 &&
     terms.years === null &&
     !terms.words.some((w, i) => inCv[i] && !PLAIN.has(w.shown) && !ANY_JOB.has(w.stem));
