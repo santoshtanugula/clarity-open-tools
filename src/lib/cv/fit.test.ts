@@ -638,7 +638,10 @@ describe("a line that only shares everyday words", () => {
 
   it("is not turned down when one of several choices is fully shown", () => {
     const line = "Manage projects or recruit nurses or train staff";
-    expect(check("Managed projects", line).asked?.status).toBe("met");
+    const { asked, keywords } = check("Managed projects", line);
+    expect(asked?.status).toBe("met");
+    expect(asked?.partly).toBeUndefined();
+    expect(keywords.map((k) => k.text)).not.toContain("train staff");
     expect(check("Managed projects", line.replace("Manage", "Audit")).asked?.status).toBe(
       "missing",
     );

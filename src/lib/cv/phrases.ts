@@ -209,15 +209,22 @@ export function phrasesShown(
     ...phrase,
     shown: phraseShown(phrase.words, line.startsWith(phrase.words[0] ?? ""), cv),
   }));
-  // "Instructional design or teaching": with one of the two shown, the other is not asked.
-  const either = (a: Phrase | undefined, b: Phrase | undefined) =>
-    a && b && /^\s?(?:\/|,?\s(?:or|and\/or)\s)\s?$/i.test(rest.slice(a.end, b.start));
-  return phrases.filter((phrase, i) => {
-    if (phrase.shown.status !== "missing") return true;
-    const [before, after] = [phrases[i - 1], phrases[i + 1]];
-    return !(
-      (before && before.shown.status !== "missing" && either(before, phrase)) ||
-      (after && after.shown.status !== "missing" && either(phrase, after))
-    );
+  // "Manage projects, or recruit nurses, or train staff": with one shown, the others are not asked.
+  const orElse = (a: Phrase, b: Phrase) => {
+    const [, verbs] =
+      /^\s?(?:\/|,?\s(?:or|and\/or)\s)\s?((?:[a-z]+\s){0,2})$/i.exec(rest.slice(a.end, b.start)) ??
+      [];
+    return verbs !== undefined && verbs.split(/\s/).every((v) => !v || PLAIN.has(v.toLowerCase()));
+  };
+  const groups: (typeof phrases)[] = [];
+  for (const phrase of phrases) {
+    const group = groups[groups.length - 1];
+    const last = group?.[group.length - 1];
+    if (group && last && orElse(last, phrase)) group.push(phrase);
+    else groups.push([phrase]);
+  }
+  return groups.flatMap((group) => {
+    const shown = group.filter((p) => p.shown.status !== "missing");
+    return shown.length ? shown : group;
   });
 }
