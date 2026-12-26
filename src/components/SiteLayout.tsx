@@ -31,7 +31,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
           <div>
             <span className="eyebrow">A LITTLE HUMAN PERSPECTIVE</span>
             <h2>Want a mentor’s view?</h2>
-            <p>Join the free Clarity Lane masterclass.</p>
+            <p>Join the Clarity Lane masterclass.</p>
           </div>
           <a
             className="button primary"
