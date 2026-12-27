@@ -43,4 +43,5 @@ use the editor.
 - Pages are server-rendered, so browser-only code (file reading, PDF and Word libraries, speech) is loaded inside effects or event handlers, never at module top level.
 - Sample results are shown only before a person runs a tool, and are always labelled as an example.
 - Use semantic design tokens in src/styles.css for the shared palette and sizing, so all screens retain one visual identity.
+- The game (games/last-the-month) is written in Blood on Blood Native: events.blood holds what can happen, month.blood the rules and their tests. Its browser version in public/games/last-the-month is compiled output, committed because the site is built without the Blood compiler: never edit it by hand, run `npm install` and `npm run build` in games/last-the-month. A link to it carries a month and a score, and both the page (src/lib/last-the-month/result.ts) and the game check it.
 - Every sample CV, name, company and contact detail in tests and examples is made up.

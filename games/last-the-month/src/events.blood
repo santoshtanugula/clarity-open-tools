@@ -1,0 +1,76 @@
+namespace app
+
+/// What a card is about. It also decides the color of the page.
+@derive(Copy, Eq, std.Json)
+pub enum Kind { Home, Friends, Work, Tempting, Hit, Luck }
+
+/// One thing that can happen in a month. The cost lies between `low` and `high`.
+/// `secret` means the card does not say the cost before the choice.
+pub struct Event {
+    pub kind: Kind
+    pub face: str
+    pub who: str
+    pub say: str
+    pub item: str
+    pub low: i64
+    pub high: i64
+    pub secret: bool = false
+    pub yes: i64 = 0
+    pub no: i64 = 0
+    pub after_yes: str
+    pub after_no: str = ""
+    /// Only comes when the person said yes to this event before. -1 for none.
+    pub needs: i64 = -1
+}
+
+pub const HOME: u64 = 0
+pub const SWEETS: u64 = 1
+pub const ROOMMATE: u64 = 2
+pub const CARD: u64 = 3
+pub const FIRST_CHOICE: u64 = 2
+pub const FIRST_HIT: u64 = 24
+pub const FIRST_LUCK: u64 = 31
+pub const PAID_BACK: u64 = 34
+pub const CARD_FEE: u64 = 35
+pub const EVENTS: u64 = 36
+
+pub fn event(i: u64) -> Event {
+    match i {
+        0 => Event { kind: .Home, face: "🚌", who: "Mom", say: "Are you coming home this month?", item: "Bus home and back", low: 2400, high: 3000, yes: 4, no: -1, after_yes: "She made all your favourites. All of them.", after_no: "“No problem,” she says. It is a problem." }
+        1 => Event { kind: .Home, face: "🍬", who: "The sweet shop", say: "One sweet box for the family?", item: "One sweet box", low: 380, high: 520, yes: 3, no: -1, after_yes: "Nobody will remember the price.", after_no: "You walk past the shop slowly." }
+        2 => Event { kind: .Friends, face: "🤝", who: "Your roommate", say: "Lend me some? Back on Monday, promise.", item: "Lent to roommate", low: 800, high: 1200, yes: 1, no: -1, after_yes: "He did not say which Monday.", after_no: "The room is very quiet tonight." }
+        3 => Event { kind: .Tempting, face: "💳", who: "A man at the mall", say: "Free credit card. Free bag. Just sign here.", item: "“Free” credit card", low: 0, high: 0, yes: 0, no: 0, after_yes: "The bag tears by evening.", after_no: "He asks four more times." }
+        4 => Event { kind: .Friends, face: "🎉", who: "The office gang", say: "First salary! Where’s our treat?", item: "Treat for the gang", low: 750, high: 1100, yes: 2, no: -1, after_yes: "They order extra paneer. Of course.", after_no: "“Next month,” you say. They write it down." }
+        5 => Event { kind: .Friends, face: "🍽️", who: "Team lunch", say: "Come along, we’ll split it equally!", item: "Team lunch, split", low: 260, high: 820, secret: true, yes: 1, no: -1, after_yes: "You had one roti. They had the lobster.", after_no: "You eat at your desk. It is fine. It is fine." }
+        6 => Event { kind: .Friends, face: "💌", who: "A school friend", say: "I’m getting married! You’re coming, right?", item: "Wedding envelope", low: 501, high: 1001, yes: 2, no: -1, after_yes: "You eat for three days in one evening.", after_no: "You send a very long message instead." }
+        7 => Event { kind: .Friends, face: "🏖️", who: "The trip group", say: "Goa is happening! This time for real!", item: "Goa, for real", low: 1900, high: 2400, yes: 3, no: 0, after_yes: "It happened. Nobody can believe it.", after_no: "Goa did not happen." }
+        8 => Event { kind: .Friends, face: "🏏", who: "Sunday cricket", say: "We’re one short. Ground fee, your share?", item: "Cricket ground share", low: 120, high: 200, yes: 1, no: 0, after_yes: "Out for two. Still the best Sunday.", after_no: "They lose. They blame you." }
+        9 => Event { kind: .Friends, face: "🍗", who: "Sunday, 1 pm", say: "Biryani?", item: "Biryani", low: 220, high: 320, yes: 1, no: 0, after_yes: "No regrets. One long nap.", after_no: "Mess dal. Again." }
+        10 => Event { kind: .Home, face: "👕", who: "Dad’s birthday", say: "A new shirt for him?", item: "Shirt for Dad", low: 650, high: 950, yes: 3, no: -1, after_yes: "“Why did you spend?” He wears it for a week.", after_no: "He says a call was enough." }
+        11 => Event { kind: .Home, face: "👵", who: "Grandma", say: "Her medicines ran out. Can you order them?", item: "Grandma’s medicines", low: 420, high: 640, yes: 2, no: -2, after_yes: "She tells the whole street.", after_no: "Your uncle gets them. He tells the whole street." }
+        12 => Event { kind: .Home, face: "🎒", who: "Your little sister", say: "School trip. Don’t tell Mom I asked.", item: "Sister’s school trip", low: 350, high: 500, yes: 2, no: -1, after_yes: "Mom knew in four minutes.", after_no: "She saves your number as “Kanjoos”." }
+        13 => Event { kind: .Work, face: "🌧️", who: "Heavy rain, 8:50 am", say: "Take an auto to the office?", item: "Auto in the rain", low: 160, high: 260, yes: 0, no: -1, after_yes: "Dry. On time. A little poorer.", after_no: "You arrive as a puddle." }
+        14 => Event { kind: .Work, face: "👔", who: "Client visit tomorrow", say: "Your one good shirt has a pen mark. Buy another?", item: "One more good shirt", low: 600, high: 850, yes: 1, no: -1, after_yes: "The client joins with the camera off.", after_no: "You keep your arm folded for two hours." }
+        15 => Event { kind: .Work, face: "🎁", who: "HR", say: "Farewell gift for someone in Accounts!", item: "Farewell gift", low: 150, high: 250, yes: 1, no: -1, after_yes: "You sign the card “All the best, Unknown”.", after_no: "HR circles your name." }
+        16 => Event { kind: .Work, face: "☕", who: "The tea stall", say: "Tea for everyone, on you today?", item: "Tea for everyone", low: 90, high: 150, yes: 1, no: 0, after_yes: "Best meeting of the month.", after_no: "You sip quietly at the back." }
+        17 => Event { kind: .Tempting, face: "🏋️", who: "The gym", say: "One year, 70% off, only today!", item: "Gym, one full year", low: 1300, high: 1700, yes: 0, no: 0, after_yes: "You go twice.", after_no: "The offer is back tomorrow." }
+        18 => Event { kind: .Tempting, face: "🎧", who: "The big sale", say: "Headphones, 60% off. Ends in 04:59.", item: "Sale headphones", low: 899, high: 1299, yes: 1, no: 0, after_yes: "The left side is lovely.", after_no: "The timer starts again at 04:59." }
+        19 => Event { kind: .Tempting, face: "🎬", who: "First day, first show", say: "Two seats left. Whole city is going.", item: "First day, first show", low: 280, high: 420, yes: 1, no: 0, after_yes: "You heard nothing. It was perfect.", after_no: "The whole story is in your office chat." }
+        20 => Event { kind: .Tempting, face: "🌱", who: "You, at 45", say: "Start a small investment today?", item: "First investment", low: 500, high: 500, yes: 2, no: 0, after_yes: "You, at 45, say thank you.", after_no: "You, at 45, sigh." }
+        21 => Event { kind: .Home, face: "👩‍🍳", who: "The PG cook", say: "My daughter got into college!", item: "Gift for the cook’s daughter", low: 200, high: 300, yes: 2, no: 0, after_yes: "Your dal is thicker from now on.", after_no: "You congratulate her. She smiles." }
+        22 => Event { kind: .Tempting, face: "💇", who: "The barber", say: "Head massage also, sir?", item: "Haircut with massage", low: 180, high: 300, yes: 1, no: 0, after_yes: "You forget your own name for a minute.", after_no: "Your neck clicks for three days." }
+        23 => Event { kind: .Friends, face: "🎂", who: "Your best friend", say: "It’s my birthday. I said no gifts.", item: "The “no gifts” gift", low: 400, high: 650, yes: 2, no: -1, after_yes: "“You remembered!” You had an alarm.", after_no: "It was a test. You failed it." }
+        24 => Event { kind: .Hit, face: "🤒", who: "Fever", say: "The doctor looks at you for nine seconds.", item: "Doctor and tablets", low: 550, high: 800, after_yes: "Drink water, he says." }
+        25 => Event { kind: .Hit, face: "📱", who: "Your phone fell", say: "Face down. It is always face down.", item: "Phone screen", low: 900, high: 1300, after_yes: "The new screen has a new scratch." }
+        26 => Event { kind: .Hit, face: "💡", who: "Electricity bill", say: "Someone left the geyser on. Everyone pays.", item: "Electricity share", low: 320, high: 520, after_yes: "Nobody admits to the geyser." }
+        27 => Event { kind: .Hit, face: "🩴", who: "Your sandal broke", say: "In the middle of the road.", item: "New sandals", low: 250, high: 400, after_yes: "You walk home like a flamingo." }
+        28 => Event { kind: .Hit, face: "🪪", who: "Lost office ID", say: "Security knows you. Security still says no.", item: "New office ID", low: 200, high: 350, after_yes: "The new photo is worse." }
+        29 => Event { kind: .Hit, face: "🔑", who: "Locked out", say: "The key is inside. You are not.", item: "Locksmith", low: 300, high: 450, after_yes: "He opens it in two seconds. Worrying." }
+        30 => Event { kind: .Hit, face: "📶", who: "Recharge", say: "Your data ended in the middle of a call.", item: "Phone recharge", low: 199, high: 299, after_yes: "Forty-one messages arrive at once." }
+        31 => Event { kind: .Luck, face: "👖", who: "Old jeans", say: "There’s a note in the back pocket!", item: "Found in old jeans", low: -500, high: -500, after_yes: "Washed twice. Still money." }
+        32 => Event { kind: .Luck, face: "👨‍🦳", who: "Your uncle", say: "He pushes a note into your hand. You say no. He wins.", item: "From your uncle", low: -501, high: -501, after_yes: "You said no three times. That’s the rule." }
+        33 => Event { kind: .Luck, face: "🧾", who: "Accounts", say: "Your travel claim got approved. The first one!", item: "Travel claim", low: -640, high: -380, after_yes: "You frame the email." }
+        34 => Event { kind: .Luck, face: "🤝", who: "Your roommate", say: "It’s Monday. He actually came.", item: "Roommate paid back", low: -800, high: -400, after_yes: "“The rest next Monday.”", needs: 2 }
+        _ => Event { kind: .Hit, face: "💳", who: "The “free” card", say: "Joining fee. It was on page eleven.", item: "Credit card fee", low: 590, high: 590, after_yes: "You read page eleven now. You read all pages.", needs: 3 }
+    }
+}

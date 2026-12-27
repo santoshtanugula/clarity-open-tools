@@ -1,0 +1,201 @@
+namespace app
+
+@derive(Copy, Eq, std.Json)
+pub enum Screen { Payslip, Playing, Over }
+
+/// Someone else's result on the same month, from the link they sent.
+@derive(Copy, Eq, std.Json)
+pub struct Rival { pub day: i64 = 0, pub hearts: i64 = 0, pub money: i64 = 0 }
+
+@derive(Eq, std.Json)
+pub struct Paid { pub event: u64, pub cost: i64 }
+
+@derive(Eq, std.Json)
+pub struct State {
+    month: u64 = 0
+    steps: Vec<Step> = []
+    screen: Screen = .Payslip
+    at: u64 = 0
+    gone: i64 = -1
+    said_yes: bool = false
+    money: i64 = START
+    hearts: i64 = 0
+    paid: Vec<Paid> = []
+    x: native.Hand = native.Hand {}
+    y: native.Hand = native.Hand {}
+    thrown_x: native.Hand = native.Hand {}
+    thrown_y: native.Hand = native.Hand {}
+    challenged: bool = false
+    rival: Rival = Rival {}
+    best: i64 = 0
+}
+
+@derive(Eq)
+pub enum Msg { Opened, Link(str), Start, Drag(native.Drag), Choose(bool), Share, Another }
+
+const FAR: f32 = 110.0
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Opened => { if s.month == 0 { s.open_month(today(cmds.time())) } }
+        .Link(url) => s.challenge(url)
+        .Start => {
+            if s.steps.len() == 0 { s.open_month(today(cmds.time())) }
+            s.screen = .Playing
+            cmds.haptic(.Light)
+        }
+        .Drag(drag) => {
+            s.x = drag.across(0.0)
+            s.y = drag.down(0.0)
+            let reach = drag.x + drag.speed_x * 0.15
+            if drag.phase is .Lift && (reach > FAR || reach < -FAR) { s.choose(reach > 0.0, mut cmds) }
+        }
+        .Choose(yes) => s.choose(yes, mut cmds)
+        .Share => cmds.call("receipt", "show", "[${std.json.encode(s.summary())}]")
+        .Another => {
+            let next = 1000 + (cmds.time() % 9000).to_u64()
+            s = State {}
+            s.open_month(next)
+            s.screen = .Playing
+        }
+    }
+}
+
+/// Everyone who opens the game on the same day in India plays the same month.
+pub fn today(ms: i64) -> u64 {
+    let day = (ms + 19800000) / 86400000 - 20813
+    if day < 1 { 1 } else { day.to_u64() }
+}
+
+fn State.open_month(mut s: State, number: u64) {
+    s.month = number
+    s.steps = month_of(number)
+}
+
+/// Reads `web://month/12/30/9/140`: the month, then the day, hearts and money of the sender.
+/// Anyone can write a link, so a number that cannot be true is not used.
+fn State.challenge(mut s: State, url: str) {
+    if !(s.screen is .Payslip) { return }
+    let parts = url.split("://month/")
+    if parts.len() < 2 { return }
+    let n: Vec<i64> = []
+    for part in parts[1].split("/") { n.push(std.num.parse_i64(part) catch { _ => return }) }
+    if n.len() == 0 || n[0] < 1 || n[0] > 99999 { return }
+    s.open_month(n[0].to_u64())
+    if n.len() < 4 { return }
+    if n[1] < 1 || n[1] > DAYS || n[2] < -20 || n[2] > best_of(s.steps) || n[3] < 0 || n[3] > 9999 { return }
+    s.challenged = true
+    s.rival = Rival { day: n[1], hearts: n[2], money: n[3] }
+}
+
+fn State.agreed(s: State, event: u64) -> bool {
+    for p in s.paid { if p.event == event { return true } }
+    false
+}
+
+/// The next card that really comes, from `from` on. Some only follow an earlier yes.
+fn State.coming(s: State, from: u64) -> u64 {
+    let i = from
+    while i < s.steps.len() {
+        let e = event(s.steps[i].event)
+        if e.needs < 0 || s.agreed(e.needs.to_u64()) { return i }
+        i += 1
+    }
+    i
+}
+
+fn State.choose(mut s: State, yes: bool, mut cmds: native.Cmds<Msg>) {
+    if !(s.screen is .Playing) || s.at >= s.steps.len() { return }
+    let step = s.steps[s.at]
+    let e = event(step.event)
+    let pays = yes || !is_choice(e)
+    s.hearts += if !is_choice(e) { 0 } else if yes { e.yes } else { e.no }
+    if pays {
+        s.money -= step.cost
+        s.paid.push(Paid { event: step.event, cost: step.cost })
+    }
+    s.said_yes = yes
+    s.gone = s.at.to_i64()
+    s.thrown_x = s.x
+    s.thrown_y = s.y
+    s.x = native.Hand {}
+    s.y = native.Hand {}
+    s.at = s.coming(s.at + 1)
+    if s.money < 0 || s.at >= s.steps.len() {
+        s.best = best_of(s.steps)
+        s.screen = .Over
+        cmds.haptic(if s.money < 0 { .Error } else { .Success })
+        cmds.call("receipt", "say", "[${std.json.encode(s.headline())}]")
+    } else {
+        cmds.haptic(.Light)
+        cmds.call("receipt", "say", "[${std.json.encode("${s.aftermath()} ${rupees(s.money)} left.")}]")
+    }
+}
+
+pub fn State.lasted(s: State) -> bool { s.money >= 0 }
+
+pub fn State.last_day(s: State) -> i64 {
+    if s.gone < 0 { 1 } else if s.lasted() { DAYS } else { s.steps[s.gone.to_u64()].day }
+}
+
+pub fn State.aftermath(s: State) -> str {
+    if s.gone < 0 { return "" }
+    let e = event(s.steps[s.gone.to_u64()].event)
+    if !s.said_yes && is_choice(e) { return e.after_no.clone() }
+    if e.secret { "Your share: ${rupees(s.steps[s.gone.to_u64()].cost)}. ${e.after_yes}" } else { e.after_yes.clone() }
+}
+
+/// How many hearts the last choice brought or cost.
+pub fn State.felt(s: State) -> i64 {
+    if s.gone < 0 { return 0 }
+    let e = event(s.steps[s.gone.to_u64()].event)
+    if !is_choice(e) { 0 } else if s.said_yes { e.yes } else { e.no }
+}
+
+pub fn State.headline(s: State) -> str {
+    if s.lasted() { "You made it to day 30" } else { "Broke on day ${s.last_day()}" }
+}
+
+/// What the month says about the player. It comes from the hearts and the best possible month.
+pub fn State.verdict(s: State) -> str {
+    if !s.lasted() {
+        if s.hearts >= 6 { "Everybody loves you. Your bank does not." } else { "The month was longer than the money." }
+    } else if s.hearts >= s.best { "Nobody could have played it better." }
+    else if s.hearts * 10 >= s.best * 7 { "Good heart. Good maths." }
+    else if s.hearts * 3 >= s.best { "Safe. A few people noticed." }
+    else { "Money in the bank. Nobody at the table." }
+}
+
+/// Lasting the month comes first, then hearts, then money.
+pub fn State.beats_rival(s: State) -> i64 {
+    let mine = [s.last_day(), s.hearts, if s.money < 0 { 0 } else { s.money }]
+    let theirs = [s.rival.day, s.rival.hearts, s.rival.money]
+    for i in 0..3 { if mine[i] != theirs[i] { return if mine[i] > theirs[i] { 1 } else { -1 } } }
+    0
+}
+
+@derive(std.Json)
+struct Row { label: str, cost: i64 }
+
+/// What the picture needs. The page around the game draws it.
+@derive(std.Json)
+struct Summary { month: u64, day: i64, lasted: bool, hearts: i64, best: i64, money: i64, headline: str, verdict: str, rows: Vec<Row> }
+
+fn State.summary(s: State) -> Summary {
+    let rows: Vec<Row> = []
+    for p in s.paid { rows.push(Row { label: event(p.event).item.clone(), cost: p.cost }) }
+    Summary { month: s.month, day: s.last_day(), lasted: s.lasted(), hearts: s.hearts, best: s.best, money: s.money, headline: if s.lasted() { "I lasted the month" } else { s.headline() }, verdict: s.verdict(), rows }
+}
+
+/// Rupees the Indian way: ₹1,23,456.
+pub fn rupees(n: i64) -> str {
+    let digits = "${if n < 0 { -n } else { n }}"
+    let out = ""
+    let len = digits.len()
+    for i in 0..len {
+        let left = len - i
+        if i > 0 && (left == 3 || (left > 3 && left % 2 == 1)) { out.push(",") }
+        out.push(digits[i..i + 1])
+    }
+    "${if n < 0 { "−" } else { "" }}₹$out"
+}

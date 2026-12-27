@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 export function SiteLayout({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  if (pathname === "/last-the-month") return <main id="main">{children}</main>;
   return (
     <div className="site-shell">
       <a className="skip-link" href="#main">

@@ -3,6 +3,7 @@ import { Check, LockKeyhole, Github, ArrowUpRight } from "lucide-react";
 import { AiProvider } from "@/components/ai/AiProvider";
 import { FreeAiStrip } from "@/components/ai/FreeAiMeter";
 import { LiveBanner } from "@/components/live/LiveBanner";
+import { GameBanner } from "@/components/GameBanner";
 import { ToolCard } from "@/components/ToolCard";
 import { siteAiClient } from "@/lib/ai/client";
 
@@ -48,6 +49,7 @@ function Home() {
         <ToolCard />
         <ToolCard interview />
         <LiveBanner />
+        <GameBanner />
       </section>
       <AiProvider client={siteAiClient}>
         <FreeAiStrip />

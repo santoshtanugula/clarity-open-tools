@@ -2,6 +2,7 @@
 @source "../src";
 @import "tw-animate-css";
 @import "./cv-check.css";
+@import "./game.css";
 @theme inline {
   --font-sans: "Inter", sans-serif;
   --color-background: var(--background);

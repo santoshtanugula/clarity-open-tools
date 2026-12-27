@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConnectAiRouteImport } from './routes/connect-ai'
 import { Route as CvCheckRouteImport } from './routes/cv-check'
+import { Route as LastTheMonthRouteImport } from './routes/last-the-month'
 import { Route as LiveInterviewRouteImport } from './routes/live-interview'
 import { Route as MockInterviewRouteImport } from './routes/mock-interview'
 import { Route as ApiTelegramRouteImport } from './routes/api/telegram'
@@ -29,6 +30,11 @@ const ConnectAiRoute = ConnectAiRouteImport.update({
 const CvCheckRoute = CvCheckRouteImport.update({
   id: '/cv-check',
   path: '/cv-check',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LastTheMonthRoute = LastTheMonthRouteImport.update({
+  id: '/last-the-month',
+  path: '/last-the-month',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LiveInterviewRoute = LiveInterviewRouteImport.update({
@@ -51,6 +57,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/connect-ai': typeof ConnectAiRoute
   '/cv-check': typeof CvCheckRoute
+  '/last-the-month': typeof LastTheMonthRoute
   '/live-interview': typeof LiveInterviewRoute
   '/mock-interview': typeof MockInterviewRoute
   '/api/telegram': typeof ApiTelegramRoute
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/connect-ai': typeof ConnectAiRoute
   '/cv-check': typeof CvCheckRoute
+  '/last-the-month': typeof LastTheMonthRoute
   '/live-interview': typeof LiveInterviewRoute
   '/mock-interview': typeof MockInterviewRoute
   '/api/telegram': typeof ApiTelegramRoute
@@ -68,6 +76,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/connect-ai': typeof ConnectAiRoute
   '/cv-check': typeof CvCheckRoute
+  '/last-the-month': typeof LastTheMonthRoute
   '/live-interview': typeof LiveInterviewRoute
   '/mock-interview': typeof MockInterviewRoute
   '/api/telegram': typeof ApiTelegramRoute
@@ -78,6 +87,7 @@ export interface FileRouteTypes {
     | '/'
     | '/connect-ai'
     | '/cv-check'
+    | '/last-the-month'
     | '/live-interview'
     | '/mock-interview'
     | '/api/telegram'
@@ -86,6 +96,7 @@ export interface FileRouteTypes {
     | '/'
     | '/connect-ai'
     | '/cv-check'
+    | '/last-the-month'
     | '/live-interview'
     | '/mock-interview'
     | '/api/telegram'
@@ -94,6 +105,7 @@ export interface FileRouteTypes {
     | '/'
     | '/connect-ai'
     | '/cv-check'
+    | '/last-the-month'
     | '/live-interview'
     | '/mock-interview'
     | '/api/telegram'
@@ -103,6 +115,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ConnectAiRoute: typeof ConnectAiRoute
   CvCheckRoute: typeof CvCheckRoute
+  LastTheMonthRoute: typeof LastTheMonthRoute
   LiveInterviewRoute: typeof LiveInterviewRoute
   MockInterviewRoute: typeof MockInterviewRoute
   ApiTelegramRoute: typeof ApiTelegramRoute
@@ -129,6 +142,13 @@ declare module '@tanstack/react-router' {
       path: '/cv-check'
       fullPath: '/cv-check'
       preLoaderRoute: typeof CvCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/last-the-month': {
+      id: '/last-the-month'
+      path: '/last-the-month'
+      fullPath: '/last-the-month'
+      preLoaderRoute: typeof LastTheMonthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/live-interview': {
@@ -159,6 +179,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConnectAiRoute: ConnectAiRoute,
   CvCheckRoute: CvCheckRoute,
+  LastTheMonthRoute: LastTheMonthRoute,
   LiveInterviewRoute: LiveInterviewRoute,
   MockInterviewRoute: MockInterviewRoute,
   ApiTelegramRoute: ApiTelegramRoute,

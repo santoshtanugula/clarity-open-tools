@@ -36,6 +36,7 @@ Made by [Clarity Lane](https://claritylane.me).
 | **CV Check**       | Scores every line of your CV, then colours a job post's keywords: green in your CV, amber close, red missing. Shows what hiring software reads, then gives you a clean CV to edit and download. | Working                                  |
 | **Mock Interview** | Asks out loud about your own CV lines and the job's gaps, listens, and shows how you came across.                                                                                               | Working; voice tested only in simulation |
 | **Live Interview** | A spoken call that runs like a real interview: she asks, you talk, she picks up on what you said. Interrupt her, ask her to repeat, or take your time. Then see the one thing to fix.           | Working; voice tested only in simulation |
+| **Last the month** | A one-minute game: ₹19,000 comes in, PG and EMI take ₹14,000, and the rest has to last 30 days. Written in [Blood](https://www.npmjs.com/package/blood-native), in `games/last-the-month`.      | Working; not yet tried on a real phone   |
 
 Both tools also have [optional AI features](#ai-features-optional): an interviewer who asks a follow-up on what you said, a review of each answer with a stronger version, two stronger versions of any CV line, and a plain explanation of your job fit.
 
