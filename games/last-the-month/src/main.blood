@@ -7,6 +7,8 @@ pub enum Screen { Payslip, Playing, Over }
 @derive(Copy, Eq, std.Json)
 pub struct Rival { pub day: i64 = 0, pub hearts: i64 = 0, pub money: i64 = 0 }
 
+pub fn Rival.lasted(r: Rival) -> bool { r.money >= 0 }
+
 @derive(Eq, std.Json)
 pub struct Paid { pub event: u64, pub cost: i64 }
 
@@ -73,7 +75,7 @@ fn State.open_month(mut s: State, number: u64) {
 }
 
 /// Reads `web://month/12/30/9/140`: the month, then the day, hearts and money of the sender.
-/// Anyone can write a link, so a number that cannot be true is not used.
+/// Money below zero means the sender went broke. Anyone can write a link, so a number that cannot be true is not used.
 fn State.challenge(mut s: State, url: str) {
     if !(s.screen is .Payslip) { return }
     let parts = url.split("://month/")
@@ -83,7 +85,10 @@ fn State.challenge(mut s: State, url: str) {
     if n.len() == 0 || n[0] < 1 || n[0] > 99999 { return }
     s.open_month(n[0].to_u64())
     if n.len() < 4 { return }
-    if n[1] < 1 || n[1] > DAYS || n[2] < -20 || n[2] > best_of(s.steps) || n[3] < 0 || n[3] > 9999 { return }
+    if n[1] < 1 || n[1] > DAYS || n[2] < -20 || n[3] < -9999 || n[3] > 9999 { return }
+    let lasted = n[3] >= 0
+    if lasted && n[1] < DAYS { return }
+    if n[2] > (if lasted { best_of(s.steps) } else { most_by(s.steps, n[1]) }) { return }
     s.challenged = true
     s.rival = Rival { day: n[1], hearts: n[2], money: n[3] }
 }
@@ -168,9 +173,9 @@ pub fn State.verdict(s: State) -> str {
 
 /// Lasting the month comes first, then hearts, then money.
 pub fn State.beats_rival(s: State) -> i64 {
-    let mine = [s.last_day(), s.hearts, if s.money < 0 { 0 } else { s.money }]
-    let theirs = [s.rival.day, s.rival.hearts, s.rival.money]
-    for i in 0..3 { if mine[i] != theirs[i] { return if mine[i] > theirs[i] { 1 } else { -1 } } }
+    let mine: Vec<i64> = [if s.lasted() { 1 } else { 0 }, s.last_day(), s.hearts, s.money]
+    let theirs: Vec<i64> = [if s.rival.lasted() { 1 } else { 0 }, s.rival.day, s.rival.hearts, s.rival.money]
+    for i in 0..4 { if mine[i] != theirs[i] { return if mine[i] > theirs[i] { 1 } else { -1 } } }
     0
 }
 

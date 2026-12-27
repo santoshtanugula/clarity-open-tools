@@ -102,6 +102,16 @@ fn best_from(steps: Vec<Step>, at: u64, money: i64, hearts: i64, said: u64) -> i
     if yes > no { yes } else { no }
 }
 
+/// No one can have more hearts than this by a day, not even by going broke.
+pub fn most_by(steps: Vec<Step>, day: i64) -> i64 {
+    let most = 0
+    for step in steps {
+        let e = event(step.event)
+        if step.day <= day && is_choice(e) { most += if e.yes > e.no { e.yes } else { e.no } }
+    }
+    most
+}
+
 /// Only two choices have something that follows, so only those are remembered here.
 fn mark(event: u64) -> u64 { if event == ROOMMATE { 1 } else if event == CARD { 2 } else { 0 } }
 fn agreed(said: u64, event: u64) -> bool { if event == ROOMMATE { said % 2 == 1 } else { said >= 2 } }

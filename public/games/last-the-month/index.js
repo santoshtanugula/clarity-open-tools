@@ -11,7 +11,7 @@ const FACE = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif'
 const rupees = (n) => `${n < 0 ? '−' : ''}₹${Math.abs(n).toLocaleString('en-IN')}`
 const signed = (n) => (n < 0 ? `−${-n}` : `${n}`)
 
-const linkOf = (s) => `${HOME}?m=${s.month}&d=${s.day}&h=${s.hearts}&l=${Math.max(0, s.money)}`
+const linkOf = (s) => `${HOME}?m=${s.month}&d=${s.day}&h=${s.hearts}&l=${s.money}`
 const wordsOf = (s) =>
   `${s.lasted ? `I made my first salary last all 30 days with ${signed(s.hearts)} hearts and ${rupees(s.money)} left.` : `My first salary ran out on day ${s.day}.`} Same month, your turn:`
 

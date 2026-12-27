@@ -65,8 +65,8 @@ fn payslip(s: State, mut v: native.View<Msg>) {
         v.role(.Header)
         if s.challenged {
             let r = s.rival
-            let how = if r.day >= DAYS { "made it to day 30" } else { "went broke on day ${r.day}" }
-            v.text("rival", "Your friend $how with ${r.hearts} hearts. Same month. Your turn.", native.Style { font_size: 20.0, line_height: 27.0, weight: .Semibold, color: INK })
+            let how = if r.lasted() { "made it to day 30" } else { "went broke on day ${r.day}" }
+            v.text("rival", "Your friend $how with ${r.hearts} ${if r.hearts == 1 { "heart" } else { "hearts" }}. Same month. Your turn.", native.Style { font_size: 20.0, line_height: 27.0, weight: .Semibold, color: INK })
         } else {
             v.text("lead", "Your first salary is here. So is everyone else.", native.Style { font_size: 20.0, line_height: 27.0, weight: .Semibold, color: INK })
         }
