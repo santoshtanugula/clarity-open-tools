@@ -1,0 +1,107 @@
+namespace app
+
+fn game() -> native.Test<State, Msg> {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.open_link("web://month/7")
+    t
+}
+
+fn finish(mut t: native.Test<State, Msg>, yes: bool) {
+    let guard: u64 = 0
+    while t.app.state.screen is .Playing && guard < 40 {
+        t.tap(if yes || !t.has("page/choices/no") { "page/choices/yes" } else { "page/choices/no" })
+        t.settle()
+        guard += 1
+    }
+    assert t.app.state.screen is .Over
+}
+
+test "skipping everything reaches day 30 without a friend" {
+    let t = game()
+    t.tap("page/go/start")
+    finish(mut t, false)
+    assert t.app.state.lasted() && t.app.state.hearts < 0
+    assert t.text("page/end/headline") == "You made it to day 30"
+}
+
+test "paying for everything goes broke before day 30" {
+    let t = game()
+    t.tap("page/go/start")
+    finish(mut t, true)
+    assert !t.app.state.lasted() && t.app.state.last_day() < DAYS
+    assert t.text("page/end/headline").contains("Broke on day")
+}
+
+test "a swipe to the right pays, a short one does nothing" {
+    let t = game()
+    t.tap("page/go/start")
+    let first = t.app.state.at
+    t.drag("page/deck/card$first", 30.0, 0.0, 400.0)
+    t.settle()
+    assert t.app.state.at == first && t.app.state.money == START
+    t.drag("page/deck/card$first", 220.0, 0.0, 200.0)
+    t.settle()
+    assert t.app.state.gone == first.to_i64() && t.app.state.said_yes
+    assert t.app.state.money == START - t.app.state.steps[first].cost
+}
+
+test "a link brings the month and the friend's result" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.open_link("web://month/7/30/4/140")
+    assert t.app.state.month == 7 && t.app.state.challenged
+    assert t.text("page/intro/rival").contains("made it to day 30 with 4 hearts")
+}
+
+test "a link with numbers that cannot be true brings the month only" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.open_link("web://month/7/30/900/140")
+    assert t.app.state.month == 7 && !t.app.state.challenged
+    let u = native.Test.open<State, Msg>(State {}, draw, on)
+    u.open_link("web://month/seven/30")
+    assert !u.app.state.challenged
+}
+
+test "a friend who went broke on day 30 did not last the month" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.open_link("web://month/7/30/10/-319")
+    assert t.app.state.challenged
+    assert t.text("page/intro/rival").contains("went broke on day 30")
+    t.tap("page/go/start")
+    finish(mut t, false)
+    assert t.app.state.lasted() && t.app.state.hearts < 10
+    assert t.app.state.beats_rival() == 1
+}
+
+test "every result of going broke can be sent to a friend" {
+    for month in 5..10 {
+        let t = native.Test.open<State, Msg>(State {}, draw, on)
+        t.open_link("web://month/$month")
+        t.tap("page/go/start")
+        finish(mut t, true)
+        let s = t.app.state
+        let u = native.Test.open<State, Msg>(State {}, draw, on)
+        u.open_link("web://month/$month/${s.last_day()}/${s.hearts}/${s.money}")
+        assert u.app.state.challenged
+    }
+}
+
+test "a new month starts clean" {
+    let t = game()
+    t.tap("page/go/start")
+    finish(mut t, true)
+    t.tap("page/choices/again")
+    assert t.app.state.money == START && t.app.state.hearts == 0 && t.app.state.paid.len() == 0
+    assert t.app.state.screen is .Playing
+}
+
+test "rupees are written the Indian way" {
+    assert rupees(0) == "₹0"
+    assert rupees(501) == "₹501"
+    assert rupees(-1900) == "−₹1,900"
+    assert rupees(123456) == "₹1,23,456"
+}
+
+test "the day changes at midnight in India" {
+    assert today(1798310000000) == 1
+    assert today(1798396199999) + 1 == today(1798396200000)
+}

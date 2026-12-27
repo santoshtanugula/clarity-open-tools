@@ -1,0 +1,44 @@
+/* The first-salary game fills the screen, and wears its own colours on the home page too. */
+.game-frame {
+  display: block;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  border: 0;
+  background: #20123a;
+}
+.game-banner {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  padding: 20px 26px;
+  border-radius: 18px;
+  background: #ffd23f;
+  color: #20123a;
+}
+.game-banner strong {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+.game-banner b {
+  display: block;
+  font-size: 19px;
+  line-height: 1.3;
+}
+.game-banner span span {
+  font-size: 15px;
+}
+@media (max-width: 640px) {
+  .game-banner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 14px;
+    padding: 18px;
+  }
+  .game-banner strong {
+    grid-column: 1 / -1;
+  }
+}

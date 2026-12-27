@@ -1,0 +1,12 @@
+{
+  "name": "last-the-month",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "dev": "blood-native web",
+    "test": "blood-native test",
+    "build": "node build.mjs"
+  },
+  "dependencies": { "blood-native": "0.2.2" }
+}

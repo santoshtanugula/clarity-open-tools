@@ -1,0 +1,39 @@
+<style>
+:root { --inset-top: 0; --inset-bottom: 0; color-scheme: light; }
+body { background: #20123a; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+#phone { width: 430px; height: min(100dvh, 860px); border-radius: 0; box-shadow: none; background: #ffd23f; }
+#phone::before, #phone::after { display: none; }
+@media (min-width: 501px) { #phone { scale: 1; border-radius: 28px; height: min(calc(100dvh - 32px), 860px); } }
+@media (max-width: 500px) { #phone { width: 100%; height: 100dvh; } }
+#announced { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#share { width: min(430px, 100vw); max-width: none; max-height: 100dvh; margin: auto; padding: 16px 20px 20px; border: 0; background: #fff; color: #20123a; overflow: auto; overscroll-behavior: contain; }
+#share::backdrop { background: rgb(32 18 58 / .75); }
+@media (min-width: 501px) { #share { border-radius: 28px; } }
+@media (max-width: 500px) { #share { margin-bottom: 0; border-radius: 28px 28px 0 0; } }
+#share header { display: flex; align-items: center; justify-content: space-between; }
+#share h2 { margin: 0; font-size: 24px; letter-spacing: -.5px; }
+#share img { display: block; height: min(46dvh, 420px); margin: 8px auto 14px; border: 1px solid #ddd7e6; -webkit-touch-callout: default; user-select: auto; }
+#share .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#share .ways > * { display: grid; place-items: center; min-height: 52px; border: 2px solid #20123a; border-radius: 16px; background: #fff; color: #20123a; font-family: inherit; font-size: 16px; font-weight: 700; text-decoration: none; cursor: pointer; }
+#share .ways > .main { grid-column: 1 / -1; background: #20123a; color: #fff; font-size: 18px; min-height: 58px; }
+#share [hidden] { display: none; }
+#share [data-part="close"] { width: 48px; height: 48px; margin-right: -12px; border: 0; background: none; color: inherit; font-size: 30px; cursor: pointer; }
+#share p { margin: 12px 0 0; font-size: 15px; line-height: 1.4; color: #64587a; }
+#share p:empty { display: none; }
+#share p a { color: inherit; }
+:focus-visible { outline: 3px solid #5b2fd6; outline-offset: 2px; }
+</style>
+<p id="announced" aria-live="polite"></p>
+<dialog id="share" aria-labelledby="share-title">
+<header><h2 id="share-title">Post your receipt</h2><button type="button" data-part="close" aria-label="Close">×</button></header>
+<img data-part="picture" alt="">
+<div class="ways">
+<button type="button" class="main" data-part="native" hidden>Share picture</button>
+<a data-part="linkedin" target="_blank" rel="noreferrer">LinkedIn</a>
+<a data-part="whatsapp" target="_blank" rel="noreferrer">WhatsApp</a>
+<a data-part="save" download="last-the-month.png">Save picture</a>
+<button type="button" data-part="copy">Copy challenge</button>
+</div>
+<p data-part="status" aria-live="polite"></p>
+<p>The link holds your score and nothing else. The game is written in <a href="https://github.com/santoshtanugula/clarity-open-tools" target="_blank" rel="noreferrer">Blood, open source</a>. <a href="https://clarity-open-tools.lovable.app" target="_blank" rel="noreferrer">More free career tools</a></p>
+</dialog>
