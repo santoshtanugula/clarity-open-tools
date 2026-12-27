@@ -144,6 +144,11 @@ describe("findNumber", () => {
     ["The order was for 1,20,000 units.", "1,20,000"],
     ["I managed eight people.", "eight"],
     ["It took 3 weeks in 2021.", "3"],
+    ["We served 2000 customers.", "2000"],
+    ["The app had 1950 users by then.", "1950"],
+    ["About 2050 people came.", "2050"],
+    ["We opened the tool to 2000 stores.", "2000"],
+    ["In 2019 we shipped 2000 orders.", "2000"],
   ])("finds the number in: %s", (text, expected) => {
     expect(findNumber(text)).toBe(expected);
   });
@@ -154,6 +159,8 @@ describe("findNumber", () => {
     "I worked hard and the client was happy.",
     "We closed FY2023 well and planned Q3 with the B2B team.",
     "After Covid-19 the team moved online.",
+    "In 2019 customers asked for a new form.",
+    "In March 2019 orders fell.",
     "",
   ])("finds no number in: %s", (text) => {
     expect(findNumber(text)).toBeNull();

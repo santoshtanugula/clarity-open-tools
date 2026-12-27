@@ -288,9 +288,19 @@ const MAGNITUDE_PATTERN = new RegExp(
 const DIGITS_PATTERN = new RegExp(NUMBER, "g");
 const SPELLED_PATTERN = new RegExp(String.raw`\b${SPELLED_WHOLE}\b`, "i");
 
-/** A bare four-digit number from 1900 to 2099 is read as a year, not as a figure. */
-function looksLikeYear(digits: string): boolean {
-  return /^(?:19|20)\d{2}$/.test(digits);
+const COUNTED_THING = /^\s+(?:customers|users|people|stores|orders)\b/i;
+/** "In 2019 customers asked for it" and "in March 2019 orders fell" still name a year. */
+const BEFORE_YEAR =
+  /\b(?:in|since|during|until|till|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+$/i;
+
+/**
+ * A bare four-digit number from 1900 to 2099 is read as a year, not as a figure, unless it
+ * counts something ("2000 customers").
+ */
+function looksLikeYear(text: string, digits: string, digitsAt: number): boolean {
+  if (!/^(?:19|20)\d{2}$/.test(digits)) return false;
+  if (!COUNTED_THING.test(text.slice(digitsAt + digits.length))) return true;
+  return BEFORE_YEAR.test(text.slice(0, digitsAt));
 }
 
 /**
@@ -308,7 +318,8 @@ function isLabel(text: string, digitsAt: number): boolean {
 /**
  * Finds a number that makes an answer concrete: digits, a percentage, rupees, or words such
  * as crore, lakh and million. Numbers written as words ("eight people") count too, because
- * speech-to-text often writes small numbers that way. Years such as 2019 do not count.
+ * speech-to-text often writes small numbers that way. Years such as 2019 do not count,
+ * but "2000 customers" does.
  * Returns the number as it was written, or `null`.
  */
 export function findNumber(whole: string): string | null {
@@ -317,7 +328,8 @@ export function findNumber(whole: string): string | null {
   const strong = first(CURRENCY_PATTERN) ?? first(PERCENT_PATTERN) ?? first(MAGNITUDE_PATTERN);
   if (strong) return strong;
   for (const match of text.matchAll(DIGITS_PATTERN)) {
-    if (!looksLikeYear(match[0]) && !isLabel(text, match.index)) return match[0];
+    if (looksLikeYear(text, match[0], match.index) || isLabel(text, match.index)) continue;
+    return match[0];
   }
   return first(SPELLED_PATTERN);
 }
