@@ -91,7 +91,43 @@ test "a new month starts clean" {
     finish(mut t, true)
     t.tap("page/choices/again")
     assert t.app.state.money == START && t.app.state.hearts == 0 && t.app.state.paid.len() == 0
+    assert t.app.state.screen is .Picking
+    t.tap("page/go/start")
     assert t.app.state.screen is .Playing
+}
+
+test "picks change the payslip, the month and the receipt, and stay for the next month" {
+    let t = game()
+    t.tap("page/go/yours")
+    t.tap("page/picks/emi/tiles/1")
+    t.tap("page/picks/weakness/tiles/1")
+    t.tap("page/picks/person/tiles/3")
+    assert t.app.state.month == 7 && t.app.state.picks.code() == 113
+    t.tap("page/go/start")
+    finish(mut t, true)
+    assert t.text("page/end/receipt/picked") == "Soft spots: biryani, Grandma"
+    t.tap("page/choices/again")
+    assert t.app.state.picks.code() == 113 && t.app.state.month != 7
+}
+
+test "a second tap takes a pick back" {
+    let t = game()
+    t.tap("page/go/yours")
+    t.tap("page/picks/weakness/tiles/2")
+    t.tap("page/picks/weakness/tiles/2")
+    assert t.app.state.picks == Picks {} && t.app.state.steps == month_of(7, Picks {})
+}
+
+test "a friend's picks come with the link and cannot be changed first" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.open_link("web://month/7/30/4/140/211")
+    assert t.app.state.challenged && t.app.state.picks.code() == 211
+    assert t.text("page/intro/slip/loan/label") == "Money sent home"
+    assert t.text("page/intro/rival").contains("Same month and picks")
+    assert !t.has("page/go/yours")
+    let u = native.Test.open<State, Msg>(State {}, draw, on)
+    u.open_link("web://month/7/30/4/140/999")
+    assert u.app.state.month == 7 && !u.app.state.challenged && u.app.state.picks == Picks {}
 }
 
 test "rupees are written the Indian way" {

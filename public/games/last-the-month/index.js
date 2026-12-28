@@ -11,9 +11,9 @@ const FACE = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif'
 const rupees = (n) => `${n < 0 ? '−' : ''}₹${Math.abs(n).toLocaleString('en-IN')}`
 const signed = (n) => (n < 0 ? `−${-n}` : `${n}`)
 
-const linkOf = (s) => `${HOME}?m=${s.month}&d=${s.day}&h=${s.hearts}&l=${s.money}`
+const linkOf = (s) => `${HOME}?m=${s.month}&d=${s.day}&h=${s.hearts}&l=${s.money}${s.picks ? `&p=${s.picks}` : ''}`
 const wordsOf = (s) =>
-  `${s.lasted ? `I made it to day 30 in Last the month, a first salary game, with ${signed(s.hearts)} hearts and ${rupees(s.money)} left.` : `I went broke on day ${s.day} in Last the month, a first salary game.`} Same month, your turn:`
+  `${s.lasted ? `I made it to day 30 in Last the month, a first salary game, with ${signed(s.hearts)} hearts and ${rupees(s.money)} left.` : `I went broke on day ${s.day} in Last the month, a first salary game.`} Same month${s.picks ? ' and picks' : ''}, your turn:`
 
 /** Everything on the picture comes from the game that was just played. */
 function draw(s) {
@@ -46,10 +46,14 @@ function draw(s) {
   c.closePath()
   c.fill()
   const [left, right] = [x + 48, x + w - 48]
-  const rows = [{ label: 'First salary, after PG and EMI', cost: 5000, first: true }, ...s.rows]
-  const step = Math.min(60, 600 / rows.length)
+  const rows = [{ label: s.first, cost: s.start }, ...s.rows]
+  const step = Math.min(60, (s.picked ? 570 : 600) / rows.length)
   const size = Math.min(34, step * 0.62)
   let at = y + 34
+  if (s.picked) {
+    at += 30
+    text(s.picked, left, y + 52, 28, 700, SOFT)
+  }
   for (const row of rows) {
     at += step
     const color = row.cost < 0 ? GREEN : INK

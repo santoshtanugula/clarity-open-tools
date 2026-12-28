@@ -32,7 +32,9 @@ pub const FIRST_HIT: u64 = 24
 pub const FIRST_LUCK: u64 = 31
 pub const PAID_BACK: u64 = 34
 pub const CARD_FEE: u64 = 35
-pub const EVENTS: u64 = 36
+pub const PUNCTURE: u64 = 36
+pub const PUMP: u64 = 37
+pub const EVENTS: u64 = 38
 
 pub fn event(i: u64) -> Event {
     match i {
@@ -71,6 +73,8 @@ pub fn event(i: u64) -> Event {
         32 => Event { kind: .Luck, face: "👨‍🦳", who: "Your uncle", say: "He pushes a note into your hand. You say no. He wins.", item: "From your uncle", low: -501, high: -501, after_yes: "You said no three times. That’s the rule." }
         33 => Event { kind: .Luck, face: "🧾", who: "Accounts", say: "Your travel claim got approved. The first one!", item: "Travel claim", low: -640, high: -380, after_yes: "You frame the email." }
         34 => Event { kind: .Luck, face: "🤝", who: "Your roommate", say: "It’s Monday. He actually came.", item: "Roommate paid back", low: -800, high: -400, after_yes: "“The rest next Monday.”", needs: 2 }
-        _ => Event { kind: .Hit, face: "💳", who: "The “free” card", say: "Joining fee. It was on page eleven.", item: "Credit card fee", low: 590, high: 590, after_yes: "You read page eleven now. You read all pages.", needs: 3 }
+        35 => Event { kind: .Hit, face: "💳", who: "The “free” card", say: "Joining fee. It was on page eleven.", item: "Credit card fee", low: 590, high: 590, after_yes: "You read page eleven now. You read all pages.", needs: 3 }
+        36 => Event { kind: .Hit, face: "🛵", who: "Your bike", say: "Puncture. Both tyres. How?", item: "Two punctures", low: 280, high: 460, after_yes: "The repair shop is right next to the nail." }
+        _ => Event { kind: .Hit, face: "🚰", who: "Home", say: "The water pump stopped. Everyone is looking at you.", item: "Water pump at home", low: 450, high: 750, after_yes: "The plumber calls you “sir” now." }
     }
 }

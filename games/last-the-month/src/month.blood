@@ -8,7 +8,7 @@ pub const DAYS: i64 = 30
 
 /// One card of a month: what happens, on which day, and what it costs.
 @derive(Copy, Eq, std.Json)
-pub struct Step { pub event: u64, pub day: i64, pub cost: i64 }
+pub struct Step { pub event: u64, pub day: i64, pub cost: i64, pub yes: i64 = 0, pub no: i64 = 0 }
 
 /// How a month ended, or where it is.
 @derive(Copy, Eq, std.Json)
@@ -46,15 +46,17 @@ fn draw_from(mut d: Dice, first: u64, end: u64, count: u64) -> Vec<u64> {
     out
 }
 
-/// The cards of a month, in order. The same number always gives the same month.
-pub fn month_of(number: u64) -> Vec<Step> {
+/// The cards of a month, in order. The same number and picks always give the same month.
+pub fn month_of(number: u64, picks: Picks) -> Vec<Step> {
     let d = Dice.of(number)
     let cards = draw_from(mut d, FIRST_CHOICE, FIRST_HIT, 9)
     let hits = draw_from(mut d, FIRST_HIT, FIRST_LUCK, 3)
     let luck = FIRST_LUCK + d.roll(PAID_BACK - FIRST_LUCK)
+    keep(mut cards, 2, picks.weakness_card(), picks.person_card())
+    keep(mut cards, 6, picks.person_card(), picks.weakness_card())
     put(mut cards, 4 + d.roll(3), HOME)
     put(mut cards, 3 + d.roll(2), hits[0])
-    put(mut cards, 7 + d.roll(2), hits[1])
+    put(mut cards, 7 + d.roll(2), picks.surprise(hits[1]))
     put(mut cards, 6 + d.roll(6), luck)
     put(mut cards, 11 + d.roll(3), hits[2])
     follow(mut cards, ROOMMATE, PAID_BACK)
@@ -65,13 +67,24 @@ pub fn month_of(number: u64) -> Vec<Step> {
     for i in 0..cards.len() {
         let day = 1 + i.to_i64() * (DAYS - 1) / last
         let e = event(cards[i])
-        steps.push(Step { event: cards[i], day, cost: d.cost(e) })
+        let card = cards[i].to_i64()
+        let more = if card == picks.person_card() { 2 } else if card == picks.weakness_card() { 1 } else { 0 }
+        let less = if more > 0 { 2 } else { 0 }
+        steps.push(Step { event: cards[i], day, cost: d.cost(e), yes: e.yes + more, no: e.no - less })
     }
     steps
 }
 
 fn put(mut cards: Vec<u64>, at: u64, card: u64) {
     let _ = cards.insert(at, card) catch { _ => cards.push(card) }
+}
+
+/// Makes sure a picked card is among the drawn ones, without pushing out the other pick.
+fn keep(mut cards: Vec<u64>, at: u64, card: i64, other: i64) {
+    if card < 0 || card == HOME.to_i64() { return }
+    for c in cards { if c.to_i64() == card { return } }
+    let place = if cards[at].to_i64() == other { at + 1 } else { at }
+    cards[place] = card.to_u64()
 }
 
 /// Puts what comes of a choice a few cards after it.
@@ -97,8 +110,8 @@ fn best_from(steps: Vec<Step>, at: u64, money: i64, hearts: i64, said: u64) -> i
     let e = event(step.event)
     if e.needs >= 0 && !agreed(said, e.needs.to_u64()) { return best_from(steps, at + 1, money, hearts, said) }
     if !is_choice(e) { return best_from(steps, at + 1, money - step.cost, hearts, said) }
-    let yes = best_from(steps, at + 1, money - step.cost, hearts + e.yes, said + mark(step.event))
-    let no = best_from(steps, at + 1, money, hearts + e.no, said)
+    let yes = best_from(steps, at + 1, money - step.cost, hearts + step.yes, said + mark(step.event))
+    let no = best_from(steps, at + 1, money, hearts + step.no, said)
     if yes > no { yes } else { no }
 }
 
@@ -107,7 +120,7 @@ pub fn most_by(steps: Vec<Step>, day: i64) -> i64 {
     let most = 0
     for step in steps {
         let e = event(step.event)
-        if step.day <= day && is_choice(e) { most += if e.yes > e.no { e.yes } else { e.no } }
+        if step.day <= day && is_choice(e) { most += if step.yes > step.no { step.yes } else { step.no } }
     }
     most
 }
@@ -122,20 +135,20 @@ fn play(steps: Vec<Step>, always: bool) -> Standing {
         let e = event(step.event)
         if e.needs >= 0 && !always { continue }
         if !is_choice(e) || always { s.money -= step.cost }
-        if is_choice(e) { s.hearts += if always { e.yes } else { e.no } }
+        if is_choice(e) { s.hearts += if always { step.yes } else { step.no } }
         if s.money < 0 { return s }
     }
     s
 }
 
 test "the same number gives the same month" {
-    assert month_of(7) == month_of(7)
-    assert month_of(7) != month_of(8)
+    assert month_of(7, Picks {}) == month_of(7, Picks {})
+    assert month_of(7, Picks {}) != month_of(8, Picks {})
 }
 
 test "a month never shows the same card twice, and ends with the sweet box on day 30" {
     for n in 1..400 {
-        let steps = month_of(n)
+        let steps = month_of(n, Picks {})
         let seen: Set<u64> = Set.new()
         let day = 0
         for step in steps {
@@ -153,7 +166,7 @@ test "every month can be won, but not by always saying yes or always saying no" 
     let least = 99
     let most = 0
     for n in 1..400 {
-        let steps = month_of(n)
+        let steps = month_of(n, Picks {})
         let best = best_of(steps)
         if best < least { least = best }
         if best > most { most = best }
@@ -164,4 +177,47 @@ test "every month can be won, but not by always saying yes or always saying no" 
     dbg(least)
     dbg(most)
     assert least >= 6
+}
+
+fn all_picks() -> Vec<Picks> {
+    let out: Vec<Picks> = []
+    for emi in 0..EMIS { for weakness in 0..WEAKNESSES + 1 { for person in 0..PEOPLE + 1 { out.push(Picks { emi, weakness, person }) } } }
+    out
+}
+
+test "what is picked always comes, once, and counts for more" {
+    for picks in all_picks() {
+        for n in 1..40 {
+            let steps = month_of(n, picks)
+            let seen: Set<u64> = Set.new()
+            for step in steps {
+                assert !seen.contains(step.event)
+                seen.insert(step.event)
+                let e = event(step.event)
+                let card = step.event.to_i64()
+                let picked = card == picks.weakness_card() || card == picks.person_card()
+                assert picked == (step.yes > e.yes) && picked == (step.no < e.no)
+            }
+            assert picks.weakness == 0 || seen.contains(picks.weakness_card().to_u64())
+            assert picks.person == 0 || seen.contains(picks.person_card().to_u64())
+            assert seen.contains(PUNCTURE) == (picks.emi == 1) && seen.contains(PUMP) == (picks.emi == 2)
+        }
+    }
+}
+
+test "every pick can be won, but not by always saying yes or always saying no" {
+    for picks in all_picks() {
+        for n in 1..7 {
+            let steps = month_of(n, picks)
+            assert best_of(steps) >= 6 && best_of(steps) <= 40
+            assert play(steps, true).money < 0
+            let careful = play(steps, false)
+            assert careful.money >= 0 && careful.hearts <= 0 && careful.hearts >= -20
+        }
+    }
+}
+
+test "picks survive the trip through a link" {
+    for picks in all_picks() { assert picks_of(picks.code()) == .Some(picks) }
+    assert picks_of(300) == .None && picks_of(50) == .None && picks_of(5) == .None && picks_of(-1) == .None
 }
