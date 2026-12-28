@@ -1,0 +1,64 @@
+namespace app
+
+/// What a player chooses before the month starts. 0 is what everyone starts with.
+@derive(Copy, Eq, std.Json)
+pub struct Picks { pub emi: u64 = 0, pub weakness: u64 = 0, pub person: u64 = 0 }
+
+pub const EMIS: u64 = 3
+pub const WEAKNESSES: u64 = 4
+pub const PEOPLE: u64 = 4
+
+pub struct Tile { pub face: str, pub name: str }
+
+pub fn emi_tile(i: u64) -> Tile {
+    match i {
+        0 => Tile { face: "🎓", name: "Student loan" }
+        1 => Tile { face: "🛵", name: "Bike EMI" }
+        _ => Tile { face: "🏠", name: "Family" }
+    }
+}
+
+pub fn weakness_tile(i: u64) -> Tile {
+    match i {
+        1 => Tile { face: "🍗", name: "Biryani" }
+        2 => Tile { face: "🏏", name: "Cricket" }
+        3 => Tile { face: "🎬", name: "Movies" }
+        _ => Tile { face: "🎧", name: "Sales" }
+    }
+}
+
+pub fn person_tile(i: u64) -> Tile {
+    match i {
+        1 => Tile { face: "👩", name: "Mom" }
+        2 => Tile { face: "👨", name: "Dad" }
+        3 => Tile { face: "👵", name: "Grandma" }
+        _ => Tile { face: "🎂", name: "Friend" }
+    }
+}
+
+/// The card a pick brings, or -1.
+pub fn Picks.weakness_card(p: Picks) -> i64 { match p.weakness { 0 => -1, 1 => 9, 2 => 8, 3 => 19, _ => 18 } }
+pub fn Picks.person_card(p: Picks) -> i64 { match p.person { 0 => -1, 1 => 0, 2 => 10, 3 => 11, _ => 23 } }
+
+/// Where the money goes also decides one of the bad surprises.
+pub fn Picks.surprise(p: Picks, usual: u64) -> u64 { match p.emi { 0 => usual, 1 => PUNCTURE, _ => PUMP } }
+
+pub fn Picks.line(p: Picks) -> str { match p.emi { 0 => "Student loan EMI", 1 => "Bike EMI", _ => "Money sent home" } }
+pub fn Picks.first(p: Picks) -> str { if p.emi == 2 { "First salary, after PG and home" } else { "First salary, after PG and EMI" } }
+
+/// Said on the receipt, and to a friend who gets the same month.
+pub fn Picks.words(p: Picks) -> str {
+    let weak = if p.weakness == 0 { "" } else { weakness_tile(p.weakness).name.lower() }
+    let who = if p.person == 0 { "" } else if p.person == 4 { "best friend" } else { person_tile(p.person).name.clone() }
+    if weak == "" && who == "" { "" } else if weak == "" { "Soft spot: $who" } else if who == "" { "Soft spot: $weak" } else { "Soft spots: $weak, $who" }
+}
+
+/// Three digits: money, weakness, person.
+pub fn Picks.code(p: Picks) -> i64 { (p.emi * 100 + p.weakness * 10 + p.person).to_i64() }
+
+pub fn picks_of(code: i64) -> Option<Picks> {
+    if code < 0 { return .None }
+    let n = code.to_u64()
+    let p = Picks { emi: n / 100, weakness: n / 10 % 10, person: n % 10 }
+    if p.emi >= EMIS || p.weakness > WEAKNESSES || p.person > PEOPLE { .None } else { .Some(p) }
+}

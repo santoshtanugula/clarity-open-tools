@@ -20,6 +20,7 @@ fn page_color(kind: Kind) -> (f32, f32, f32) {
 
 fn State.kind(s: State) -> Kind {
     if s.screen is .Over { return if s.lasted() { .Luck } else { .Hit } }
+    if s.screen is .Picking { return .Tempting }
     if s.screen is .Payslip || s.at >= s.steps.len() { return .Friends }
     event(s.steps[s.at].event).kind
 }
@@ -35,6 +36,7 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
     v.col("page", native.Style { flex: 1.0, background: back, padding_x: 20.0, padding_top: v.env.top + 16.0, padding_bottom: v.env.bottom + 16.0, overflow: .Hidden }) { v =>
         match s.screen {
             .Payslip => payslip(s, mut v)
+            .Picking => picking(s, mut v)
             .Playing => playing(s, mut v)
             .Over => over(s, mut v)
         }
@@ -66,21 +68,60 @@ fn payslip(s: State, mut v: native.View<Msg>) {
         if s.challenged {
             let r = s.rival
             let how = if r.lasted() { "made it to day 30" } else { "went broke on day ${r.day}" }
-            v.text("rival", "Your friend $how with ${r.hearts} ${if r.hearts == 1 { "heart" } else { "hearts" }}. Same month. Your turn.", native.Style { font_size: 20.0, line_height: 27.0, weight: .Semibold, color: INK })
+            v.text("rival", "Your friend $how with ${r.hearts} ${if r.hearts == 1 { "heart" } else { "hearts" }}. Same month${if s.picks == (Picks {}) { "" } else { " and picks" }}. Your turn.", native.Style { font_size: 20.0, line_height: 27.0, weight: .Semibold, color: INK })
         } else {
             v.text("lead", "Your first salary is here. So is everyone else.", native.Style { font_size: 20.0, line_height: 27.0, weight: .Semibold, color: INK })
         }
         v.col("slip", native.Style { background: PAPER, radius: 22.0, padding: if low { 14.0 } else { 22.0 }, rotate: -1.2 }) { v =>
             line(mut v, "salary", "First salary", rupees(SALARY), INK, 18.0)
             line(mut v, "rent", "PG", rupees(-RENT), SOFT, 18.0)
-            line(mut v, "loan", "Student loan EMI", rupees(-LOAN), SOFT, 18.0)
+            line(mut v, "loan", s.picks.line(), rupees(-LOAN), SOFT, 18.0)
             v.space("rule", native.Style { height: 2.0, background: RULE, margin_y: 8.0 })
             v.text("left", rupees(START), native.Style { font_size: big + 6.0, line_height: big + 12.0, letter_spacing: -2.5, weight: .Black, tabular: true, color: INK })
             v.text("days", "for the next 30 days", native.Style { font_size: 18.0, line_height: 24.0, weight: .Semibold, color: INK })
         }
         v.text("how", "Swipe right to pay, left to skip. Reach day 30 with as many hearts as you can.", native.Style { font_size: 17.0, line_height: 24.0, color: INK })
     }
+    v.row("go", native.Style { gap: 12.0 }) { v =>
+        if !s.challenged { button(mut v, "yours", "Make it yours", .Personalize, false) }
+        button(mut v, "start", "Start day 1", .Start, true)
+    }
+}
+
+fn picking(s: State, mut v: native.View<Msg>) {
+    let low = low(v)
+    let big: f32 = if low { 36.0 } else { 46.0 }
+    v.col("picks", native.Style { flex: 1.0, justify: .Center, gap: if low { 12.0 } else { 24.0 } }) { v =>
+        v.text("title", "Make it yours", native.Style { font_size: big, line_height: big + 2.0, letter_spacing: -1.8, weight: .Black, color: INK })
+        v.role(.Header)
+        v.col("emi", native.Style { gap: 8.0 }) { v =>
+            v.text("ask", "₹6,000 a month goes to", ask())
+            v.row("tiles", native.Style { gap: 8.0 }) { v => for i in 0..EMIS { tile(mut v, "$i", emi_tile(i), s.picks.emi == i, .Pick(.Emi, i)) } }
+        }
+        v.col("weakness", native.Style { gap: 8.0 }) { v =>
+            v.text("ask", "Your weakness", ask())
+            v.row("tiles", native.Style { gap: 8.0 }) { v => for i in 1..WEAKNESSES + 1 { tile(mut v, "$i", weakness_tile(i), s.picks.weakness == i, .Pick(.Weakness, i)) } }
+        }
+        v.col("person", native.Style { gap: 8.0 }) { v =>
+            v.text("ask", "You never say no to", ask())
+            v.row("tiles", native.Style { gap: 8.0 }) { v => for i in 1..PEOPLE + 1 { tile(mut v, "$i", person_tile(i), s.picks.person == i, .Pick(.Person, i)) } }
+        }
+        v.text("how", "What you pick turns up this month. Yes brings more hearts. No hurts more.", native.Style { font_size: 16.0, line_height: 22.0, color: INK })
+    }
     v.row("go", native.Style {}) { v => button(mut v, "start", "Start day 1", .Start, true) }
+}
+
+fn ask() -> native.Style { native.Style { font_size: 18.0, line_height: 24.0, weight: .Bold, color: INK } }
+
+fn tile(mut v: native.View<Msg>, key: str, t: Tile, picked: bool, msg: Msg) {
+    let grow = v.spring("tile", if picked { 1.0 } else { 0.0 }, native.BOUNCY)
+    v.col(key, native.Style { flex: 1.0, align: .Center, justify: .Center, height: if low(v) { 64.0 } else { 78.0 }, radius: 18.0, background: if picked { INK } else { PAPER }, press_scale: 0.96 }) { v =>
+        v.on_press(msg.clone())
+        v.role(.Button)
+        v.label(if picked { "${t.name}, picked" } else { t.name.clone() })
+        v.text("face", t.face, native.Style { font_size: 26.0, line_height: 34.0, scale: 1.0 + 0.15 * grow })
+        v.text("name", t.name, native.Style { font_size: if v.env.width < 350.0 { 12.0 } else { 14.0 }, line_height: 18.0, weight: .Bold, color: if picked { PAPER } else { INK } })
+    }
 }
 
 fn playing(s: State, mut v: native.View<Msg>) {
@@ -205,8 +246,9 @@ fn over(s: State, mut v: native.View<Msg>) {
         }
         let come = v.spring_from("print", 1.0, 0.0, native.SMOOTH)
         v.col("receipt", native.Style { background: PAPER, padding: 20.0, radius: 6.0, move_y: come * 420.0, rotate: come * 5.0 }) { v =>
+            if s.picks.words() != "" { v.text("picked", s.picks.words(), native.Style { font_size: 16.0, line_height: 22.0, weight: .Bold, color: INK }) }
             v.text("last", s.aftermath(), native.Style { font_size: 16.0, line_height: 22.0, color: SOFT, margin_bottom: 8.0 })
-            line(mut v, "start", "First salary, after PG and EMI", rupees(START), INK, 16.0)
+            line(mut v, "start", s.picks.first(), rupees(START), INK, 16.0)
             for i in 0..s.paid.len() {
                 let p = s.paid[i]
                 line(mut v, "$i", event(p.event).item, if p.cost < 0 { "+${rupees(-p.cost)}" } else { rupees(p.cost) }, if p.cost < 0 { GREEN } else { INK }, 16.0)

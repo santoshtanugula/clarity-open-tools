@@ -1,7 +1,11 @@
 namespace app
 
 @derive(Copy, Eq, std.Json)
-pub enum Screen { Payslip, Playing, Over }
+pub enum Screen { Payslip, Picking, Playing, Over }
+
+/// One of the three rows of picks.
+@derive(Copy, Eq, std.Json)
+pub enum Pick { Emi, Weakness, Person }
 
 /// Someone else's result on the same month, from the link they sent.
 @derive(Copy, Eq, std.Json)
@@ -15,6 +19,7 @@ pub struct Paid { pub event: u64, pub cost: i64 }
 @derive(Eq, std.Json)
 pub struct State {
     month: u64 = 0
+    picks: Picks = Picks {}
     steps: Vec<Step> = []
     screen: Screen = .Payslip
     at: u64 = 0
@@ -33,7 +38,7 @@ pub struct State {
 }
 
 @derive(Eq)
-pub enum Msg { Opened, Link(str), Start, Drag(native.Drag), Choose(bool), Share, Another }
+pub enum Msg { Opened, Link(str), Personalize, Pick(Pick, u64), Start, Drag(native.Drag), Choose(bool), Share, Another }
 
 const FAR: f32 = 110.0
 
@@ -41,6 +46,20 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     match move msg {
         .Opened => { if s.month == 0 { s.open_month(today(cmds.time())) } }
         .Link(url) => s.challenge(url)
+        .Personalize => {
+            s.screen = .Picking
+            cmds.haptic(.Light)
+        }
+        .Pick(row, i) => {
+            if !(s.screen is .Picking) { return }
+            match row {
+                .Emi => s.picks.emi = i
+                .Weakness => s.picks.weakness = if s.picks.weakness == i { 0 } else { i }
+                .Person => s.picks.person = if s.picks.person == i { 0 } else { i }
+            }
+            s.open_month(s.month)
+            cmds.haptic(.Light)
+        }
         .Start => {
             if s.steps.len() == 0 { s.open_month(today(cmds.time())) }
             s.screen = .Playing
@@ -56,9 +75,8 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
         .Share => cmds.call("receipt", "show", "[${std.json.encode(s.summary())}]")
         .Another => {
             let next = 1000 + (cmds.time() % 9000).to_u64()
-            s = State {}
+            s = State { picks: s.picks, screen: .Picking }
             s.open_month(next)
-            s.screen = .Playing
         }
     }
 }
@@ -71,10 +89,11 @@ pub fn today(ms: i64) -> u64 {
 
 fn State.open_month(mut s: State, number: u64) {
     s.month = number
-    s.steps = month_of(number)
+    s.steps = month_of(number, s.picks)
 }
 
-/// Reads `web://month/12/30/9/140`: the month, then the day, hearts and money of the sender.
+/// Reads `web://month/12/30/9/140/113`: the month, then the day, hearts and money of the sender,
+/// then their picks. The picks can be missing, or come right after the month.
 /// Money below zero means the sender went broke. Anyone can write a link, so a number that cannot be true is not used.
 fn State.challenge(mut s: State, url: str) {
     if !(s.screen is .Payslip) { return }
@@ -83,6 +102,15 @@ fn State.challenge(mut s: State, url: str) {
     let n: Vec<i64> = []
     for part in parts[1].split("/") { n.push(std.num.parse_i64(part) catch { _ => return }) }
     if n.len() == 0 || n[0] < 1 || n[0] > 99999 { return }
+    if n.len() == 2 || n.len() == 5 {
+        match picks_of(n[n.len() - 1]) {
+            .Some(picks) => s.picks = picks
+            .None => {
+                s.open_month(n[0].to_u64())
+                return
+            }
+        }
+    }
     s.open_month(n[0].to_u64())
     if n.len() < 4 { return }
     if n[1] < 1 || n[1] > DAYS || n[2] < -20 || n[3] < -9999 || n[3] > 9999 { return }
@@ -114,7 +142,7 @@ fn State.choose(mut s: State, yes: bool, mut cmds: native.Cmds<Msg>) {
     let step = s.steps[s.at]
     let e = event(step.event)
     let pays = yes || !is_choice(e)
-    s.hearts += if !is_choice(e) { 0 } else if yes { e.yes } else { e.no }
+    s.hearts += if !is_choice(e) { 0 } else if yes { step.yes } else { step.no }
     if pays {
         s.money -= step.cost
         s.paid.push(Paid { event: step.event, cost: step.cost })
@@ -153,8 +181,8 @@ pub fn State.aftermath(s: State) -> str {
 /// How many hearts the last choice brought or cost.
 pub fn State.felt(s: State) -> i64 {
     if s.gone < 0 { return 0 }
-    let e = event(s.steps[s.gone.to_u64()].event)
-    if !is_choice(e) { 0 } else if s.said_yes { e.yes } else { e.no }
+    let step = s.steps[s.gone.to_u64()]
+    if !is_choice(event(step.event)) { 0 } else if s.said_yes { step.yes } else { step.no }
 }
 
 pub fn State.headline(s: State) -> str {
@@ -184,12 +212,12 @@ struct Row { label: str, cost: i64 }
 
 /// What the picture needs. The page around the game draws it.
 @derive(std.Json)
-struct Summary { month: u64, day: i64, lasted: bool, hearts: i64, best: i64, money: i64, headline: str, verdict: str, rows: Vec<Row> }
+struct Summary { month: u64, picks: i64, picked: str, first: str, start: i64, day: i64, lasted: bool, hearts: i64, best: i64, money: i64, headline: str, verdict: str, rows: Vec<Row> }
 
 fn State.summary(s: State) -> Summary {
     let rows: Vec<Row> = []
     for p in s.paid { rows.push(Row { label: event(p.event).item.clone(), cost: p.cost }) }
-    Summary { month: s.month, day: s.last_day(), lasted: s.lasted(), hearts: s.hearts, best: s.best, money: s.money, headline: if s.lasted() { "I lasted the month" } else { s.headline() }, verdict: s.verdict(), rows }
+    Summary { month: s.month, picks: s.picks.code(), picked: s.picks.words(), first: s.picks.first(), start: START, day: s.last_day(), lasted: s.lasted(), hearts: s.hearts, best: s.best, money: s.money, headline: if s.lasted() { "I lasted the month" } else { s.headline() }, verdict: s.verdict(), rows }
 }
 
 /// Rupees the Indian way: ₹1,23,456.

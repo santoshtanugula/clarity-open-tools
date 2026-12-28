@@ -21,6 +21,16 @@ describe("a link to the game", () => {
     expect(titleFor(result)).toContain("Broke on day 30.");
   });
 
+  it("carries what the sender picked, so a friend plays the very same month", () => {
+    const result = readResult({ m: 7, d: 30, h: 6, l: 601, p: 113 });
+    expect(gameAddress(result)).toBe("/games/last-the-month/index.html#/month/7/30/6/601/113");
+    expect(gameAddress(readResult({ m: 7, p: "113" }))).toBe(
+      "/games/last-the-month/index.html#/month/7/113",
+    );
+    for (const p of [300, 150, 105, -1, "x"])
+      expect(readResult({ m: 7, d: 30, h: 6, l: 601, p })).toEqual({ m: 7 });
+  });
+
   it("opens today's month when the link says nothing", () => {
     expect(gameAddress(readResult({}))).toBe("/games/last-the-month/index.html");
   });
