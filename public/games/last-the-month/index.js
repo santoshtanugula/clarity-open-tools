@@ -13,7 +13,7 @@ const signed = (n) => (n < 0 ? `−${-n}` : `${n}`)
 
 const linkOf = (s) => `${HOME}?m=${s.month}&d=${s.day}&h=${s.hearts}&l=${s.money}`
 const wordsOf = (s) =>
-  `${s.lasted ? `I made my first salary last all 30 days with ${signed(s.hearts)} hearts and ${rupees(s.money)} left.` : `My first salary ran out on day ${s.day}.`} Same month, your turn:`
+  `${s.lasted ? `I made it to day 30 in Last the month, a first salary game, with ${signed(s.hearts)} hearts and ${rupees(s.money)} left.` : `I went broke on day ${s.day} in Last the month, a first salary game.`} Same month, your turn:`
 
 /** Everything on the picture comes from the game that was just played. */
 function draw(s) {
