@@ -158,7 +158,7 @@ The same three checks run on every pull request.
 
 ## Contributing
 
-Bug reports and small fixes are welcome. Please keep to three rules:
+Bug reports and small fixes are welcome. New here? [CONTRIBUTING.md](CONTRIBUTING.md) takes you through a first fix. Please keep to three rules:
 
 1. AI only through `src/lib/ai/`: optional, behind the person's consent, checked by the number guard, and never in place of the fixed rules. No other server-side processing of a person's CV or answers.
 2. Fixed feedback must come from a rule that fired on the person's own text. Nothing invented.
