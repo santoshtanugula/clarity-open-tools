@@ -147,6 +147,7 @@ describe("findNumber", () => {
     ["We served 2000 customers.", "2000"],
     ["The app had 1950 users by then.", "1950"],
     ["About 2050 people came.", "2050"],
+    ["We had 2000 new customers", "2000"],
     ["We opened the tool to 2000 stores.", "2000"],
     ["In 2019 we shipped 2000 orders.", "2000"],
   ])("finds the number in: %s", (text, expected) => {

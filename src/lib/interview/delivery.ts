@@ -288,7 +288,7 @@ const MAGNITUDE_PATTERN = new RegExp(
 const DIGITS_PATTERN = new RegExp(NUMBER, "g");
 const SPELLED_PATTERN = new RegExp(String.raw`\b${SPELLED_WHOLE}\b`, "i");
 
-const COUNTED_THING = /^\s+(?:customers|users|people|stores|orders)\b/i;
+const COUNTED_THING = /^\s+((new|active|happy)\s+)?(?:customers|users|people|stores|orders)\b/i;
 /** "In 2019 customers asked for it" and "in March 2019 orders fell" still name a year. */
 const BEFORE_YEAR =
   /\b(?:in|since|during|until|till|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+$/i;
